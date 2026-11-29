@@ -1,7 +1,2 @@
-project_id = "ewlwhbrkxtzullsuovix"
-
-[functions.officehealth-sensitive-data]
-verify_jwt = true
-
-[functions.resolve-hospital-qr]
-verify_jwt = false
+# Supabase configuration for local development / staging
+# project_id is set when linking via `supabase link --project-ref <staging-ref>`

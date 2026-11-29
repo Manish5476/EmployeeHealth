@@ -1,45 +1,16 @@
 import { createClient } from "@supabase/supabase-js";
-import * as fs from "node:fs";
-import * as path from "node:path";
+import { loadStagingConfigOrAbort } from "./safety-guard";
 
-// Load .env file manually without external dotenv dependency
-function loadEnv() {
-  const envPath = path.resolve(process.cwd(), ".env");
-  if (fs.existsSync(envPath)) {
-    const lines = fs.readFileSync(envPath, "utf-8").split("\n");
-    for (const line of lines) {
-      const trimmed = line.trim();
-      if (!trimmed || trimmed.startsWith("#")) continue;
-      const eqIdx = trimmed.indexOf("=");
-      if (eqIdx !== -1) {
-        const key = trimmed.slice(0, eqIdx).trim();
-        let val = trimmed.slice(eqIdx + 1).trim();
-        if (
-          (val.startsWith('"') && val.endsWith('"')) ||
-          (val.startsWith("'") && val.endsWith("'"))
-        ) {
-          val = val.slice(1, -1);
-        }
-        if (!process.env[key]) {
-          process.env[key] = val;
-        }
-      }
-    }
-  }
-}
+let config: ReturnType<typeof loadStagingConfigOrAbort>;
 
-loadEnv();
-
-const supabaseUrl = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;
-const supabaseKey =
-  process.env.VITE_SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_PUBLISHABLE_KEY;
-
-if (!supabaseUrl || !supabaseKey) {
-  console.error("❌ ERROR: Missing Supabase URL or Publishable Key in environment.");
+try {
+  config = loadStagingConfigOrAbort();
+} catch (e) {
+  console.error((e as Error).message);
   process.exit(1);
 }
 
-const supabase = createClient(supabaseUrl, supabaseKey, {
+const supabase = createClient(config.supabaseUrl, config.supabaseAnonKey, {
   auth: { persistSession: false, autoRefreshToken: false },
 });
 
@@ -70,98 +41,94 @@ const REQUIRED_TABLES = [
 
 async function verifySchema() {
   console.log("=================================================");
-  console.log("🔍 OFFICEHEALTH REMOTE SCHEMA VERIFICATION");
-  console.log(`Endpoint: ${supabaseUrl}`);
+  console.log("🔍 STAGING SUPABASE SCHEMA VERIFICATION");
+  console.log(`Endpoint: ${config.supabaseUrl}`);
   console.log("=================================================\n");
 
-  let tableSuccessCount = 0;
-  const tableResults: { table: string; status: "OK" | "MISSING" | "ERROR"; error?: string }[] = [];
+  const tableStatus = new Map<string, { exists: boolean; status: number; message?: string }>();
+  let hasMissingTables = false;
 
+  console.log("📋 Checking Table Existence on Staging:");
   for (const table of REQUIRED_TABLES) {
     try {
-      const { data, error, status } = await supabase.from(table).select("*").limit(1);
+      const { error, status } = await supabase.from(table).select("*").limit(1);
 
       if (status === 404 || error?.code === "PGRST205") {
-        tableResults.push({
-          table,
-          status: "MISSING",
-          error: "Table not found in remote database (404)",
+        hasMissingTables = true;
+        tableStatus.set(table, {
+          exists: false,
+          status: 404,
+          message: "Missing in schema cache (404)",
         });
-      } else if (error && error.code !== "PGRST116") {
-        if (status === 401 || status === 403 || error.code === "42501") {
-          tableSuccessCount++;
-          tableResults.push({
-            table,
-            status: "OK",
-            error: "Protected by RLS (Access denied as expected)",
-          });
-        } else {
-          tableResults.push({
-            table,
-            status: "ERROR",
-            error: `Code ${error.code}: ${error.message}`,
-          });
-        }
+        console.log(`  ❌ ${table.padEnd(28)} : MISSING (404 Not Found)`);
+      } else if (error && (status === 401 || status === 403 || error.code === "42501")) {
+        tableStatus.set(table, { exists: true, status, message: "Exists (Protected by RLS)" });
+        console.log(`  ✅ ${table.padEnd(28)} : EXISTS (RLS active, status ${status})`);
+      } else if (!error || status === 200) {
+        tableStatus.set(table, { exists: true, status: 200, message: "Exists" });
+        console.log(`  ✅ ${table.padEnd(28)} : EXISTS (HTTP 200)`);
       } else {
-        tableSuccessCount++;
-        tableResults.push({ table, status: "OK" });
+        hasMissingTables = true;
+        tableStatus.set(table, {
+          exists: false,
+          status,
+          message: `Error ${error.code}: ${error.message}`,
+        });
+        console.log(`  ❌ ${table.padEnd(28)} : ERROR (${error.code}: ${error.message})`);
       }
     } catch (err: unknown) {
+      hasMissingTables = true;
       const message = err instanceof Error ? err.message : String(err);
-      tableResults.push({ table, status: "ERROR", error: message });
+      tableStatus.set(table, { exists: false, status: 500, message });
+      console.log(`  ❌ ${table.padEnd(28)} : FETCH ERROR (${message})`);
     }
   }
 
-  console.log("📋 Table Existence & Accessibility Check:");
-  for (const res of tableResults) {
-    const icon = res.status === "OK" ? "✅" : res.status === "MISSING" ? "❌" : "⚠️";
-    const note = res.error ? ` (${res.error})` : "";
-    console.log(`  ${icon} ${res.table.padEnd(28)} : ${res.status}${note}`);
-  }
+  console.log("\n🔒 Anon Security Boundary Verification on Staging:");
+  let anonSecurityPassed = true;
 
-  console.log("\n🔒 Anon Security Boundary Verification:");
-  const healthCheck = await supabase.from("medical_profiles").select("*");
-  const employeeCheck = await supabase.from("employees").select("*");
-  const adminLogCheck = await supabase.from("admin_health_access_logs").select("*");
+  const testTables = ["medical_profiles", "employees", "admin_health_access_logs", "id_cards"];
 
-  const anonMedicalCount = healthCheck.data?.length ?? 0;
-  const anonEmployeeCount = employeeCheck.data?.length ?? 0;
-  const anonAdminLogCount = adminLogCheck.data?.length ?? 0;
+  for (const table of testTables) {
+    const meta = tableStatus.get(table);
+    if (!meta?.exists) {
+      console.log(
+        `  ❌ ${table.padEnd(28)} : FAILED — Table is missing in staging DB, security cannot be verified!`,
+      );
+      anonSecurityPassed = false;
+      continue;
+    }
 
-  let anonSecure = true;
-  if (anonMedicalCount > 0) {
-    console.error("❌ CRITICAL: Anonymous query retrieved medical records!");
-    anonSecure = false;
-  } else {
-    console.log("  ✅ Anonymous query to medical_profiles returned 0 records (RLS enforced)");
-  }
+    const res = await supabase.from(table).select("*");
+    const count = res.data?.length ?? 0;
 
-  if (anonEmployeeCount > 0) {
-    console.error("❌ CRITICAL: Anonymous query retrieved employee records!");
-    anonSecure = false;
-  } else {
-    console.log("  ✅ Anonymous query to employees returned 0 records (RLS enforced)");
-  }
-
-  if (anonAdminLogCount > 0) {
-    console.error("❌ CRITICAL: Anonymous query retrieved admin health access logs!");
-    anonSecure = false;
-  } else {
-    console.log(
-      "  ✅ Anonymous query to admin_health_access_logs returned 0 records (RLS enforced)",
-    );
+    if (count > 0) {
+      console.log(`  ❌ ${table.padEnd(28)} : FAILED — Anonymous client leaked ${count} records!`);
+      anonSecurityPassed = false;
+    } else {
+      console.log(
+        `  ✅ ${table.padEnd(28)} : PASSED — Table exists and returned 0 records to anonymous caller`,
+      );
+    }
   }
 
   console.log("\n=================================================");
-  console.log(`Summary: ${tableSuccessCount}/${REQUIRED_TABLES.length} tables verified.`);
-  console.log(`Anon Boundary Check: ${anonSecure ? "PASSED ✅" : "FAILED ❌"}`);
+  const verifiedCount = Array.from(tableStatus.values()).filter((v) => v.exists).length;
+  console.log(`Table Verification: ${verifiedCount}/${REQUIRED_TABLES.length} tables exist.`);
+  console.log(
+    `Security Boundary : ${anonSecurityPassed && !hasMissingTables ? "ALL PASSED ✅" : "FAILED ❌"}`,
+  );
   console.log("=================================================");
 
-  if (tableSuccessCount < REQUIRED_TABLES.length) {
-    console.log(
-      "\nℹ️  NOTE: Tables marked MISSING must be created by applying migration 20261129150000_stage_a_schema_and_rls.sql in Lovable Cloud or Supabase SQL Editor.",
+  if (hasMissingTables || !anonSecurityPassed) {
+    console.error(
+      "\n❌ SCHEMA MISMATCH: Staging database is missing required migrations. Apply migrations to staging before continuing.",
     );
+    process.exit(1);
   }
 }
 
-verifySchema().catch(console.error);
+verifySchema().catch((err) => {
+  console.error("Verification crashed:", err);
+  process.exit(1);
+});

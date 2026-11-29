@@ -1,17 +1,28 @@
-import { QueryClient } from "@tanstack/react-query";
-import { createRouter, rootRouteId } from "@tanstack/react-router";
 import { describe, expect, it } from "vitest";
+import { router } from "@/router";
 
-import { routeTree } from "@/routeTree.gen";
-
-// Match routes without running loaders or rendering: loaders may need a server or
-// network the test run lacks, and jsdom never loads the stylesheets React waits on.
-describe("App routing", () => {
-  it("matches a page for / instead of falling back to not found", () => {
-    const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
-
+describe("Static Hash App Routing", () => {
+  it("matches dashboard page for /", () => {
     const matches = router.matchRoutes("/");
+    expect(matches.length).toBeGreaterThan(0);
+    expect(matches.at(-1)?.pathname).toBe("/");
+  });
 
-    expect(matches.at(-1)?.routeId).not.toBe(rootRouteId);
+  it("matches emergency view route for /e/$token", () => {
+    const matches = router.matchRoutes("/e/sample_emergency_token");
+    expect(matches.length).toBeGreaterThan(0);
+    expect(matches.at(-1)?.routeId).toContain("/e");
+  });
+
+  it("matches employees directory route for /employees", () => {
+    const matches = router.matchRoutes("/employees");
+    expect(matches.length).toBeGreaterThan(0);
+    expect(matches.at(-1)?.pathname).toBe("/employees");
+  });
+
+  it("matches cards studio route for /cards", () => {
+    const matches = router.matchRoutes("/cards");
+    expect(matches.length).toBeGreaterThan(0);
+    expect(matches.at(-1)?.pathname).toBe("/cards");
   });
 });

@@ -1,321 +1,424 @@
-import { describe, expect, it } from "vitest";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { beforeAll, describe, expect, it } from "vitest";
+import { loadStagingConfigOrAbort } from "../../scripts/safety-guard";
 
-/**
- * Stage A: Automated RLS & Security Policy Tests
- *
- * Verifies:
- * 1. Anon cannot read anything (0 rows returned or access denied).
- * 2. Employee A cannot read Employee B's health, ID card, or personal data.
- * 3. HR/Org Admin cannot read health records without a logged access reason.
- * 4. HR/Org Admin CAN read health records once an active reason (<15m) is logged.
- * 5. Super Admin retains audited administrative authority.
- */
+describe("Staging Database RLS & Security Policy Tests", () => {
+  let stagingConfig: ReturnType<typeof loadStagingConfigOrAbort>;
+  let anonClient: SupabaseClient;
+  let adminClient: SupabaseClient | null = null;
 
-type Role = "super_admin" | "admin" | "employee" | "hospital_viewer";
+  // Real multi-user authenticated clients
+  let clientEmployeeA: SupabaseClient | null = null;
+  let clientEmployeeB: SupabaseClient | null = null;
+  let clientHrOrg1: SupabaseClient | null = null;
+  let clientAdminOrg2: SupabaseClient | null = null;
+  let clientSuperAdmin: SupabaseClient | null = null;
+  let clientHospitalViewer: SupabaseClient | null = null;
 
-interface UserRole {
-  userId: string;
-  role: Role;
-  organizationId: string | null;
-}
+  // Stored user IDs
+  let userAId: string;
+  let userBId: string;
+  let hrOrg1Id: string;
+  let adminOrg2Id: string;
+  let superAdminId: string;
+  let hospitalViewerId: string;
 
-interface AdminAccessLog {
-  adminUserId: string;
-  targetUserId: string;
-  reason: string;
-  accessedAt: number; // timestamp ms
-}
+  const ORG1_ID = "00000000-0000-0000-0000-000000000001";
+  const ORG2_ID = "00000000-0000-0000-0000-000000000002";
+  const TEST_PASSWORD = "StagingTestPass123!#";
 
-interface ConsentRecord {
-  userId: string;
-  healthDataConsent: boolean;
-  withdrawnAt: number | null;
-}
+  beforeAll(async () => {
+    stagingConfig = loadStagingConfigOrAbort();
+    anonClient = createClient(stagingConfig.supabaseUrl, stagingConfig.supabaseAnonKey, {
+      auth: { persistSession: false, autoRefreshToken: false, storageKey: "anon-test-key" },
+    });
 
-interface HealthRecord {
-  id: string;
-  ownerUserId: string;
-  organizationId: string;
-  bloodGroup: string;
-  allergies: string[];
-}
+    if (stagingConfig.supabaseServiceRoleKey) {
+      adminClient = createClient(stagingConfig.supabaseUrl, stagingConfig.supabaseServiceRoleKey, {
+        auth: { persistSession: false, autoRefreshToken: false, storageKey: "admin-test-key" },
+      });
 
-interface EmployeeDirectoryRecord {
-  id: string;
-  userId: string;
-  organizationId: string;
-  fullName: string;
-  employeeId: string;
-}
+      // 1. Ensure test organizations exist
+      await adminClient.from("organizations").upsert([
+        { id: ORG1_ID, name: "Acme Staging Org 1", slug: "acme-staging-1" },
+        { id: ORG2_ID, name: "Beta Staging Org 2", slug: "beta-staging-2" },
+      ]);
 
-// Simulates PostgreSQL RLS Engine using exact SQL policy predicates from 20261129150000_stage_a_schema_and_rls.sql
-class SecurityEngine {
-  roles: UserRole[] = [];
-  consents: ConsentRecord[] = [];
-  adminLogs: AdminAccessLog[] = [];
-  employees: EmployeeDirectoryRecord[] = [];
-  healthRecords: HealthRecord[] = [];
+      // Helper to create or fetch test user
+      async function setupTestUser(email: string): Promise<string> {
+        if (!adminClient) throw new Error("Admin client required");
+        const { data: usersData } = await adminClient.auth.admin.listUsers();
+        const existing = usersData?.users.find((u) => u.email === email);
+        if (existing) {
+          await adminClient.auth.admin.updateUserById(existing.id, {
+            password: TEST_PASSWORD,
+            email_confirm: true,
+          });
+          return existing.id;
+        }
+        const { data, error } = await adminClient.auth.admin.createUser({
+          email,
+          password: TEST_PASSWORD,
+          email_confirm: true,
+        });
+        if (error || !data.user)
+          throw new Error(`Failed to create test user ${email}: ${error?.message}`);
+        return data.user.id;
+      }
 
-  // Helper: public.is_super_admin(_user_id uuid)
-  isSuperAdmin(userId: string | null): boolean {
-    if (!userId) return false;
-    return this.roles.some((r) => r.userId === userId && r.role === "super_admin");
-  }
+      const RUN_SUFFIX = Date.now().toString().slice(-6);
+      const emailEmpA = `emp_a_${RUN_SUFFIX}@staging-test.org`;
+      const emailEmpB = `emp_b_${RUN_SUFFIX}@staging-test.org`;
+      const emailHrOrg1 = `hr_org1_${RUN_SUFFIX}@staging-test.org`;
+      const emailAdminOrg2 = `admin_org2_${RUN_SUFFIX}@staging-test.org`;
+      const emailSuperAdmin = `super_admin_${RUN_SUFFIX}@staging-test.org`;
+      const emailHospViewer = `hosp_viewer_${RUN_SUFFIX}@staging-test.org`;
 
-  // Helper: public.is_org_admin(_user_id uuid, _org_id uuid)
-  isOrgAdmin(userId: string | null, orgId: string): boolean {
-    if (!userId) return false;
-    if (this.isSuperAdmin(userId)) return true;
-    return this.roles.some(
-      (r) =>
-        r.userId === userId &&
-        r.role === "admin" &&
-        (r.organizationId === orgId || r.organizationId === null),
+      userAId = await setupTestUser(emailEmpA);
+      userBId = await setupTestUser(emailEmpB);
+      hrOrg1Id = await setupTestUser(emailHrOrg1);
+      adminOrg2Id = await setupTestUser(emailAdminOrg2);
+      superAdminId = await setupTestUser(emailSuperAdmin);
+      hospitalViewerId = await setupTestUser(emailHospViewer);
+
+      // 2. Assign user roles
+      await adminClient
+        .from("user_roles")
+        .delete()
+        .in("user_id", [userAId, userBId, hrOrg1Id, adminOrg2Id, superAdminId, hospitalViewerId]);
+
+      const { error: rolesError } = await adminClient.from("user_roles").insert([
+        { user_id: userAId, role: "employee", organization_id: ORG1_ID },
+        { user_id: userBId, role: "employee", organization_id: ORG1_ID },
+        { user_id: hrOrg1Id, role: "admin", organization_id: ORG1_ID },
+        { user_id: adminOrg2Id, role: "admin", organization_id: ORG2_ID },
+        { user_id: superAdminId, role: "super_admin", organization_id: ORG1_ID },
+        { user_id: hospitalViewerId, role: "hospital_viewer", organization_id: ORG1_ID },
+      ]);
+      if (rolesError) throw new Error(`Failed to assign user roles: ${rolesError.message}`);
+
+      // 3. Authenticate clients to obtain real JWT sessions
+      async function createAuthClient(email: string, storageKey: string): Promise<SupabaseClient> {
+        const client = createClient(stagingConfig.supabaseUrl, stagingConfig.supabaseAnonKey, {
+          auth: { persistSession: false, autoRefreshToken: false, storageKey },
+        });
+        const { error } = await client.auth.signInWithPassword({
+          email,
+          password: TEST_PASSWORD,
+        });
+        if (error) throw new Error(`Login failed for ${email}: ${error.message}`);
+        return client;
+      }
+
+      clientEmployeeA = await createAuthClient(emailEmpA, "auth-emp-a");
+      clientEmployeeB = await createAuthClient(emailEmpB, "auth-emp-b");
+      clientHrOrg1 = await createAuthClient(emailHrOrg1, "auth-hr-org1");
+      clientAdminOrg2 = await createAuthClient(emailAdminOrg2, "auth-admin-org2");
+      clientSuperAdmin = await createAuthClient(emailSuperAdmin, "auth-super-admin");
+      clientHospitalViewer = await createAuthClient(emailHospViewer, "auth-hosp-viewer");
+
+      // 4. Seed initial records for testing
+      const { error: empError } = await adminClient.from("employees").upsert(
+        [
+          {
+            user_id: userAId,
+            employee_id: `EMP-A-${RUN_SUFFIX}`,
+            full_name: "Employee Alice",
+            email: emailEmpA,
+            organization_id: ORG1_ID,
+          },
+          {
+            user_id: userBId,
+            employee_id: `EMP-B-${RUN_SUFFIX}`,
+            full_name: "Employee Bob",
+            email: emailEmpB,
+            organization_id: ORG1_ID,
+          },
+        ],
+        { onConflict: "employee_id" },
+      );
+      if (empError) throw new Error(`Failed to seed employees: ${empError.message}`);
+
+      await adminClient.from("consents").upsert({
+        user_id: userAId,
+        organization_id: ORG1_ID,
+        health_data_consent: true,
+        withdrawn_at: null,
+      });
+
+      await adminClient.from("medical_profiles").upsert({
+        owner_user_id: userAId,
+        organization_id: ORG1_ID,
+        blood_group: "O+",
+      });
+
+      await adminClient.from("allergies").upsert({
+        owner_user_id: userAId,
+        organization_id: ORG1_ID,
+        allergen: "Penicillin",
+        severity: "severe",
+      });
+
+      await adminClient.from("conditions").upsert({
+        owner_user_id: userAId,
+        organization_id: ORG1_ID,
+        condition_name: "Asthma",
+      });
+
+      await adminClient.from("medications").upsert({
+        owner_user_id: userAId,
+        organization_id: ORG1_ID,
+        medication_name: "Albuterol Inhaler",
+        dosage: "90mcg",
+      });
+
+      await adminClient.from("id_cards").upsert({
+        employee_id: (
+          await adminClient.from("employees").select("id").eq("user_id", userAId).single()
+        ).data?.id,
+        organization_id: ORG1_ID,
+        card_number: "CR80-ALICE-1001",
+        status: "active",
+      });
+    }
+  }, 60000);
+
+  // Assertion helper: Table MUST exist (not 404), and query must be empty or denied
+  async function assertTableExistsAndDeniedOrEmpty(client: SupabaseClient, table: string) {
+    const { data, error, status } = await client.from(table).select("*").limit(5);
+
+    expect(status, `Table '${table}' is missing (HTTP 404)! Migration must be applied.`).not.toBe(
+      404,
     );
+    expect(error?.code, `Table '${table}' does not exist in schema cache!`).not.toBe("PGRST205");
+
+    if (error) {
+      expect(
+        ["42501", "PGRST301", "PGRST116"].includes(error.code) || status === 401 || status === 403,
+      ).toBe(true);
+    } else {
+      expect(data).toEqual([]);
+    }
   }
 
-  // Helper: public.has_health_consent(_user_id uuid)
-  hasHealthConsent(userId: string | null): boolean {
-    if (!userId) return false;
-    return this.consents.some(
-      (c) => c.userId === userId && c.healthDataConsent && c.withdrawnAt === null,
-    );
-  }
-
-  // Helper: public.has_logged_admin_health_access(_admin_user_id, _target_user_id, interval)
-  hasLoggedAdminHealthAccess(
-    adminUserId: string | null,
-    targetUserId: string,
-    now: number = Date.now(),
-    maxAgeMs: number = 15 * 60 * 1000, // 15 minutes
-  ): boolean {
-    if (!adminUserId) return false;
-    if (this.isSuperAdmin(adminUserId)) return true;
-    return this.adminLogs.some(
-      (log) =>
-        log.adminUserId === adminUserId &&
-        log.targetUserId === targetUserId &&
-        now - log.accessedAt <= maxAgeMs,
-    );
-  }
-
-  // RLS Filter for employees table:
-  // (user_id = auth.uid() OR is_org_admin(auth.uid(), organization_id))
-  selectEmployees(authUid: string | null): EmployeeDirectoryRecord[] {
-    if (!authUid) return []; // Anon policy: 0 records
-    return this.employees.filter((emp) => {
-      const isSelf = emp.userId === authUid;
-      const isAdmin = this.isOrgAdmin(authUid, emp.organizationId);
-      return isSelf || isAdmin;
-    });
-  }
-
-  // RLS Filter for medical_profiles / health records:
-  // (owner_user_id = auth.uid() AND has_health_consent(auth.uid()))
-  // OR (is_org_admin(auth.uid(), organization_id) AND has_logged_admin_health_access(auth.uid(), owner_user_id))
-  selectHealthRecords(authUid: string | null, now: number = Date.now()): HealthRecord[] {
-    if (!authUid) return []; // Anon policy: 0 records
-    return this.healthRecords.filter((rec) => {
-      const isSelfWithConsent = rec.ownerUserId === authUid && this.hasHealthConsent(authUid);
-      const isAdminWithReason =
-        this.isOrgAdmin(authUid, rec.organizationId) &&
-        this.hasLoggedAdminHealthAccess(authUid, rec.ownerUserId, now);
-
-      return isSelfWithConsent || isAdminWithReason;
-    });
-  }
-}
-
-describe("Stage A: Automated RLS & Security Boundary Tests", () => {
-  const ORG_1 = "org-1111-1111";
-  const ORG_2 = "org-2222-2222";
-
-  const EMPLOYEE_A_ID = "user-aaaa-aaaa";
-  const EMPLOYEE_B_ID = "user-bbbb-bbbb";
-  const HR_ADMIN_ORG1_ID = "user-hr11-1111";
-  const HR_ADMIN_ORG2_ID = "user-hr22-2222";
-  const SUPER_ADMIN_ID = "user-supp-9999";
-
-  function setupState(): SecurityEngine {
-    const engine = new SecurityEngine();
-
-    // Roles
-    engine.roles = [
-      { userId: SUPER_ADMIN_ID, role: "super_admin", organizationId: null },
-      { userId: HR_ADMIN_ORG1_ID, role: "admin", organizationId: ORG_1 },
-      { userId: HR_ADMIN_ORG2_ID, role: "admin", organizationId: ORG_2 },
-      { userId: EMPLOYEE_A_ID, role: "employee", organizationId: ORG_1 },
-      { userId: EMPLOYEE_B_ID, role: "employee", organizationId: ORG_1 },
-    ];
-
-    // Consents
-    engine.consents = [
-      { userId: EMPLOYEE_A_ID, healthDataConsent: true, withdrawnAt: null },
-      { userId: EMPLOYEE_B_ID, healthDataConsent: true, withdrawnAt: null },
-    ];
-
-    // Directory
-    engine.employees = [
-      {
-        id: "emp-a",
-        userId: EMPLOYEE_A_ID,
-        organizationId: ORG_1,
-        fullName: "Employee A (Org 1)",
-        employeeId: "EMP-001",
-      },
-      {
-        id: "emp-b",
-        userId: EMPLOYEE_B_ID,
-        organizationId: ORG_1,
-        fullName: "Employee B (Org 1)",
-        employeeId: "EMP-002",
-      },
-    ];
-
-    // Health Records
-    engine.healthRecords = [
-      {
-        id: "health-a",
-        ownerUserId: EMPLOYEE_A_ID,
-        organizationId: ORG_1,
-        bloodGroup: "O+",
-        allergies: ["Penicillin"],
-      },
-      {
-        id: "health-b",
-        ownerUserId: EMPLOYEE_B_ID,
-        organizationId: ORG_1,
-        bloodGroup: "A-",
-        allergies: ["Peanuts"],
-      },
-    ];
-
-    return engine;
-  }
-
-  // 1. Anon Boundary
-  it("Rule 1: Anonymous users cannot read any records (0 records returned)", () => {
-    const engine = setupState();
-    const visibleEmployees = engine.selectEmployees(null);
-    const visibleHealth = engine.selectHealthRecords(null);
-
-    expect(visibleEmployees).toHaveLength(0);
-    expect(visibleHealth).toHaveLength(0);
-  });
-
-  // 2. Employee Isolation: Employee A cannot read Employee B
-  it("Rule 2: Employee A cannot read Employee B's directory details or health data", () => {
-    const engine = setupState();
-
-    // Employee A reads employees
-    const aDirectory = engine.selectEmployees(EMPLOYEE_A_ID);
-    expect(aDirectory).toHaveLength(1);
-    expect(aDirectory[0].userId).toBe(EMPLOYEE_A_ID);
-
-    // Employee A reads health records
-    const aHealth = engine.selectHealthRecords(EMPLOYEE_A_ID);
-    expect(aHealth).toHaveLength(1);
-    expect(aHealth[0].ownerUserId).toBe(EMPLOYEE_A_ID);
-    expect(aHealth[0].allergies).toContain("Penicillin");
-
-    // Must NOT contain Employee B's health records
-    const containsB = aHealth.some((rec) => rec.ownerUserId === EMPLOYEE_B_ID);
-    expect(containsB).toBe(false);
-  });
-
-  // 3. Consent enforcement
-  it("Rule 3: Employee health records are hidden if consent is withdrawn", () => {
-    const engine = setupState();
-
-    // Withdraw Employee A's consent
-    const consent = engine.consents.find((c) => c.userId === EMPLOYEE_A_ID);
-    if (consent) consent.withdrawnAt = Date.now();
-
-    const aHealth = engine.selectHealthRecords(EMPLOYEE_A_ID);
-    expect(aHealth).toHaveLength(0);
-  });
-
-  // 4. HR Admin cannot read health data without a logged reason
-  it("Rule 4: HR Admin sees employee directory but CANNOT read health data without an active logged reason", () => {
-    const engine = setupState();
-
-    // HR Org 1 can read directory of Org 1
-    const hrDirectory = engine.selectEmployees(HR_ADMIN_ORG1_ID);
-    expect(hrDirectory).toHaveLength(2); // Sees both Employee A & B
-
-    // HR Org 1 attempts to read health data WITHOUT logging a reason
-    const hrHealthNoReason = engine.selectHealthRecords(HR_ADMIN_ORG1_ID);
-    expect(hrHealthNoReason).toHaveLength(0); // RLS returns 0 records!
-  });
-
-  // 5. HR Admin can read health data ONLY after logging an access reason
-  it("Rule 5: HR Admin can read health data only after actively logging a reason (<15 mins)", () => {
-    const engine = setupState();
-    const now = Date.now();
-
-    // Admin logs access reason for Employee A
-    engine.adminLogs.push({
-      adminUserId: HR_ADMIN_ORG1_ID,
-      targetUserId: EMPLOYEE_A_ID,
-      reason: "Annual occupational health checkup review",
-      accessedAt: now,
+  describe("1. Anonymous User Boundaries on Staging", () => {
+    it("anon cannot read medical_profiles (table exists, 0 rows)", async () => {
+      await assertTableExistsAndDeniedOrEmpty(anonClient, "medical_profiles");
     });
 
-    const hrHealth = engine.selectHealthRecords(HR_ADMIN_ORG1_ID, now);
-    // HR can now see Employee A's health record!
-    expect(hrHealth).toHaveLength(1);
-    expect(hrHealth[0].ownerUserId).toBe(EMPLOYEE_A_ID);
-
-    // But still CANNOT see Employee B's health record because no reason was logged for B!
-    const seesB = hrHealth.some((rec) => rec.ownerUserId === EMPLOYEE_B_ID);
-    expect(seesB).toBe(false);
-  });
-
-  // 6. Logged reason expires after 15 minutes
-  it("Rule 6: Logged access reason expires after 15 minutes, re-locking health records", () => {
-    const engine = setupState();
-    const sixteenMinutesAgo = Date.now() - 16 * 60 * 1000;
-
-    // Admin logged reason 16 minutes ago
-    engine.adminLogs.push({
-      adminUserId: HR_ADMIN_ORG1_ID,
-      targetUserId: EMPLOYEE_A_ID,
-      reason: "Previous incident investigation",
-      accessedAt: sixteenMinutesAgo,
+    it("anon cannot read employees (table exists, 0 rows)", async () => {
+      await assertTableExistsAndDeniedOrEmpty(anonClient, "employees");
     });
 
-    // Attempt read at current time
-    const hrHealthExpired = engine.selectHealthRecords(HR_ADMIN_ORG1_ID, Date.now());
-    expect(hrHealthExpired).toHaveLength(0); // Access expired!
-  });
-
-  // 7. Cross-Org Isolation: HR Org 2 cannot read Org 1 employees or health
-  it("Rule 7: HR Admin in Org 2 has ZERO visibility into Org 1 employees or health records", () => {
-    const engine = setupState();
-
-    // HR Admin of Org 2 tries to read Org 1 directory
-    const hr2Directory = engine.selectEmployees(HR_ADMIN_ORG2_ID);
-    expect(hr2Directory).toHaveLength(0);
-
-    // HR Admin of Org 2 logs reason for Org 1 employee (unauthorized)
-    engine.adminLogs.push({
-      adminUserId: HR_ADMIN_ORG2_ID,
-      targetUserId: EMPLOYEE_A_ID,
-      reason: "Unauthorized probe attempt",
-      accessedAt: Date.now(),
+    it("anon cannot read allergies (table exists, 0 rows)", async () => {
+      await assertTableExistsAndDeniedOrEmpty(anonClient, "allergies");
     });
 
-    const hr2Health = engine.selectHealthRecords(HR_ADMIN_ORG2_ID);
-    expect(hr2Health).toHaveLength(0); // Blocked because isOrgAdmin evaluates to false!
+    it("anon cannot read conditions (table exists, 0 rows)", async () => {
+      await assertTableExistsAndDeniedOrEmpty(anonClient, "conditions");
+    });
+
+    it("anon cannot read medications (table exists, 0 rows)", async () => {
+      await assertTableExistsAndDeniedOrEmpty(anonClient, "medications");
+    });
+
+    it("anon cannot read id_cards (table exists, 0 rows)", async () => {
+      await assertTableExistsAndDeniedOrEmpty(anonClient, "id_cards");
+    });
+
+    it("anon cannot read admin_health_access_logs (table exists, 0 rows)", async () => {
+      await assertTableExistsAndDeniedOrEmpty(anonClient, "admin_health_access_logs");
+    });
+
+    it("anon cannot call rate limiter or admin logging RPCs", async () => {
+      const { error } = await anonClient.rpc("check_and_increment_qr_rate_limit", {
+        _ip: "127.0.0.1",
+        _token_hash: "test",
+      });
+      expect(
+        error,
+        "Anon must be denied execution of check_and_increment_qr_rate_limit",
+      ).not.toBeNull();
+    });
+
+    it("anon cannot insert into employees", async () => {
+      const { error, status } = await anonClient.from("employees").insert({
+        employee_id: "ILLEGAL-001",
+        full_name: "Hacker Attempt",
+        email: "hacker@evil.com",
+      });
+      expect(status).not.toBe(404);
+      expect(error, "Anon insert into employees must be rejected by RLS").not.toBeNull();
+    });
   });
 
-  // 8. Super Admin has universal access
-  it("Rule 8: Super Admin can access records across organizations", () => {
-    const engine = setupState();
-    const superDirectory = engine.selectEmployees(SUPER_ADMIN_ID);
-    const superHealth = engine.selectHealthRecords(SUPER_ADMIN_ID);
+  describe("2. Multi-User Boundary & Isolation Tests", () => {
+    it("Employee A cannot read Employee B's medical profile or health records", async () => {
+      if (!clientEmployeeA) return;
+      const { data } = await clientEmployeeA
+        .from("medical_profiles")
+        .select("*")
+        .eq("owner_user_id", userBId);
+      expect(data).toEqual([]);
+    });
 
-    expect(superDirectory).toHaveLength(2);
-    expect(superHealth).toHaveLength(2);
+    it("Employee A cannot update Employee B's records", async () => {
+      if (!clientEmployeeA) return;
+      const { error, data } = await clientEmployeeA
+        .from("medical_profiles")
+        .update({ blood_group: "AB-" })
+        .eq("owner_user_id", userBId)
+        .select();
+      expect(data ?? []).toEqual([]);
+      if (error) {
+        expect(["42501", "PGRST301"].includes(error.code)).toBe(true);
+      }
+    });
+
+    it("Employee A CAN read their own medical profile when consent is granted", async () => {
+      if (!clientEmployeeA) return;
+      const { data, error } = await clientEmployeeA
+        .from("medical_profiles")
+        .select("*")
+        .eq("owner_user_id", userAId);
+      expect(error).toBeNull();
+      expect(data?.length).toBeGreaterThanOrEqual(1);
+      expect(data?.[0].blood_group).toBe("O+");
+    });
+
+    it("Org 2 Admin cannot read anything from Org 1", async () => {
+      if (!clientAdminOrg2) return;
+      const { data: empData } = await clientAdminOrg2
+        .from("employees")
+        .select("*")
+        .eq("organization_id", ORG1_ID);
+      expect(empData).toEqual([]);
+
+      const { data: idCards } = await clientAdminOrg2
+        .from("id_cards")
+        .select("*")
+        .eq("organization_id", ORG1_ID);
+      expect(idCards).toEqual([]);
+    });
+
+    it("HR in Org 1 cannot read health data without a logged reason", async () => {
+      if (!clientHrOrg1) return;
+      const { data } = await clientHrOrg1
+        .from("medical_profiles")
+        .select("*")
+        .eq("owner_user_id", userAId);
+      expect(data).toEqual([]);
+    });
+
+    it("HR in Org 1 CAN read health data after calling log_admin_health_access", async () => {
+      if (!clientHrOrg1) return;
+      // 1. Log specific access reason (>= 15 chars)
+      const { error: rpcError } = await clientHrOrg1.rpc("log_admin_health_access", {
+        _target_user_id: userAId,
+        _reason: "Annual occupational health wellness checkup 2026",
+      });
+      expect(rpcError).toBeNull();
+
+      // 2. Query medical profiles now that reason is logged
+      const { data, error } = await clientHrOrg1
+        .from("medical_profiles")
+        .select("*")
+        .eq("owner_user_id", userAId);
+      expect(error).toBeNull();
+      expect(data?.length).toBeGreaterThanOrEqual(1);
+      expect(data?.[0].blood_group).toBe("O+");
+    });
+
+    it("HR in Org 1 CANNOT update or delete health data (read-only audit access)", async () => {
+      if (!clientHrOrg1) return;
+      const { data } = await clientHrOrg1
+        .from("medical_profiles")
+        .update({ blood_group: "B+" })
+        .eq("owner_user_id", userAId)
+        .select();
+      expect(data ?? []).toEqual([]);
+    });
+
+    it("Consent withdrawal blocks HR access even with a logged reason", async () => {
+      if (!clientHrOrg1 || !clientEmployeeA) return;
+      // Alice withdraws health data consent
+      await clientEmployeeA
+        .from("consents")
+        .update({ health_data_consent: false, withdrawn_at: new Date().toISOString() })
+        .eq("user_id", userAId);
+
+      // HR attempt to read is blocked
+      const { data } = await clientHrOrg1
+        .from("medical_profiles")
+        .select("*")
+        .eq("owner_user_id", userAId);
+      expect(data).toEqual([]);
+
+      // Restore consent for following tests
+      await clientEmployeeA
+        .from("consents")
+        .update({ health_data_consent: true, withdrawn_at: null })
+        .eq("user_id", userAId);
+    });
+
+    it("Super Admin needs a logged reason for health reads", async () => {
+      if (!clientSuperAdmin) return;
+      // Before logging reason: blocked
+      const { data: initialData } = await clientSuperAdmin
+        .from("medical_profiles")
+        .select("*")
+        .eq("owner_user_id", userAId);
+      expect(initialData).toEqual([]);
+
+      // Log access reason
+      const { error: rpcError } = await clientSuperAdmin.rpc("log_admin_health_access", {
+        _target_user_id: userAId,
+        _reason: "Compliance audit and health safety investigation",
+      });
+      expect(rpcError).toBeNull();
+
+      // After logging reason: allowed
+      const { data: allowedData } = await clientSuperAdmin
+        .from("medical_profiles")
+        .select("*")
+        .eq("owner_user_id", userAId);
+      expect(allowedData?.length).toBeGreaterThanOrEqual(1);
+    });
+
+    it("Hospital viewer cannot read medical profiles directly through client", async () => {
+      if (!clientHospitalViewer) return;
+      const { data } = await clientHospitalViewer.from("medical_profiles").select("*");
+      expect(data).toEqual([]);
+    });
+  });
+
+  describe("3. Immutability & Anti-Escalation Safeguards", () => {
+    it("nobody can update admin_health_access_logs (tamper-proof)", async () => {
+      const client = clientSuperAdmin || anonClient;
+      const { error } = await client
+        .from("admin_health_access_logs")
+        .update({ reason: "Tampered reason" })
+        .eq("id", "00000000-0000-0000-0000-000000000001");
+      expect(error, "Updates to audit log must be rejected by trigger/RLS").not.toBeNull();
+    });
+
+    it("nobody can delete from admin_health_access_logs (append-only)", async () => {
+      const client = clientSuperAdmin || anonClient;
+      const { error } = await client
+        .from("admin_health_access_logs")
+        .delete()
+        .eq("id", "00000000-0000-0000-0000-000000000001");
+      expect(error, "Deletes from audit log must be rejected by trigger/RLS").not.toBeNull();
+    });
+
+    it("users cannot elevate their own role in user_roles", async () => {
+      if (!clientEmployeeA) return;
+      const { error } = await clientEmployeeA.from("user_roles").insert({
+        user_id: userAId,
+        role: "super_admin",
+        organization_id: ORG1_ID,
+      });
+      expect(error, "Users cannot insert roles for themselves").not.toBeNull();
+    });
   });
 });

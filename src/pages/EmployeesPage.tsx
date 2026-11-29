@@ -1,0 +1,428 @@
+import React, { useState, useEffect } from "react";
+import { Link } from "@tanstack/react-router";
+import {
+  Users,
+  Search,
+  Filter,
+  UserPlus,
+  Upload,
+  CreditCard,
+  ChevronRight,
+  ShieldCheck,
+  Building,
+} from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/lib/auth-context";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+
+interface EmployeeRow {
+  id: string;
+  employee_id: string;
+  full_name: string;
+  email: string;
+  department: string;
+  designation: string;
+  is_active: boolean;
+  created_at: string;
+}
+
+export const EmployeesPage: React.FC = () => {
+  const { organizationId, role } = useAuth();
+  const [employees, setEmployees] = useState<EmployeeRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState("");
+  const [departmentFilter, setDepartmentFilter] = useState("all");
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [showCsvModal, setShowCsvModal] = useState(false);
+
+  // New employee form
+  const [fullName, setFullName] = useState("");
+  const [employeeId, setEmployeeId] = useState("");
+  const [email, setEmail] = useState("");
+  const [department, setDepartment] = useState("");
+  const [designation, setDesignation] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  // CSV content
+  const [csvText, setCsvText] = useState("");
+  const [csvStatus, setCsvStatus] = useState<string | null>(null);
+
+  const fetchEmployees = async () => {
+    setLoading(true);
+    try {
+      let query = supabase
+        .from("employees")
+        .select("id, employee_id, full_name, email, department, designation, is_active, created_at")
+        .is("deleted_at", null)
+        .order("created_at", { ascending: false });
+
+      if (organizationId) {
+        query = query.eq("organization_id", organizationId);
+      }
+
+      const { data, error } = await query;
+      if (error) throw error;
+      setEmployees(data || []);
+    } catch (e) {
+      console.error("Failed to fetch employees:", e);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchEmployees();
+  }, [organizationId]);
+
+  const handleCreateEmployee = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!fullName || !email) return;
+
+    setSaving(true);
+    try {
+      // Find org id
+      let targetOrgId = organizationId;
+      if (!targetOrgId) {
+        const { data: orgs } = await supabase.from("organizations").select("id").limit(1).single();
+        targetOrgId = orgs?.id;
+      }
+
+      const { error } = await supabase.from("employees").insert({
+        organization_id: targetOrgId!,
+        full_name: fullName.trim(),
+        employee_id: employeeId.trim() || `EMP-${Date.now().toString().slice(-4)}`,
+        email: email.trim().toLowerCase(),
+        department: department.trim() || "General",
+        designation: designation.trim() || "Staff",
+      });
+
+      if (error) throw error;
+
+      setShowAddModal(false);
+      setFullName("");
+      setEmployeeId("");
+      setEmail("");
+      setDepartment("");
+      setDesignation("");
+      await fetchEmployees();
+    } catch (err: unknown) {
+      alert(`Error creating employee: ${(err as Error).message}`);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleCsvImport = async () => {
+    if (!csvText.trim()) return;
+    setSaving(true);
+    setCsvStatus("Importing CSV records...");
+
+    try {
+      let targetOrgId = organizationId;
+      if (!targetOrgId) {
+        const { data: orgs } = await supabase.from("organizations").select("id").limit(1).single();
+        targetOrgId = orgs?.id;
+      }
+
+      const lines = csvText.trim().split("\n");
+      const rows = lines.map((l) => l.split(",").map((c) => c.trim()));
+
+      // Expect format: full_name, email, employee_id, department, designation
+      const payload = rows.slice(1).map((r) => ({
+        organization_id: targetOrgId!,
+        full_name: r[0] || "Unknown",
+        email: r[1] || `emp_${Date.now()}@org.internal`,
+        employee_id: r[2] || `EMP-${Math.floor(Math.random() * 9000 + 1000)}`,
+        department: r[3] || "General",
+        designation: r[4] || "Staff",
+      }));
+
+      const { error } = await supabase.from("employees").insert(payload);
+      if (error) throw error;
+
+      setCsvStatus(`✅ Successfully imported ${payload.length} employee records.`);
+      setCsvText("");
+      setTimeout(() => {
+        setShowCsvModal(false);
+        setCsvStatus(null);
+        fetchEmployees();
+      }, 1500);
+    } catch (err: unknown) {
+      setCsvStatus(`❌ CSV Import error: ${(err as Error).message}`);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const departments = Array.from(new Set(employees.map((e) => e.department).filter(Boolean)));
+
+  const filtered = employees.filter((e) => {
+    const matchesSearch =
+      e.full_name.toLowerCase().includes(search.toLowerCase()) ||
+      e.email.toLowerCase().includes(search.toLowerCase()) ||
+      e.employee_id.toLowerCase().includes(search.toLowerCase());
+    const matchesDept = departmentFilter === "all" || e.department === departmentFilter;
+    return matchesSearch && matchesDept;
+  });
+
+  const canManage = role === "org_admin" || role === "super_admin" || role === "hr";
+
+  return (
+    <div className="space-y-6">
+      {/* Top Banner & Actions */}
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
+        <div>
+          <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
+            <Users className="h-8 w-8 text-teal-600" />
+            Employee Directory
+          </h1>
+          <p className="text-slate-500 text-sm mt-1">
+            Manage organizational staff records, designations, and clinical access profiles.
+          </p>
+        </div>
+
+        {canManage && (
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              onClick={() => setShowCsvModal(true)}
+              className="text-xs min-h-[44px] flex items-center gap-1.5"
+            >
+              <Upload className="h-4 w-4" /> CSV Import
+            </Button>
+            <Button
+              onClick={() => setShowAddModal(true)}
+              className="bg-teal-700 hover:bg-teal-800 text-white text-xs min-h-[44px] flex items-center gap-1.5 font-bold"
+            >
+              <UserPlus className="h-4 w-4" /> Add Employee
+            </Button>
+          </div>
+        )}
+      </div>
+
+      {/* Filter and Search Bar */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="sm:col-span-2 relative">
+          <Search className="h-4 w-4 absolute left-3 top-3.5 text-slate-400" />
+          <Input
+            placeholder="Search employees by name, email, or employee ID..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="pl-9 min-h-[44px]"
+          />
+        </div>
+        <div>
+          <select
+            value={departmentFilter}
+            onChange={(e) => setDepartmentFilter(e.target.value)}
+            className="w-full h-11 px-3 border border-slate-300 rounded-md bg-white text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-500"
+          >
+            <option value="all">All Departments ({employees.length})</option>
+            {departments.map((d) => (
+              <option key={d} value={d}>
+                {d}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      {/* Desktop Table View */}
+      <div className="hidden md:block bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <table className="w-full text-left border-collapse">
+          <thead>
+            <tr className="bg-slate-50 border-b border-slate-200 text-xs font-bold uppercase tracking-wider text-slate-600">
+              <th className="py-3.5 px-4">Employee</th>
+              <th className="py-3.5 px-4">Employee Code</th>
+              <th className="py-3.5 px-4">Department</th>
+              <th className="py-3.5 px-4">Designation</th>
+              <th className="py-3.5 px-4">Status</th>
+              <th className="py-3.5 px-4 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100 text-sm">
+            {loading ? (
+              <tr>
+                <td colSpan={6} className="py-8 text-center text-slate-400">
+                  Loading employee records...
+                </td>
+              </tr>
+            ) : filtered.length === 0 ? (
+              <tr>
+                <td colSpan={6} className="py-8 text-center text-slate-500">
+                  No matching employees found.
+                </td>
+              </tr>
+            ) : (
+              filtered.map((emp) => (
+                <tr key={emp.id} className="hover:bg-slate-50/80 transition-colors">
+                  <td className="py-3.5 px-4 font-semibold text-slate-900">
+                    <div>{emp.full_name}</div>
+                    <div className="text-xs font-normal text-slate-500">{emp.email}</div>
+                  </td>
+                  <td className="py-3.5 px-4 font-mono text-xs text-slate-600">
+                    {emp.employee_id}
+                  </td>
+                  <td className="py-3.5 px-4 text-slate-700">{emp.department}</td>
+                  <td className="py-3.5 px-4 text-slate-700">{emp.designation}</td>
+                  <td className="py-3.5 px-4">
+                    <Badge
+                      variant="outline"
+                      className="bg-emerald-50 text-emerald-700 border-emerald-200"
+                    >
+                      Active
+                    </Badge>
+                  </td>
+                  <td className="py-3.5 px-4 text-right">
+                    <Link
+                      to={`/employees/${emp.id}`}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-teal-700 hover:text-teal-900 px-3 py-1.5 rounded-lg border border-teal-200 hover:bg-teal-50 min-h-[36px]"
+                    >
+                      View Details
+                      <ChevronRight className="h-3.5 w-3.5" />
+                    </Link>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Mobile Cards View */}
+      <div className="md:hidden space-y-3">
+        {loading ? (
+          <div className="p-6 text-center text-slate-400">Loading directory...</div>
+        ) : filtered.length === 0 ? (
+          <div className="p-6 text-center text-slate-500">No matching records.</div>
+        ) : (
+          filtered.map((emp) => (
+            <Link
+              key={emp.id}
+              to={`/employees/${emp.id}`}
+              className="block bg-white border border-slate-200 rounded-xl p-4 shadow-sm hover:border-teal-500 transition-colors"
+            >
+              <div className="flex items-start justify-between">
+                <div>
+                  <h3 className="font-bold text-slate-900 text-base">{emp.full_name}</h3>
+                  <p className="text-xs text-teal-600 font-medium">
+                    {emp.designation} • {emp.department}
+                  </p>
+                  <p className="text-xs text-slate-400 font-mono mt-0.5">{emp.employee_id}</p>
+                </div>
+                <ChevronRight className="h-5 w-5 text-slate-400" />
+              </div>
+            </Link>
+          ))
+        )}
+      </div>
+
+      {/* Add Employee Modal */}
+      {showAddModal && (
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <h2 className="text-xl font-bold text-slate-900">Add New Employee</h2>
+            <form onSubmit={handleCreateEmployee} className="space-y-3">
+              <div>
+                <label className="text-xs font-semibold text-slate-700">Full Name *</label>
+                <Input
+                  required
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  placeholder="Dr. Jane Doe"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-slate-700">Verified Email *</label>
+                <Input
+                  required
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="jane@hospital.org"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-slate-700">Employee ID / Code</label>
+                <Input
+                  value={employeeId}
+                  onChange={(e) => setEmployeeId(e.target.value)}
+                  placeholder="EMP-1024"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="text-xs font-semibold text-slate-700">Department</label>
+                  <Input
+                    value={department}
+                    onChange={(e) => setDepartment(e.target.value)}
+                    placeholder="Cardiology"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-semibold text-slate-700">Designation</label>
+                  <Input
+                    value={designation}
+                    onChange={(e) => setDesignation(e.target.value)}
+                    placeholder="Chief Nurse"
+                  />
+                </div>
+              </div>
+
+              <div className="pt-3 flex items-center justify-end gap-2">
+                <Button type="button" variant="outline" onClick={() => setShowAddModal(false)}>
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={saving}
+                  className="bg-teal-700 hover:bg-teal-800 text-white font-bold"
+                >
+                  {saving ? "Saving..." : "Create Employee"}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* CSV Import Modal */}
+      {showCsvModal && (
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+            <h2 className="text-xl font-bold text-slate-900">Bulk CSV Employee Import</h2>
+            <p className="text-xs text-slate-500">
+              Paste CSV rows with header:{" "}
+              <code className="bg-slate-100 p-1 font-mono text-[11px]">
+                full_name, email, employee_id, department, designation
+              </code>
+            </p>
+            <textarea
+              rows={6}
+              value={csvText}
+              onChange={(e) => setCsvText(e.target.value)}
+              placeholder="full_name, email, employee_id, department, designation&#10;Alice Smith, alice@org.in, EMP-101, Nursing, Senior Nurse&#10;Bob Kumar, bob@org.in, EMP-102, Pharmacy, Pharmacist"
+              className="w-full p-3 font-mono text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:outline-none"
+            />
+            {csvStatus && <div className="text-xs font-medium text-teal-800">{csvStatus}</div>}
+
+            <div className="flex items-center justify-end gap-2">
+              <Button type="button" variant="outline" onClick={() => setShowCsvModal(false)}>
+                Close
+              </Button>
+              <Button
+                onClick={handleCsvImport}
+                disabled={saving || !csvText.trim()}
+                className="bg-teal-700 hover:bg-teal-800 text-white font-bold"
+              >
+                {saving ? "Importing..." : "Process Import"}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
