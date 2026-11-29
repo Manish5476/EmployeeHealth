@@ -18,6 +18,7 @@ import { HospitalQueuePage } from "@/pages/HospitalQueuePage";
 import { AuditLogsPage } from "@/pages/AuditLogsPage";
 import { PrivacyPage } from "@/pages/PrivacyPage";
 import { SettingsPage } from "@/pages/SettingsPage";
+import { SuperAdminPage } from "@/pages/SuperAdminPage";
 
 // Route-level code splitting for Emergency View & ID Card Studio
 const LazyEmergencyView = lazy(() =>
@@ -113,6 +114,12 @@ const settingsRoute = createRoute({
   component: SettingsPage,
 });
 
+const adminAccessRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/admin-access",
+  component: SuperAdminPage,
+});
+
 const emergencyRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/e/$token",
@@ -142,6 +149,7 @@ const routeTree = rootRoute.addChildren([
   auditRoute,
   privacyRoute,
   settingsRoute,
+  adminAccessRoute,
   emergencyRoute,
 ]);
 

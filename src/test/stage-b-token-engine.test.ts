@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, afterAll, describe, expect, it } from "vitest";
 import { loadStagingConfigOrAbort } from "../../scripts/safety-guard";
 
 describe("Stage B Token Engine & Privileged RPC Tests", () => {
@@ -225,5 +225,13 @@ describe("Stage B Token Engine & Privileged RPC Tests", () => {
     expect(data.user_id).toBe(empAUserId);
     expect(data.medical_profile.blood_group).toBe("O-");
     expect(data.employee.full_name).toBe("Alice StageB");
+  });
+
+  afterAll(async () => {
+    if (adminClient && empAEmployeeId) {
+      await adminClient.from("qr_tokens").delete().eq("employee_id", empAEmployeeId);
+      await adminClient.from("id_cards").delete().eq("employee_id", empAEmployeeId);
+      await adminClient.from("employees").delete().eq("id", empAEmployeeId);
+    }
   });
 });

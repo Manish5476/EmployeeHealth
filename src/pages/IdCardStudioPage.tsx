@@ -213,14 +213,22 @@ export const IdCardStudioPage: React.FC = () => {
 
   // Compute public emergency QR token link
   const getEmployeeQrUrl = (emp: EmployeeOption, customToken?: string | null) => {
-    if (customToken) {
-      return `${window.location.origin}${window.location.pathname}#/e/${customToken}`;
-    }
-    if (emp.id === selectedEmp?.id && rawToken) {
-      return `${window.location.origin}${window.location.pathname}#/e/${rawToken}`;
-    }
-    const uniqueCode = emp.employee_id || emp.id;
-    return `${window.location.origin}${window.location.pathname}#/e/${uniqueCode}`;
+    const code =
+      customToken ||
+      (emp.id === selectedEmp?.id && rawToken ? rawToken : emp.employee_id || emp.id);
+
+    // If running on localhost, use public GitHub Pages deployment so smartphone camera scans work immediately
+    const isLocalhost =
+      window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
+    const baseUrl = isLocalhost
+      ? "https://manish5476.github.io/EmployeeHealth/"
+      : `${window.location.origin}${
+          window.location.pathname.endsWith("/")
+            ? window.location.pathname
+            : window.location.pathname + "/"
+        }`;
+
+    return `${baseUrl}#/e/${code}`;
   };
 
   const activeQrTargetUrl = selectedEmp ? getEmployeeQrUrl(selectedEmp, rawToken) : "";

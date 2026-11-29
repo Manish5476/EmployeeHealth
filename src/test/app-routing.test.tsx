@@ -25,4 +25,10 @@ describe("Static Hash App Routing", () => {
     expect(matches.length).toBeGreaterThan(0);
     expect(matches.at(-1)?.pathname).toBe("/cards");
   });
+
+  it("matches super admin access route for /admin-access", () => {
+    const matches = router.matchRoutes("/admin-access");
+    expect(matches.length).toBeGreaterThan(0);
+    expect(matches.at(-1)?.pathname).toBe("/admin-access");
+  });
 });

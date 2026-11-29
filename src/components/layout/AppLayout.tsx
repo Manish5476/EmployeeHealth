@@ -75,6 +75,12 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
       roles: ["super_admin", "admin", "org_admin"],
     },
     {
+      label: "Super Admin",
+      href: "/admin-access",
+      icon: ShieldAlert,
+      roles: ["super_admin", "admin", "org_admin"],
+    },
+    {
       label: "Hospital Queue",
       href: "/hospital",
       icon: Stethoscope,

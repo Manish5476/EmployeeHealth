@@ -1,11 +1,12 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, afterAll, describe, expect, it } from "vitest";
 import { loadStagingConfigOrAbort } from "../../scripts/safety-guard";
 
 describe("Staging Database RLS & Security Policy Tests", () => {
   let stagingConfig: ReturnType<typeof loadStagingConfigOrAbort>;
   let anonClient: SupabaseClient;
   let adminClient: SupabaseClient | null = null;
+  let runSuffix: string;
 
   // Real multi-user authenticated clients
   let clientEmployeeA: SupabaseClient | null = null;
@@ -66,13 +67,13 @@ describe("Staging Database RLS & Security Policy Tests", () => {
         return data.user.id;
       }
 
-      const RUN_SUFFIX = Date.now().toString().slice(-6);
-      const emailEmpA = `emp_a_${RUN_SUFFIX}@staging-test.org`;
-      const emailEmpB = `emp_b_${RUN_SUFFIX}@staging-test.org`;
-      const emailHrOrg1 = `hr_org1_${RUN_SUFFIX}@staging-test.org`;
-      const emailAdminOrg2 = `admin_org2_${RUN_SUFFIX}@staging-test.org`;
-      const emailSuperAdmin = `super_admin_${RUN_SUFFIX}@staging-test.org`;
-      const emailHospViewer = `hosp_viewer_${RUN_SUFFIX}@staging-test.org`;
+      runSuffix = Date.now().toString().slice(-6);
+      const emailEmpA = `emp_a_${runSuffix}@staging-test.org`;
+      const emailEmpB = `emp_b_${runSuffix}@staging-test.org`;
+      const emailHrOrg1 = `hr_org1_${runSuffix}@staging-test.org`;
+      const emailAdminOrg2 = `admin_org2_${runSuffix}@staging-test.org`;
+      const emailSuperAdmin = `super_admin_${runSuffix}@staging-test.org`;
+      const emailHospViewer = `hosp_viewer_${runSuffix}@staging-test.org`;
 
       userAId = await setupTestUser(emailEmpA);
       userBId = await setupTestUser(emailEmpB);
@@ -122,14 +123,14 @@ describe("Staging Database RLS & Security Policy Tests", () => {
         [
           {
             user_id: userAId,
-            employee_id: `EMP-A-${RUN_SUFFIX}`,
+            employee_id: `EMP-A-${runSuffix}`,
             full_name: "Employee Alice",
             email: emailEmpA,
             organization_id: ORG1_ID,
           },
           {
             user_id: userBId,
-            employee_id: `EMP-B-${RUN_SUFFIX}`,
+            employee_id: `EMP-B-${runSuffix}`,
             full_name: "Employee Bob",
             email: emailEmpB,
             organization_id: ORG1_ID,
@@ -420,5 +421,14 @@ describe("Staging Database RLS & Security Policy Tests", () => {
       });
       expect(error, "Users cannot insert roles for themselves").not.toBeNull();
     });
+  });
+
+  afterAll(async () => {
+    if (adminClient && runSuffix) {
+      await adminClient
+        .from("employees")
+        .delete()
+        .in("employee_id", [`EMP-A-${runSuffix}`, `EMP-B-${runSuffix}`]);
+    }
   });
 });
