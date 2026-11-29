@@ -1,9 +1,6 @@
 export type QrMode = "emergency" | "hospital_visit";
 export type VisibilityPreset =
-  | "emergency_only"
-  | "standard_hospital_visit"
-  | "full_disclosure"
-  | "custom";
+  "emergency_only" | "standard_hospital_visit" | "full_disclosure" | "custom";
 
 export type VisibilityField = {
   section: "identity" | "medical" | "emergency";
@@ -93,13 +90,9 @@ export async function hashQrToken(token: string): Promise<string> {
 }
 
 export async function deriveQrPinHash(pin: string, saltHex: string): Promise<string> {
-  const key = await crypto.subtle.importKey(
-    "raw",
-    new TextEncoder().encode(pin),
-    "PBKDF2",
-    false,
-    ["deriveBits"],
-  );
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(pin), "PBKDF2", false, [
+    "deriveBits",
+  ]);
   const derived = await crypto.subtle.deriveBits(
     {
       name: "PBKDF2",
@@ -148,7 +141,12 @@ export function parseEmployeeCsv(csv: string): { rows: EmployeeImportRow[]; erro
     return { rows: [], errors: ["The CSV file is empty."] };
   }
 
-  const headers = headerRow.map((header) => header.trim().toLowerCase().replace(/[\s-]+/g, "_"));
+  const headers = headerRow.map((header) =>
+    header
+      .trim()
+      .toLowerCase()
+      .replace(/[\s-]+/g, "_"),
+  );
   const requiredHeaders = ["employee_id", "full_name", "email"];
   const missingHeaders = requiredHeaders.filter((header) => !headers.includes(header));
   if (missingHeaders.length > 0) {
@@ -186,7 +184,20 @@ export function parseEmployeeCsv(csv: string): { rows: EmployeeImportRow[]; erro
 }
 
 export function employeesToCsv(
-  employees: Array<Pick<EmployeeImportRow, "employee_id" | "full_name" | "email" | "phone" | "department" | "designation" | "joining_date" | "location" | "manager">>,
+  employees: Array<
+    Pick<
+      EmployeeImportRow,
+      | "employee_id"
+      | "full_name"
+      | "email"
+      | "phone"
+      | "department"
+      | "designation"
+      | "joining_date"
+      | "location"
+      | "manager"
+    >
+  >,
 ): string {
   const columns = [
     "employee_id",

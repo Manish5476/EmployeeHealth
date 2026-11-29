@@ -38,12 +38,12 @@ migration. In the Supabase Dashboard for the intended project, configure these
 Edge Function secrets; never put their values in this repository, browser
 environment variables, or `.env`:
 
-| Secret | Required format and purpose |
-| --- | --- |
-| `OFFICEHEALTH_DATA_ENCRYPTION_KEYS` | JSON object mapping key IDs to base64-encoded, random 32-byte AES keys, for example `{"2026a":"<base64-key>"}` |
-| `OFFICEHEALTH_ACTIVE_KEY_VERSION` | A key ID present in the key map; new ciphertext uses this key |
-| `OFFICEHEALTH_BLIND_INDEX_KEY` | Base64-encoded, independent random key of at least 32 bytes for HMAC blind indexes |
-| `OFFICEHEALTH_LEGACY_DATA_ENCRYPTION_KEY` | The old `OFFICEHEALTH_DATA_ENCRYPTION_KEY` value, temporarily required to read existing `v1` ciphertext |
+| Secret                                    | Required format and purpose                                                                                    |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `OFFICEHEALTH_DATA_ENCRYPTION_KEYS`       | JSON object mapping key IDs to base64-encoded, random 32-byte AES keys, for example `{"2026a":"<base64-key>"}` |
+| `OFFICEHEALTH_ACTIVE_KEY_VERSION`         | A key ID present in the key map; new ciphertext uses this key                                                  |
+| `OFFICEHEALTH_BLIND_INDEX_KEY`            | Base64-encoded, independent random key of at least 32 bytes for HMAC blind indexes                             |
+| `OFFICEHEALTH_LEGACY_DATA_ENCRYPTION_KEY` | The old `OFFICEHEALTH_DATA_ENCRYPTION_KEY` value, temporarily required to read existing `v1` ciphertext        |
 
 Supabase supplies `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and
 `SUPABASE_SERVICE_ROLE_KEY` to Edge Functions. The public QR-resolution
