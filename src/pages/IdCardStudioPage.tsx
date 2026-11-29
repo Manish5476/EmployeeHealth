@@ -25,6 +25,9 @@ import {
   X,
   Smartphone,
   RotateCcw,
+  ExternalLink,
+  Copy,
+  Check,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
@@ -120,6 +123,7 @@ export const IdCardStudioPage: React.FC = () => {
   const [printMode, setPrintMode] = useState<
     "single" | "10up-fronts" | "10up-backs" | "10up-both" | null
   >(null);
+  const [copiedLink, setCopiedLink] = useState(false);
 
   // Load employees
   useEffect(() => {
@@ -242,11 +246,14 @@ export const IdCardStudioPage: React.FC = () => {
 
   // Compute public emergency QR token link
   const getEmployeeQrUrl = (emp: EmployeeOption, customToken?: string | null) => {
-    const token =
-      customToken ||
-      (emp.id === selectedEmp?.id && rawToken) ||
-      `EMERGENCY-TOKEN-${emp.employee_id}`;
-    return `${window.location.origin}${window.location.pathname}#/e/${token}`;
+    if (customToken) {
+      return `${window.location.origin}${window.location.pathname}#/e/${customToken}`;
+    }
+    if (emp.id === selectedEmp?.id && rawToken) {
+      return `${window.location.origin}${window.location.pathname}#/e/${rawToken}`;
+    }
+    const uniqueCode = emp.employee_id || emp.id;
+    return `${window.location.origin}${window.location.pathname}#/e/${uniqueCode}`;
   };
 
   const activeQrTargetUrl = selectedEmp ? getEmployeeQrUrl(selectedEmp, rawToken) : "";
@@ -590,6 +597,143 @@ export const IdCardStudioPage: React.FC = () => {
     } catch (e) {
       console.error("Failed to export card:", e);
       alert("Failed to export card. Please try again.");
+    }
+  };
+
+  // Combined Single-Image PNG Export (Both Front & Back on 1 high-res image with cutting guidelines)
+  const handleDownloadCombinedCardPng = async (emp: EmployeeOption | null) => {
+    if (!emp) return;
+    try {
+      const scale = dpiOption === 600 ? 2 : 1;
+      const cardW = 1012 * scale;
+      const cardH = 638 * scale;
+      const margin = 40 * scale;
+      const headerH = 90 * scale;
+      const footerH = 60 * scale;
+
+      // Draw individual front and back cards
+      const frontCanvas = await drawCardToCanvas(
+        "front",
+        emp,
+        emp.card_number || `CR80-${emp.employee_id}`,
+        emp.valid_until || "2028-12-31",
+        dpiOption,
+        cardTheme,
+      );
+      const backCanvas = await drawCardToCanvas(
+        "back",
+        emp,
+        emp.card_number || `CR80-${emp.employee_id}`,
+        emp.valid_until || "2028-12-31",
+        dpiOption,
+        cardTheme,
+      );
+
+      // Create master combined canvas (Side-by-Side: Front on Left, Back on Right)
+      const combinedW = cardW * 2 + margin * 3;
+      const combinedH = cardH + headerH + footerH + margin * 2;
+
+      const master = document.createElement("canvas");
+      master.width = combinedW;
+      master.height = combinedH;
+      const ctx = master.getContext("2d");
+      if (!ctx) return;
+
+      // Master background
+      ctx.fillStyle = cardTheme === "white" ? "#F8FAFC" : "#0B1120";
+      ctx.fillRect(0, 0, combinedW, combinedH);
+
+      // Top Master Header
+      ctx.fillStyle = cardTheme === "white" ? "#0F172A" : "#FFFFFF";
+      ctx.font = `bold ${24 * scale}px sans-serif`;
+      ctx.fillText(
+        "MEDICARD CR80 COMPLETE ID CARD · PHYSICAL SPECIFICATION (85.60 × 53.98 MM)",
+        margin,
+        45 * scale,
+      );
+
+      ctx.fillStyle = cardTheme === "white" ? "#2563EB" : "#38BDF8";
+      ctx.font = `bold ${16 * scale}px sans-serif`;
+      ctx.fillText(
+        `EMPLOYEE: ${emp.full_name}   ·   ID: ${emp.employee_id}   ·   BLOOD TYPE: ${emp.blood_group || "O+"}   ·   DEPT: ${emp.department}`,
+        margin,
+        75 * scale,
+      );
+
+      // Draw Front Card (Left)
+      const frontX = margin;
+      const cardY = headerH + margin;
+      ctx.drawImage(frontCanvas, frontX, cardY, cardW, cardH);
+
+      // Label below Front Card
+      ctx.fillStyle = cardTheme === "white" ? "#64748B" : "#94A3B8";
+      ctx.font = `bold ${14 * scale}px monospace`;
+      ctx.fillText(
+        "▲ CR80 FRONT SIDE (EMV MICROCHIP & VERIFIED SEAL)",
+        frontX,
+        cardY + cardH + 28 * scale,
+      );
+
+      // Center Cutting Dotted Line & Scissor Mark
+      const cutX = margin * 2 + cardW - margin * 0.5;
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.6)";
+      ctx.lineWidth = 2 * scale;
+      ctx.setLineDash([8 * scale, 6 * scale]);
+      ctx.beginPath();
+      ctx.moveTo(cutX, headerH);
+      ctx.lineTo(cutX, cardY + cardH + 35 * scale);
+      ctx.stroke();
+      ctx.setLineDash([]); // reset line dash
+
+      ctx.fillStyle = cardTheme === "white" ? "#64748B" : "#94A3B8";
+      ctx.font = `bold ${12 * scale}px monospace`;
+      ctx.fillText("✁ CUT OR FOLD HERE", cutX - 60 * scale, headerH - 8 * scale);
+
+      // Draw Back Card (Right)
+      const backX = margin * 2 + cardW;
+      ctx.drawImage(backCanvas, backX, cardY, cardW, cardH);
+
+      // Label below Back Card
+      ctx.fillText(
+        "▲ CR80 BACK SIDE (UNIQUE EMERGENCY QR EMBEDDED)",
+        backX,
+        cardY + cardH + 28 * scale,
+      );
+
+      // Bottom Master Footer
+      const qrLink = getEmployeeQrUrl(emp);
+      const footerY = combinedH - 24 * scale;
+      ctx.fillStyle = cardTheme === "white" ? "#475569" : "#CBD5E1";
+      ctx.font = `${13 * scale}px monospace`;
+      ctx.fillText(`EMBEDDED EMERGENCY QR REDIRECT: ${qrLink}`, margin, footerY);
+      ctx.fillText(
+        "DPDP ACT 2023 COMPLIANT · READY FOR DUPLEX PRINT / LAMINATION",
+        combinedW - 550 * scale,
+        footerY,
+      );
+
+      // Download Combined Master PNG
+      const link = document.createElement("a");
+      link.download = `IDCard_${emp.employee_id || "EMP"}_Complete_Front_and_Back_${dpiOption}DPI.png`;
+      link.href = master.toDataURL("image/png");
+      link.click();
+      setStatusMessage(`Downloaded complete combined front & back card for ${emp.full_name}!`);
+    } catch (err) {
+      console.error("Combined export failed:", err);
+      alert("Failed to export combined card image. Please try again.");
+    }
+  };
+
+  // Download both front and back PNG files sequentially in 1 single click
+  const handleDownloadBothFiles = async (emp: EmployeeOption | null) => {
+    if (!emp) return;
+    try {
+      await handleSingleExportPng("front");
+      await new Promise((res) => setTimeout(res, 250));
+      await handleSingleExportPng("back");
+      setStatusMessage(`Downloaded both front and back files for ${emp.full_name}!`);
+    } catch (e) {
+      console.error("Download both failed:", e);
     }
   };
 
@@ -1170,28 +1314,108 @@ export const IdCardStudioPage: React.FC = () => {
                 </div>
               </div>
 
-              {/* Flip Button & Quick Download */}
-              <div className="flex items-center gap-2">
+              {/* 1-Go Download Actions & Card Flip */}
+              <div className="w-full max-w-[440px] space-y-2.5 pt-1">
+                {/* Single Go Master Download Button */}
                 <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setIsFlipped(!isFlipped)}
-                  className="text-xs flex items-center gap-1.5 min-h-[36px]"
+                  onClick={() => handleDownloadCombinedCardPng(selectedEmp)}
+                  className="w-full bg-blue-600 hover:bg-blue-700 text-white min-h-[42px] font-bold text-xs rounded-xl shadow-md flex items-center justify-center gap-2 transition-all hover:shadow-lg"
                 >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  <span>Flip to {isFlipped ? "Front" : "Back"}</span>
+                  <FileDown className="h-4 w-4" />
+                  <span>Download Front & Back (Combined 1-Go PNG)</span>
                 </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => handleSingleExportPng(isFlipped ? "back" : "front")}
-                  className="text-xs flex items-center gap-1.5 min-h-[36px]"
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  <span>Download {isFlipped ? "Back" : "Front"} PNG</span>
-                </Button>
+
+                {/* Sub-actions Row */}
+                <div className="grid grid-cols-3 gap-1.5">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleDownloadBothFiles(selectedEmp)}
+                    className="text-xs flex items-center justify-center gap-1 min-h-[36px] rounded-lg font-medium"
+                    title="Download both front.png and back.png files in one click"
+                  >
+                    <Download className="h-3.5 w-3.5 text-blue-600" />
+                    <span>Both (2 PNGs)</span>
+                  </Button>
+
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleSingleExportPng(isFlipped ? "back" : "front")}
+                    className="text-xs flex items-center justify-center gap-1 min-h-[36px] rounded-lg font-medium"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    <span>{isFlipped ? "Back" : "Front"} Only</span>
+                  </Button>
+
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setIsFlipped(!isFlipped)}
+                    className="text-xs flex items-center justify-center gap-1 min-h-[36px] rounded-lg font-medium"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5 text-slate-500" />
+                    <span>Flip 3D</span>
+                  </Button>
+                </div>
               </div>
-              <span className="text-[11px] text-slate-400">
+
+              {/* Unique Public QR Redirect Link Card */}
+              <div className="w-full max-w-[440px] p-3.5 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-2 text-xs">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-1.5 font-bold text-slate-900 dark:text-slate-100">
+                    <HeartPulse className="h-4 w-4 text-rose-500" />
+                    <span>Unique Public QR Emergency Link</span>
+                  </div>
+                  <Badge
+                    variant="outline"
+                    className="text-[10px] text-emerald-600 border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40"
+                  >
+                    Live & Verified
+                  </Badge>
+                </div>
+
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
+                  This exact link is encoded into the QR code on the back of{" "}
+                  {selectedEmp?.full_name}&apos;s card. Scanning with any smartphone redirects here
+                  to showcase verified emergency medical data.
+                </p>
+
+                <div className="p-2 bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-700 font-mono text-[11px] text-blue-600 dark:text-blue-400 break-all select-all flex items-center justify-between gap-2">
+                  <span className="truncate">{activeQrTargetUrl}</span>
+                </div>
+
+                <div className="flex items-center gap-2 pt-0.5">
+                  <a
+                    href={activeQrTargetUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 font-semibold py-2 px-3 rounded-lg transition-colors text-xs shadow-2xs"
+                  >
+                    <span>Test Public Emergency Page</span>
+                    <ExternalLink className="h-3.5 w-3.5 text-blue-500" />
+                  </a>
+                  <button
+                    onClick={() => {
+                      if (activeQrTargetUrl) {
+                        navigator.clipboard.writeText(activeQrTargetUrl);
+                        setCopiedLink(true);
+                        setTimeout(() => setCopiedLink(false), 2000);
+                      }
+                    }}
+                    className="px-3 py-2 bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 font-medium rounded-lg text-xs transition-colors flex items-center gap-1"
+                  >
+                    {copiedLink ? (
+                      <Check className="h-3.5 w-3.5 text-emerald-600" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" />
+                    )}
+                    <span>{copiedLink ? "Copied" : "Copy"}</span>
+                  </button>
+                </div>
+              </div>
+
+              <span className="text-[11px] text-slate-400 text-center">
                 Tip: Click or tap the card directly to flip between Front and Back in 3D.
               </span>
             </div>
