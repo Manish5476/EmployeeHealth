@@ -50,49 +50,11 @@ export interface EmployeeOption {
   active_token?: string;
 }
 
-const SAMPLE_EMPLOYEES: EmployeeOption[] = [
-  {
-    id: "sample-1",
-    full_name: "Dr. Sarah Jenkins",
-    employee_id: "EMP-4029",
-    department: "Cardiology",
-    designation: "Chief Medical Officer",
-    user_id: null,
-    blood_group: "O+",
-    card_number: "CR80-4029-9812",
-    valid_until: "2028-12-31",
-  },
-  {
-    id: "sample-2",
-    full_name: "Marcus Vance",
-    employee_id: "EMP-1084",
-    department: "Critical Care",
-    designation: "Senior Paramedic",
-    user_id: null,
-    blood_group: "B-",
-    card_number: "CR80-1084-3321",
-    valid_until: "2028-12-31",
-  },
-  {
-    id: "sample-3",
-    full_name: "Elena Rostova",
-    employee_id: "EMP-2910",
-    department: "Radiology",
-    designation: "Lead Diagnostic Specialist",
-    user_id: null,
-    blood_group: "AB+",
-    card_number: "CR80-2910-8840",
-    valid_until: "2028-12-31",
-  },
-];
-
 export const IdCardStudioPage: React.FC = () => {
   const { organizationId } = useAuth();
-  const [employees, setEmployees] = useState<EmployeeOption[]>(SAMPLE_EMPLOYEES);
-  const [selectedEmp, setSelectedEmp] = useState<EmployeeOption | null>(SAMPLE_EMPLOYEES[0]);
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(
-    new Set(SAMPLE_EMPLOYEES.map((e) => e.id)),
-  );
+  const [employees, setEmployees] = useState<EmployeeOption[]>([]);
+  const [selectedEmp, setSelectedEmp] = useState<EmployeeOption | null>(null);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
   const [issuing, setIssuing] = useState(false);
   const [rawToken, setRawToken] = useState<string | null>(null);
@@ -193,7 +155,7 @@ export const IdCardStudioPage: React.FC = () => {
     if (!selectedEmp) return;
 
     const loadCardAndToken = async () => {
-      if (!selectedEmp.id || selectedEmp.id.startsWith("sample-")) {
+      if (!selectedEmp.id) {
         setCardNumber(selectedEmp.card_number || `CR80-${selectedEmp.employee_id || "7810"}`);
         setValidUntil(selectedEmp.valid_until || "2028-12-31");
         return;
@@ -1137,7 +1099,22 @@ export const IdCardStudioPage: React.FC = () => {
 
             {/* Employee Checkbox List */}
             <div className="max-h-[380px] overflow-y-auto space-y-1.5 pr-1 divide-y divide-slate-100 dark:divide-slate-800">
-              {filteredEmployees.map((emp) => {
+              {loading && (
+                <div className="py-8 text-center text-slate-400 dark:text-slate-500 text-sm">
+                  <div className="animate-spin h-6 w-6 border-2 border-blue-600 border-t-transparent rounded-full mx-auto mb-2" />
+                  Loading employees…
+                </div>
+              )}
+              {!loading && filteredEmployees.length === 0 && (
+                <div className="py-8 text-center space-y-2">
+                  <User className="h-10 w-10 text-slate-300 dark:text-slate-600 mx-auto" />
+                  <p className="text-sm font-medium text-slate-500 dark:text-slate-400">No employees found</p>
+                  <p className="text-xs text-slate-400 dark:text-slate-500 leading-snug">
+                    Go to <strong>Employees</strong> → <strong>Add Employee</strong> to create staff records first.
+                  </p>
+                </div>
+              )}
+              {!loading && filteredEmployees.map((emp) => {
                 const isCurrent = selectedEmp?.id === emp.id;
                 const isChecked = selectedIds.has(emp.id);
 
@@ -1240,6 +1217,16 @@ export const IdCardStudioPage: React.FC = () => {
             mobileTab !== "preview" ? "hidden md:block" : "block"
           }`}
         >
+          {!selectedEmp && !loading && (
+            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-10 shadow-sm flex flex-col items-center justify-center text-center space-y-3">
+              <CreditCard className="h-12 w-12 text-slate-200 dark:text-slate-700" />
+              <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">No Employee Selected</p>
+              <p className="text-xs text-slate-400 leading-snug max-w-xs">
+                Add employees from the <strong>Employees</strong> page, then come back here to generate and download their ID cards.
+              </p>
+            </div>
+          )}
+          {selectedEmp && (<>
           {/* Card Style Controls Bar */}
           <div className="flex items-center justify-between bg-white dark:bg-slate-900 p-3 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm text-xs">
             <div className="flex items-center gap-1.5">
@@ -1635,6 +1622,7 @@ export const IdCardStudioPage: React.FC = () => {
               </div>
             </div>
           )}
+          </>)}
         </div>
 
         {/* Column 3: Bulk Export Studio & Print Deck Actions (Desktop: col-span-3) */}

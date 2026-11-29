@@ -214,7 +214,7 @@ export const EmergencyViewPage: React.FC = () => {
           return;
         }
 
-        // 2. Attempt Cryptographic Token Resolution via Supabase RPC
+        // 2. Attempt Cryptographic or Employee Code Resolution via Supabase RPC
         const { data: res, error: rpcErr } = await supabase.rpc("resolve_emergency_token", {
           _token: token,
         });
@@ -225,7 +225,18 @@ export const EmergencyViewPage: React.FC = () => {
           return;
         }
 
-        // 3. Fallback: Lookup by employee ID or employee code if token is not cryptographic
+        if (cleanToken !== token) {
+          const { data: cleanRes } = await supabase.rpc("resolve_emergency_token", {
+            _token: cleanToken,
+          });
+          if (cleanRes && (cleanRes as EmergencyPayload).status === "active") {
+            setData(cleanRes as EmergencyPayload);
+            setLoading(false);
+            return;
+          }
+        }
+
+        // 3. Fallback: Authenticated or direct lookup by employee ID/code
         const { data: empRecord } = await supabase
           .from("employees")
           .select("id, full_name, employee_id, department, designation, user_id")
@@ -246,20 +257,26 @@ export const EmergencyViewPage: React.FC = () => {
           if (empRecord.user_id) {
             const { data: med } = await supabase
               .from("medical_profiles")
-              .select("blood_group, emergency_contact_name, emergency_contact_phone")
+              .select("blood_group")
               .eq("owner_user_id", empRecord.user_id)
               .maybeSingle();
 
             if (med?.blood_group) bloodGroup = med.blood_group;
-            if (med?.emergency_contact_phone) {
-              emergencyContacts = [
-                {
-                  name: med.emergency_contact_name || "Primary Contact",
-                  relation: "Family/Emergency",
-                  phone: med.emergency_contact_phone,
-                  priority_order: 1,
-                },
-              ];
+
+            const { data: contactList } = await supabase
+              .from("emergency_contacts")
+              .select("name, relation, phone, priority_order")
+              .eq("owner_user_id", empRecord.user_id)
+              .is("deleted_at", null)
+              .order("priority_order", { ascending: true });
+
+            if (contactList && contactList.length > 0) {
+              emergencyContacts = contactList.map((c) => ({
+                name: c.name,
+                relation: c.relation || "Emergency Contact",
+                phone: c.phone,
+                priority_order: c.priority_order || 1,
+              }));
             }
           }
 
