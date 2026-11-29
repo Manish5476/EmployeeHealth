@@ -87,10 +87,11 @@ export const HospitalQueuePage: React.FC = () => {
       )}
 
       {/* Applications Table */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div className="bg-[var(--app-surface)] rounded-2xl border border-[var(--app-border)] shadow-2xs overflow-hidden">
+        <div className="h-[calc(100vh-290px)] min-h-[260px] overflow-y-auto overflow-x-auto themed-scrollbar">
         <table className="w-full text-left border-collapse text-sm">
-          <thead>
-            <tr className="bg-slate-50 border-b border-slate-200 text-xs font-bold uppercase tracking-wider text-slate-600">
+          <thead className="sticky top-0 z-10 bg-[var(--app-surface-2)] border-b border-[var(--app-border)]">
+            <tr className="text-xs font-bold uppercase tracking-wider text-[var(--app-text-muted)]">
               <th className="py-3.5 px-4">Hospital / Clinic</th>
               <th className="py-3.5 px-4">Medical License #</th>
               <th className="py-3.5 px-4">Submitted Date</th>
@@ -160,6 +161,7 @@ export const HospitalQueuePage: React.FC = () => {
             )}
           </tbody>
         </table>
+        </div>
       </div>
     </div>
   );

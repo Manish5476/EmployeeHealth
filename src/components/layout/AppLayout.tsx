@@ -1,8 +1,10 @@
 import React, { useState } from "react";
 import { Link, useLocation } from "@tanstack/react-router";
 import {
+  BookOpen,
   CreditCard,
   Download,
+  Droplets,
   FileText,
   HeartPulse,
   KeyRound,
@@ -10,24 +12,31 @@ import {
   LogOut,
   Menu,
   Moon,
+  Settings,
   ShieldAlert,
   ShieldCheck,
   Smartphone,
   Stethoscope,
   Sun,
+  UserCheck,
   Users,
   X,
-  Settings,
-  UserCheck,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
-import { useTheme } from "@/lib/theme-context";
+import { THEME_OPTIONS, ThemeMode, useTheme } from "@/lib/theme-context";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 
+const THEME_ICONS: Record<ThemeMode, React.FC<{ className?: string }>> = {
+  editorial: BookOpen,
+  light: Sun,
+  dark: Moon,
+  ocean: Droplets,
+};
+
 export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, role, employeeId, signOut } = useAuth();
-  const { theme, toggleTheme, canInstallPWA, isStandalone, installPWA } = useTheme();
+  const { theme, setTheme, canInstallPWA, isStandalone, installPWA } = useTheme();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [showIosInstallGuide, setShowIosInstallGuide] = useState(false);
   const location = useLocation();
@@ -109,13 +118,23 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
 
   const filteredNav = navItems.filter((item) => !role || item.roles.includes(role));
 
+  const activeNavItem =
+    filteredNav.find(
+      (item) =>
+        location.pathname === item.href ||
+        (item.href !== "/" && location.pathname.startsWith(item.href)),
+    ) ||
+    (location.pathname.startsWith("/employees/")
+      ? { label: "Member Profile & Dependents" }
+      : { label: "Family Portal" });
+
   const getRoleBadge = () => {
     switch (role) {
       case "super_admin":
         return (
           <Badge
             variant="outline"
-            className="bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border-slate-300 dark:border-slate-700 font-semibold text-[11px] px-2 py-0.5"
+            className="bg-[var(--app-surface-2)] text-[var(--app-text)] border-[var(--app-border)] font-semibold text-[10px] px-2 py-0.5"
           >
             Platform Super Admin
           </Badge>
@@ -125,7 +144,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
         return (
           <Badge
             variant="outline"
-            className="bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800 font-semibold text-[11px] px-2 py-0.5"
+            className="bg-[var(--app-accent-soft)] text-[var(--app-accent-text)] border-[var(--app-border)] font-semibold text-[10px] px-2 py-0.5"
           >
             Org Administrator
           </Badge>
@@ -134,7 +153,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
         return (
           <Badge
             variant="outline"
-            className="bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 font-semibold text-[11px] px-2 py-0.5"
+            className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25 font-semibold text-[10px] px-2 py-0.5"
           >
             HR Operations
           </Badge>
@@ -143,7 +162,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
         return (
           <Badge
             variant="outline"
-            className="bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800 font-semibold text-[11px] px-2 py-0.5"
+            className="bg-amber-500/10 text-amber-800 dark:text-amber-300 border-amber-500/25 font-semibold text-[10px] px-2 py-0.5"
           >
             Hospital Staff
           </Badge>
@@ -152,9 +171,9 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
         return (
           <Badge
             variant="outline"
-            className="bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 font-medium text-[11px] px-2 py-0.5"
+            className="bg-[var(--app-surface-2)] text-[var(--app-text-muted)] border-[var(--app-border)] font-medium text-[10px] px-2 py-0.5"
           >
-            Employee
+            Member
           </Badge>
         );
     }
@@ -178,69 +197,171 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
       icon: CreditCard,
     },
     {
-      label: role === "super_admin" || role === "admin" ? "Audit" : "Privacy",
-      href: role === "super_admin" || role === "admin" ? "/audit" : "/privacy",
-      icon: role === "super_admin" || role === "admin" ? FileText : ShieldCheck,
+      label: role === "super_admin" || role === "admin" || role === "org_admin" ? "Audit" : "Privacy",
+      href: role === "super_admin" || role === "admin" || role === "org_admin" ? "/audit" : "/privacy",
+      icon:
+        role === "super_admin" || role === "admin" || role === "org_admin"
+          ? FileText
+          : ShieldCheck,
     },
   ];
 
+  const renderThemeSwitcher = (compact = false) => (
+    <div
+      className={`inline-flex items-center p-1 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)] shadow-2xs ${
+        compact ? "gap-0.5" : "grid grid-cols-4 gap-1 w-full"
+      }`}
+      role="group"
+      aria-label="Color theme selector"
+    >
+      {THEME_OPTIONS.map((opt) => {
+        const Icon = THEME_ICONS[opt.id];
+        const isActive = theme === opt.id;
+        return (
+          <button
+            key={opt.id}
+            type="button"
+            onClick={() => setTheme(opt.id)}
+            className={`flex items-center justify-center gap-1 rounded-lg transition-all cursor-pointer ${
+              compact ? "px-2.5 py-1 text-[11px]" : "flex-col py-1.5 px-1 text-[10px]"
+            } ${
+              isActive
+                ? "bg-[var(--app-accent)] text-white font-semibold shadow-xs"
+                : "text-[var(--app-text-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-surface-2)] font-medium"
+            }`}
+            title={`Switch to ${opt.label} theme`}
+          >
+            <Icon className={compact ? "h-3 w-3" : "h-3.5 w-3.5"} />
+            <span>{opt.label}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+
   return (
-    <div className="min-h-screen flex flex-col bg-[#F8FAFC] dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans antialiased transition-colors duration-200">
-      {/* Top Clinical Navigation Bar */}
-      <header className="sticky top-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md text-slate-900 dark:text-slate-100 border-b border-slate-200 dark:border-slate-800 shadow-[0_1px_2px_0_rgba(0,0,0,0.03)]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-3">
+    <div className="min-h-screen lg:h-screen lg:overflow-hidden flex bg-[var(--app-bg)] text-[var(--app-text)] font-sans antialiased transition-colors duration-200">
+      {/* Desktop Left Sidebar */}
+      {user && (
+        <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 bg-[var(--app-sidebar)] border-r border-[var(--app-border)] h-full">
+          {/* Brand Header */}
+          <div className="h-16 px-4 flex items-center border-b border-[var(--app-border)] shrink-0">
             <Link
               to="/"
-              className="flex items-center gap-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500 rounded-lg p-1 group"
+              className="flex items-center gap-3 focus:outline-none focus:ring-2 focus:ring-[var(--app-accent)] rounded-xl p-1 group w-full"
             >
-              <div className="h-9 w-9 rounded-lg bg-blue-600 flex items-center justify-center text-white shadow-xs group-hover:bg-blue-700 transition-colors">
+              <div className="h-9 w-9 rounded-xl bg-[var(--app-accent)] flex items-center justify-center text-white shadow-xs group-hover:bg-[var(--app-accent-hover)] transition-colors shrink-0">
                 <HeartPulse className="h-5 w-5" />
               </div>
-              <div className="flex flex-col">
-                <span className="font-bold text-lg tracking-tight text-slate-900 dark:text-white leading-none">
-                  MediCard
+              <div className="flex flex-col min-w-0">
+                <span className="font-display font-bold text-lg tracking-tight text-[var(--app-text)] leading-none">
+                  Family
                 </span>
-                <span className="text-[10px] uppercase font-semibold tracking-wider text-slate-500 dark:text-slate-400 leading-tight">
-                  Clinical & ID System
+                <span className="text-[10px] font-medium text-[var(--app-text-muted)] tracking-wide mt-0.5 truncate">
+                  Health & Identity
                 </span>
               </div>
             </Link>
-            <span className="hidden md:inline-block text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700">
-              Enterprise Portal
-            </span>
           </div>
 
-          {/* User profile, theme toggle, PWA install & actions */}
-          <div className="flex items-center gap-2 sm:gap-3">
-            {/* Theme Toggle (Light / Dark) */}
-            <button
-              onClick={toggleTheme}
-              className="p-2 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors min-h-[38px] min-w-[38px] flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-blue-500"
-              aria-label={`Switch to ${theme === "light" ? "dark" : "light"} mode`}
-              title={`Switch to ${theme === "light" ? "dark" : "light"} mode`}
-            >
-              {theme === "light" ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
-            </button>
+          {/* Vertical Navigation */}
+          <nav className="flex-1 overflow-y-auto themed-scrollbar px-3 py-4 space-y-1">
+            {filteredNav.map((item) => {
+              const Icon = item.icon;
+              const active =
+                location.pathname === item.href ||
+                (item.href !== "/" && location.pathname.startsWith(item.href));
+              return (
+                <Link
+                  key={item.href}
+                  to={item.href}
+                  className={`flex items-center gap-3 px-3 py-2.5 text-xs rounded-xl transition-all ${
+                    active
+                      ? "bg-[var(--app-surface)] text-[var(--app-text)] font-semibold border border-[var(--app-border)] shadow-2xs"
+                      : "text-[var(--app-text-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-surface-2)] font-medium border border-transparent"
+                  }`}
+                >
+                  <Icon
+                    className={`h-4 w-4 shrink-0 ${
+                      active ? "text-[var(--app-accent)]" : "text-[var(--app-text-muted)]"
+                    }`}
+                  />
+                  <span className="truncate">{item.label}</span>
+                </Link>
+              );
+            })}
+          </nav>
 
-            {/* PWA Download App Button */}
+          {/* Sidebar Footer: Install App & Theme Switcher */}
+          <div className="p-3 border-t border-[var(--app-border)] space-y-2.5 shrink-0">
             {!isStandalone && (
-              <Button
-                variant="outline"
-                size="sm"
+              <button
+                type="button"
                 onClick={handleInstallClick}
-                className="hidden sm:flex items-center gap-1.5 text-xs font-medium border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 shadow-2xs h-9 rounded-lg"
-                title="Install MediCard as an app on your device"
+                className="w-full flex items-center justify-between px-3 py-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)] hover:bg-[var(--app-surface-2)] text-xs font-medium text-[var(--app-text)] transition-colors cursor-pointer"
               >
-                <Download className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
-                <span>Install App</span>
-              </Button>
+                <span className="flex items-center gap-2">
+                  <Download className="h-3.5 w-3.5 text-[var(--app-accent)]" />
+                  <span>Install App</span>
+                </span>
+                <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-semibold">
+                  PWA
+                </span>
+              </button>
             )}
+
+            <div className="p-2.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)]/70 space-y-2">
+              <div className="flex items-center justify-between px-0.5">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--app-text-muted)]">
+                  Theme
+                </span>
+                <span className="text-[10px] font-semibold capitalize px-2 py-0.5 rounded-full bg-[var(--app-accent-soft)] text-[var(--app-accent-text)]">
+                  {theme}
+                </span>
+              </div>
+              {renderThemeSwitcher(false)}
+            </div>
+          </div>
+        </aside>
+      )}
+
+      {/* Main Column */}
+      <div className="flex-1 flex flex-col min-w-0 lg:h-full lg:overflow-hidden">
+        {/* Top Header */}
+        <header className="sticky top-0 z-40 h-16 shrink-0 bg-[var(--app-header)] backdrop-blur-md border-b border-[var(--app-border)] px-4 sm:px-6 flex items-center justify-between gap-3">
+          {/* Left: Mobile Logo or Desktop Page Title */}
+          <div className="flex items-center gap-3 min-w-0">
+            <Link
+              to="/"
+              className={`${
+                user ? "lg:hidden" : ""
+              } flex items-center gap-2.5 focus:outline-none rounded-lg p-1`}
+            >
+              <div className="h-8 w-8 rounded-xl bg-[var(--app-accent)] flex items-center justify-center text-white shadow-xs">
+                <HeartPulse className="h-4 w-4" />
+              </div>
+              <span className="font-display font-bold text-lg tracking-tight text-[var(--app-text)]">
+                Family
+              </span>
+            </Link>
+
+            {user && (
+              <div className="hidden lg:flex items-center gap-3 min-w-0">
+                <h1 className="font-display text-xl font-bold tracking-tight text-[var(--app-text)] truncate">
+                  {activeNavItem.label}
+                </h1>
+              </div>
+            )}
+          </div>
+
+          {/* Right: Top Theme Switcher, User Info & Sign Out */}
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <div className="hidden md:block">{renderThemeSwitcher(true)}</div>
 
             {user ? (
               <div className="flex items-center gap-2 sm:gap-3">
                 <div className="hidden sm:flex flex-col items-end text-xs">
-                  <span className="font-medium text-slate-700 dark:text-slate-200 truncate max-w-[180px]">
+                  <span className="font-medium text-[var(--app-text)] truncate max-w-[160px]">
                     {user.email}
                   </span>
                   <div className="mt-0.5">{getRoleBadge()}</div>
@@ -249,10 +370,10 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
                   variant="outline"
                   size="sm"
                   onClick={() => signOut()}
-                  className="bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 min-h-[38px] flex items-center gap-1.5 focus:ring-2 focus:ring-blue-500 shadow-2xs text-xs font-medium rounded-lg"
+                  className="bg-[var(--app-surface)] border-[var(--app-border)] text-[var(--app-text)] hover:bg-[var(--app-surface-2)] h-9 flex items-center gap-1.5 text-xs font-medium rounded-xl shadow-2xs"
                   aria-label="Sign out"
                 >
-                  <LogOut className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
+                  <LogOut className="h-3.5 w-3.5 text-[var(--app-text-muted)]" />
                   <span className="hidden sm:inline">Sign Out</span>
                 </Button>
               </div>
@@ -262,7 +383,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 min-h-[38px] text-xs font-medium rounded-lg"
+                    className="text-[var(--app-text-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-surface-2)] h-9 text-xs font-medium rounded-xl"
                   >
                     Sign In
                   </Button>
@@ -270,7 +391,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
                 <Link to="/signup">
                   <Button
                     size="sm"
-                    className="bg-blue-600 hover:bg-blue-700 text-white min-h-[38px] text-xs font-medium shadow-xs rounded-lg"
+                    className="bg-[var(--app-accent)] hover:bg-[var(--app-accent-hover)] text-white h-9 text-xs font-medium shadow-xs rounded-xl"
                   >
                     Register
                   </Button>
@@ -278,21 +399,47 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
               </div>
             )}
 
-            {/* Mobile menu toggle */}
+            {/* Mobile Menu Toggle */}
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="md:hidden p-2 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 rounded-lg min-h-[44px] min-w-[44px] flex items-center justify-center transition-colors"
+              className="lg:hidden p-2 text-[var(--app-text-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-surface-2)] rounded-xl min-h-[40px] min-w-[40px] flex items-center justify-center transition-colors"
               aria-label="Toggle navigation menu"
             >
               {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
           </div>
-        </div>
+        </header>
 
-        {/* Sub-header Navigation on Desktop / Laptop */}
-        {user && (
-          <nav className="hidden md:flex border-t border-slate-100 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/60 px-4 sm:px-6 lg:px-8">
-            <div className="max-w-7xl mx-auto flex gap-1 py-1.5 overflow-x-auto w-full scrollbar-none">
+        {/* Mobile Full Navigation Drawer */}
+        {mobileMenuOpen && (
+          <div className="lg:hidden fixed inset-x-0 top-16 bottom-14 z-40 overflow-y-auto border-b border-[var(--app-border)] bg-[var(--app-sidebar)] px-4 pt-4 pb-8 space-y-3 shadow-2xl">
+            {user && (
+              <div className="pb-3 border-b border-[var(--app-border)] flex items-center justify-between">
+                <span className="text-xs text-[var(--app-text-muted)] font-mono truncate max-w-[200px]">
+                  {user.email}
+                </span>
+                <div>{getRoleBadge()}</div>
+              </div>
+            )}
+
+            <div className="space-y-1.5">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--app-text-muted)] px-1">
+                Theme
+              </div>
+              {renderThemeSwitcher(false)}
+            </div>
+
+            {!isStandalone && (
+              <button
+                onClick={handleInstallClick}
+                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium bg-[var(--app-accent-soft)] text-[var(--app-accent-text)] border border-[var(--app-border)]"
+              >
+                <Smartphone className="h-4 w-4" />
+                <span>Install Family App on Device</span>
+              </button>
+            )}
+
+            <div className="space-y-1 pt-1">
               {filteredNav.map((item) => {
                 const Icon = item.icon;
                 const active =
@@ -302,63 +449,17 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
                   <Link
                     key={item.href}
                     to={item.href}
-                    className={`flex items-center gap-2 px-3 py-1.5 text-xs font-medium rounded-lg transition-all min-h-[36px] focus:outline-none focus:ring-2 focus:ring-blue-500 shrink-0 ${
-                      active
-                        ? "bg-white dark:bg-slate-800 text-blue-700 dark:text-blue-400 shadow-2xs font-semibold border border-slate-200 dark:border-slate-700"
-                        : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-800/60"
-                    }`}
-                  >
-                    <Icon
-                      className={`h-4 w-4 ${active ? "text-blue-600 dark:text-blue-400" : "text-slate-400 dark:text-slate-500"}`}
-                    />
-                    <span>{item.label}</span>
-                  </Link>
-                );
-              })}
-            </div>
-          </nav>
-        )}
-
-        {/* Mobile Full Navigation Drawer */}
-        {mobileMenuOpen && (
-          <div className="md:hidden border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 pt-3 pb-6 space-y-2 shadow-2xl animate-in slide-in-from-top-2 duration-150">
-            {user ? (
-              <div className="py-2.5 mb-2 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
-                <span className="text-xs text-slate-600 dark:text-slate-300 font-mono truncate max-w-[200px]">
-                  {user.email}
-                </span>
-                <div>{getRoleBadge()}</div>
-              </div>
-            ) : null}
-
-            {/* Mobile PWA Install Pill */}
-            {!isStandalone && (
-              <button
-                onClick={handleInstallClick}
-                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-900"
-              >
-                <Smartphone className="h-4 w-4" />
-                <span>Install MediCard App on Device</span>
-              </button>
-            )}
-
-            <div className="space-y-1">
-              {filteredNav.map((item) => {
-                const Icon = item.icon;
-                const active = location.pathname === item.href;
-                return (
-                  <Link
-                    key={item.href}
-                    to={item.href}
                     onClick={() => setMobileMenuOpen(false)}
-                    className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium min-h-[44px] transition-colors ${
+                    className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium min-h-[44px] transition-colors ${
                       active
-                        ? "bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 font-semibold"
-                        : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white"
+                        ? "bg-[var(--app-surface)] text-[var(--app-text)] font-semibold border border-[var(--app-border)]"
+                        : "text-[var(--app-text-muted)] hover:bg-[var(--app-surface-2)] hover:text-[var(--app-text)]"
                     }`}
                   >
                     <Icon
-                      className={`h-4 w-4 ${active ? "text-blue-600 dark:text-blue-400" : "text-slate-400 dark:text-slate-500"}`}
+                      className={`h-4 w-4 ${
+                        active ? "text-[var(--app-accent)]" : "text-[var(--app-text-muted)]"
+                      }`}
                     />
                     <span>{item.label}</span>
                   </Link>
@@ -367,58 +468,60 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
             </div>
           </div>
         )}
-      </header>
 
-      {/* iOS PWA Installation Guidance Modal */}
-      {showIosInstallGuide && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <div className="h-8 w-8 rounded-lg bg-blue-600 text-white flex items-center justify-center">
-                  <Smartphone className="h-5 w-5" />
+        {/* iOS PWA Installation Guidance Modal */}
+        {showIosInstallGuide && (
+          <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
+            <div className="bg-[var(--app-surface)] rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-[var(--app-border)] space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2.5">
+                  <div className="h-8 w-8 rounded-xl bg-[var(--app-accent)] text-white flex items-center justify-center">
+                    <Smartphone className="h-4 w-4" />
+                  </div>
+                  <h3 className="font-display font-bold text-[var(--app-text)]">Install Family</h3>
                 </div>
-                <h3 className="font-bold text-slate-900 dark:text-white">Install MediCard</h3>
+                <button
+                  onClick={() => setShowIosInstallGuide(false)}
+                  className="text-[var(--app-text-muted)] hover:text-[var(--app-text)] p-1"
+                >
+                  <X className="h-5 w-5" />
+                </button>
               </div>
-              <button
+              <p className="text-xs text-[var(--app-text-muted)] leading-relaxed">
+                Install this app on your phone or desktop for instant offline-ready access:
+              </p>
+              <ol className="text-xs text-[var(--app-text)] space-y-2 list-decimal list-inside bg-[var(--app-surface-2)] p-3.5 rounded-xl border border-[var(--app-border)]">
+                <li>
+                  Tap the <strong>Share</strong> button (or browser menu <strong>⋮</strong>).
+                </li>
+                <li>
+                  Scroll down and select <strong>&quot;Add to Home Screen&quot;</strong>.
+                </li>
+                <li>Tap &quot;Add&quot; to launch Family in full-screen app mode.</li>
+              </ol>
+              <Button
                 onClick={() => setShowIosInstallGuide(false)}
-                className="text-slate-400 hover:text-slate-600 p-1"
+                className="w-full bg-[var(--app-accent)] hover:bg-[var(--app-accent-hover)] text-white text-xs h-10 rounded-xl shadow-xs"
               >
-                <X className="h-5 w-5" />
-              </button>
+                Got it
+              </Button>
             </div>
-            <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-              To install this app on your phone (iOS / Android / Desktop):
-            </p>
-            <ol className="text-xs text-slate-700 dark:text-slate-300 space-y-2 list-decimal list-inside bg-slate-50 dark:bg-slate-800/60 p-3 rounded-xl border border-slate-200 dark:border-slate-700">
-              <li>
-                Tap the <strong>Share</strong> button (or browser menu <strong>⋮</strong>).
-              </li>
-              <li>
-                Scroll down and select <strong>&quot;Add to Home Screen&quot;</strong>.
-              </li>
-              <li>Tap &quot;Add&quot; to launch MediCard in full-screen native app mode!</li>
-            </ol>
-            <Button
-              onClick={() => setShowIosInstallGuide(false)}
-              className="w-full bg-blue-600 hover:bg-blue-700 text-white text-xs h-10 rounded-lg shadow-xs"
-            >
-              Got it
-            </Button>
           </div>
-        </div>
-      )}
+        )}
 
-      {/* Main Content Area: Spacious on Laptop, Safe Padding on Mobile */}
-      <main
-        className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 pb-24 md:pb-8 focus:outline-none"
-        id="main-content"
-      >
-        {children}
-      </main>
+        {/* Scrollable Workspace Content */}
+        <main
+          className="flex-1 overflow-y-auto themed-scrollbar focus:outline-none"
+          id="main-content"
+        >
+          <div className="max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-7 pb-24 lg:pb-8">
+            {children}
+          </div>
+        </main>
+      </div>
 
-      {/* Native App Mobile Bottom Navigation Bar (< md) */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 pb-safe shadow-[0_-2px_10px_rgba(0,0,0,0.05)]">
+      {/* Native App Mobile Bottom Navigation Bar (< lg) */}
+      <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-[var(--app-header)] backdrop-blur-md border-t border-[var(--app-border)] pb-safe shadow-[0_-2px_10px_rgba(0,0,0,0.05)]">
         <div className="grid grid-cols-5 h-14 items-center">
           {mobileBottomTabs.map((tab) => {
             const Icon = tab.icon;
@@ -431,8 +534,8 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
                 to={tab.href}
                 className={`flex flex-col items-center justify-center h-full py-1 transition-colors ${
                   active
-                    ? "text-blue-600 dark:text-blue-400 font-semibold"
-                    : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                    ? "text-[var(--app-accent)] font-semibold"
+                    : "text-[var(--app-text-muted)] hover:text-[var(--app-text)]"
                 }`}
               >
                 <Icon className={`h-5 w-5 ${active ? "stroke-[2.5]" : "stroke-2"}`} />
@@ -441,13 +544,12 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
             );
           })}
 
-          {/* More / Menu Drawer Trigger */}
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             className={`flex flex-col items-center justify-center h-full py-1 transition-colors ${
               mobileMenuOpen
-                ? "text-blue-600 dark:text-blue-400 font-semibold"
-                : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                ? "text-[var(--app-accent)] font-semibold"
+                : "text-[var(--app-text-muted)] hover:text-[var(--app-text)]"
             }`}
             aria-label="More navigation options"
           >
@@ -456,19 +558,6 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
           </button>
         </div>
       </nav>
-
-      {/* Footer on Desktop */}
-      <footer className="hidden md:block bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400 text-xs py-6 border-t border-slate-200 dark:border-slate-800">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
-            <ShieldAlert className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-            <span>DPDP Act 2023 Compliant Health & Emergency Identity System</span>
-          </div>
-          <div className="text-center sm:text-right text-slate-400 dark:text-slate-500">
-            Cryptographic 128-bit QR Tokens · Installable PWA · Strict CSP
-          </div>
-        </div>
-      </footer>
     </div>
   );
 };

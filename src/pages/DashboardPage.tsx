@@ -4,22 +4,16 @@ import {
   Users,
   CreditCard,
   ShieldCheck,
-  Stethoscope,
   Activity,
   ArrowRight,
-  FileText,
   KeyRound,
-  Download,
-  AlertTriangle,
-  Building,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 
 export const DashboardPage: React.FC = () => {
-  const { user, role, organizationId } = useAuth();
+  const { organizationId } = useAuth();
   const [stats, setStats] = useState({
     totalEmployees: 0,
     issuedCards: 0,
@@ -32,26 +26,22 @@ export const DashboardPage: React.FC = () => {
     const loadDashboardStats = async () => {
       setLoading(true);
       try {
-        // 1. Employees count
         const { count: empCount } = await supabase
           .from("employees")
           .select("*", { count: "exact", head: true })
           .is("deleted_at", null);
 
-        // 2. ID Cards count
         const { count: cardCount } = await supabase
           .from("id_cards")
           .select("*", { count: "exact", head: true })
           .eq("status", "active");
 
-        // 3. Consents count
         const { count: consentCount } = await supabase
           .from("consents")
           .select("*", { count: "exact", head: true })
           .eq("health_data_consent", true)
           .is("withdrawn_at", null);
 
-        // 4. Scans count
         const { count: scanCount } = await supabase
           .from("qr_access_logs")
           .select("*", { count: "exact", head: true });
@@ -74,39 +64,41 @@ export const DashboardPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Welcome & Role Banner */}
-      <div className="bg-white rounded-xl p-6 sm:p-7 text-slate-900 shadow-xs border border-slate-200 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-        <div className="max-w-2xl space-y-2">
-          <div className="flex items-center gap-2">
-            <span className="text-[11px] uppercase font-bold tracking-wider text-blue-700 bg-blue-50 px-2.5 py-0.5 rounded-full border border-blue-200/80">
+      {/* Editorial Hero Banner */}
+      <div className="bg-[var(--app-surface)] rounded-2xl p-6 sm:p-8 text-[var(--app-text)] shadow-2xs border border-[var(--app-border)] flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+        <div className="max-w-2xl space-y-2.5">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-[11px] uppercase font-bold tracking-wider bg-[var(--app-accent-soft)] text-[var(--app-accent-text)] px-2.5 py-0.5 rounded-full border border-[var(--app-border)]">
+              Family Health & Identity
+            </span>
+            <span className="text-[11px] font-medium text-[var(--app-text-muted)]">
               DPDP Act 2023 Compliant
             </span>
-            <span className="text-[11px] font-medium text-slate-500">Enterprise Edition</span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
-            Employee Health & Identity Management
+          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[var(--app-text)]">
+            Family Health & Emergency Identity
           </h1>
-          <p className="text-slate-600 text-sm leading-relaxed">
-            Centralized clinical directory with cryptographic 128-bit QR emergency cards, granular
-            visibility ceiling, and audit-governed health records.
+          <p className="text-[var(--app-text-muted)] text-sm leading-relaxed">
+            Centralized family & staff directory with cryptographic 128-bit QR emergency cards,
+            granular visibility ceilings, and audit-governed health records.
           </p>
         </div>
-        <div className="flex sm:flex-col gap-2 shrink-0">
-          <Link to="/employees">
+        <div className="flex sm:flex-col gap-2.5 shrink-0 w-full sm:w-auto">
+          <Link to="/employees" className="flex-1 sm:flex-initial">
             <Button
               size="sm"
-              className="bg-blue-600 hover:bg-blue-700 text-white font-medium shadow-xs text-xs min-h-[38px] w-full"
+              className="bg-[var(--app-accent)] hover:bg-[var(--app-accent-hover)] text-white font-medium shadow-xs text-xs min-h-[40px] w-full rounded-xl px-4"
             >
-              <Users className="h-4 w-4 mr-1.5" /> Manage Employees
+              <Users className="h-4 w-4 mr-1.5" /> Manage Directory
             </Button>
           </Link>
-          <Link to="/cards">
+          <Link to="/cards" className="flex-1 sm:flex-initial">
             <Button
               size="sm"
               variant="outline"
-              className="border-slate-200 text-slate-700 hover:bg-slate-50 font-medium text-xs min-h-[38px] w-full"
+              className="border-[var(--app-border)] bg-[var(--app-surface)] text-[var(--app-text)] hover:bg-[var(--app-surface-2)] font-medium text-xs min-h-[40px] w-full rounded-xl px-4"
             >
-              <CreditCard className="h-4 w-4 mr-1.5 text-slate-500" /> Card Studio
+              <CreditCard className="h-4 w-4 mr-1.5 text-[var(--app-accent)]" /> Card Studio
             </Button>
           </Link>
         </div>
@@ -114,88 +106,90 @@ export const DashboardPage: React.FC = () => {
 
       {/* KPI Stats Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs hover:border-slate-300 transition-colors space-y-2">
-          <div className="flex items-center justify-between text-slate-500">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-              Total Employees
+        <div className="bg-[var(--app-surface)] rounded-2xl border border-[var(--app-border)] p-5 shadow-2xs space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--app-text-muted)]">
+              Total Members
             </span>
-            <div className="h-8 w-8 rounded-lg bg-blue-50 flex items-center justify-center text-blue-600">
+            <div className="h-8 w-8 rounded-xl bg-[var(--app-accent-soft)] flex items-center justify-center text-[var(--app-accent-text)]">
               <Users className="h-4 w-4" />
             </div>
           </div>
-          <div className="text-2xl font-bold text-slate-900">
+          <div className="font-display text-3xl font-bold text-[var(--app-text)]">
             {loading ? "..." : stats.totalEmployees}
           </div>
-          <p className="text-xs text-slate-500">Active roster records</p>
+          <p className="text-xs text-[var(--app-text-muted)]">Active roster records</p>
         </div>
 
-        <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs hover:border-slate-300 transition-colors space-y-2">
-          <div className="flex items-center justify-between text-slate-500">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+        <div className="bg-[var(--app-surface)] rounded-2xl border border-[var(--app-border)] p-5 shadow-2xs space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--app-text-muted)]">
               Active ID Cards
             </span>
-            <div className="h-8 w-8 rounded-lg bg-indigo-50 flex items-center justify-center text-indigo-600">
+            <div className="h-8 w-8 rounded-xl bg-[var(--app-surface-2)] flex items-center justify-center text-[var(--app-accent)]">
               <CreditCard className="h-4 w-4" />
             </div>
           </div>
-          <div className="text-2xl font-bold text-slate-900">
+          <div className="font-display text-3xl font-bold text-[var(--app-text)]">
             {loading ? "..." : stats.issuedCards}
           </div>
-          <p className="text-xs text-slate-500">CR80 tokens generated</p>
+          <p className="text-xs text-[var(--app-text-muted)]">CR80 tokens generated</p>
         </div>
 
-        <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs hover:border-slate-300 transition-colors space-y-2">
-          <div className="flex items-center justify-between text-slate-500">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+        <div className="bg-[var(--app-surface)] rounded-2xl border border-[var(--app-border)] p-5 shadow-2xs space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--app-text-muted)]">
               Active Consents
             </span>
-            <div className="h-8 w-8 rounded-lg bg-emerald-50 flex items-center justify-center text-emerald-600">
+            <div className="h-8 w-8 rounded-xl bg-emerald-500/10 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
               <ShieldCheck className="h-4 w-4" />
             </div>
           </div>
-          <div className="text-2xl font-bold text-emerald-700">
+          <div className="font-display text-3xl font-bold text-emerald-700 dark:text-emerald-400">
             {loading ? "..." : stats.activeConsents}
           </div>
-          <p className="text-xs text-slate-500">DPDP compliant grants</p>
+          <p className="text-xs text-[var(--app-text-muted)]">DPDP compliant grants</p>
         </div>
 
-        <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs hover:border-slate-300 transition-colors space-y-2">
-          <div className="flex items-center justify-between text-slate-500">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+        <div className="bg-[var(--app-surface)] rounded-2xl border border-[var(--app-border)] p-5 shadow-2xs space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--app-text-muted)]">
               Emergency Scans
             </span>
-            <div className="h-8 w-8 rounded-lg bg-rose-50 flex items-center justify-center text-rose-600">
+            <div className="h-8 w-8 rounded-xl bg-rose-500/10 flex items-center justify-center text-rose-600 dark:text-rose-400">
               <Activity className="h-4 w-4" />
             </div>
           </div>
-          <div className="text-2xl font-bold text-slate-900">
+          <div className="font-display text-3xl font-bold text-[var(--app-text)]">
             {loading ? "..." : stats.emergencyScans}
           </div>
-          <p className="text-xs text-slate-500">Audit-logged resolutions</p>
+          <p className="text-xs text-[var(--app-text-muted)]">Audit-logged resolutions</p>
         </div>
       </div>
 
       {/* Quick Action Cards */}
-      <div className="space-y-3 pt-2">
-        <h2 className="text-base font-semibold text-slate-900">Operations & Tools</h2>
+      <div className="space-y-3 pt-1">
+        <h2 className="font-display text-lg font-bold text-[var(--app-text)]">Operations & Tools</h2>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <Link
             to="/cards"
-            className="group bg-white rounded-xl border border-slate-200 p-5 shadow-2xs hover:border-blue-300 hover:shadow-xs transition-all flex flex-col justify-between"
+            className="group bg-[var(--app-surface)] rounded-2xl border border-[var(--app-border)] p-5 shadow-2xs hover:border-[var(--app-accent)] transition-all flex flex-col justify-between"
           >
             <div className="space-y-3">
-              <div className="h-10 w-10 rounded-lg bg-blue-50 border border-blue-100/80 flex items-center justify-center text-blue-600 group-hover:bg-blue-600 group-hover:text-white transition-colors">
+              <div className="h-10 w-10 rounded-xl bg-[var(--app-accent-soft)] border border-[var(--app-border)] flex items-center justify-center text-[var(--app-accent-text)] group-hover:bg-[var(--app-accent)] group-hover:text-white transition-colors">
                 <CreditCard className="h-5 w-5" />
               </div>
               <div>
-                <h3 className="font-semibold text-slate-900 text-base">CR80 ID Card Studio</h3>
-                <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                <h3 className="font-display font-bold text-[var(--app-text)] text-base">
+                  CR80 ID Card Studio
+                </h3>
+                <p className="text-xs text-[var(--app-text-muted)] mt-1 leading-relaxed">
                   Issue physical CR80 cards with 128-bit SHA-256 emergency QR codes, 300/600 DPI
                   exports, and 10-up A4 bulk printing.
                 </p>
               </div>
             </div>
-            <div className="pt-4 flex items-center text-xs font-semibold text-blue-600 group-hover:text-blue-700">
+            <div className="pt-4 flex items-center text-xs font-semibold text-[var(--app-accent)]">
               Open Studio{" "}
               <ArrowRight className="h-3.5 w-3.5 ml-1 group-hover:translate-x-1 transition-transform" />
             </div>
@@ -203,43 +197,47 @@ export const DashboardPage: React.FC = () => {
 
           <Link
             to="/employees"
-            className="group bg-white rounded-xl border border-slate-200 p-5 shadow-2xs hover:border-blue-300 hover:shadow-xs transition-all flex flex-col justify-between"
+            className="group bg-[var(--app-surface)] rounded-2xl border border-[var(--app-border)] p-5 shadow-2xs hover:border-[var(--app-accent)] transition-all flex flex-col justify-between"
           >
             <div className="space-y-3">
-              <div className="h-10 w-10 rounded-lg bg-indigo-50 border border-indigo-100/80 flex items-center justify-center text-indigo-600 group-hover:bg-indigo-600 group-hover:text-white transition-colors">
+              <div className="h-10 w-10 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] flex items-center justify-center text-[var(--app-accent)] group-hover:bg-[var(--app-accent)] group-hover:text-white transition-colors">
                 <Users className="h-5 w-5" />
               </div>
               <div>
-                <h3 className="font-semibold text-slate-900 text-base">Employee Directory</h3>
-                <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                  Filter by department, manage employee codes, import via bulk CSV, and view
-                  clinical dossiers with logged reason gates.
+                <h3 className="font-display font-bold text-[var(--app-text)] text-base">
+                  Member Directory
+                </h3>
+                <p className="text-xs text-[var(--app-text-muted)] mt-1 leading-relaxed">
+                  Filter by department, manage member codes, import via bulk CSV, and view clinical
+                  dossiers with logged reason gates.
                 </p>
               </div>
             </div>
-            <div className="pt-4 flex items-center text-xs font-semibold text-blue-600 group-hover:text-blue-700">
-              Browse Staff{" "}
+            <div className="pt-4 flex items-center text-xs font-semibold text-[var(--app-accent)]">
+              Browse Directory{" "}
               <ArrowRight className="h-3.5 w-3.5 ml-1 group-hover:translate-x-1 transition-transform" />
             </div>
           </Link>
 
           <Link
             to="/permissions"
-            className="group bg-white rounded-xl border border-slate-200 p-5 shadow-2xs hover:border-blue-300 hover:shadow-xs transition-all flex flex-col justify-between"
+            className="group bg-[var(--app-surface)] rounded-2xl border border-[var(--app-border)] p-5 shadow-2xs hover:border-[var(--app-accent)] transition-all flex flex-col justify-between"
           >
             <div className="space-y-3">
-              <div className="h-10 w-10 rounded-lg bg-slate-100 border border-slate-200/80 flex items-center justify-center text-slate-700 group-hover:bg-slate-800 group-hover:text-white transition-colors">
+              <div className="h-10 w-10 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] flex items-center justify-center text-[var(--app-text)] group-hover:bg-[var(--app-accent)] group-hover:text-white transition-colors">
                 <KeyRound className="h-5 w-5" />
               </div>
               <div>
-                <h3 className="font-semibold text-slate-900 text-base">Permissions & Ceilings</h3>
-                <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                <h3 className="font-display font-bold text-[var(--app-text)] text-base">
+                  Permissions & Ceilings
+                </h3>
+                <p className="text-xs text-[var(--app-text-muted)] mt-1 leading-relaxed">
                   Grant granular section edit rights (Personal, Family, Health) and configure the
-                  organizational emergency disclosure ceiling.
+                  emergency disclosure ceiling.
                 </p>
               </div>
             </div>
-            <div className="pt-4 flex items-center text-xs font-semibold text-blue-600 group-hover:text-blue-700">
+            <div className="pt-4 flex items-center text-xs font-semibold text-[var(--app-accent)]">
               Configure Matrix{" "}
               <ArrowRight className="h-3.5 w-3.5 ml-1 group-hover:translate-x-1 transition-transform" />
             </div>

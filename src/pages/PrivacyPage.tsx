@@ -114,7 +114,7 @@ export const PrivacyPage: React.FC = () => {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `my-medicard-health-archive-${Date.now()}.json`;
+      a.download = `my-family-health-archive-${Date.now()}.json`;
       a.click();
       URL.revokeObjectURL(url);
 

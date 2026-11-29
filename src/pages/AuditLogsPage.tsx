@@ -89,7 +89,7 @@ export const AuditLogsPage: React.FC = () => {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `medicard-${activeTab}-audit-log-${Date.now()}.csv`;
+    a.download = `family-${activeTab}-audit-log-${Date.now()}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -143,11 +143,12 @@ export const AuditLogsPage: React.FC = () => {
       </div>
 
       {/* Table */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div className="bg-[var(--app-surface)] rounded-2xl border border-[var(--app-border)] shadow-2xs overflow-hidden">
+        <div className="h-[calc(100vh-310px)] min-h-[260px] overflow-y-auto overflow-x-auto themed-scrollbar">
         {activeTab === "admin" ? (
           <table className="w-full text-left border-collapse text-sm">
-            <thead>
-              <tr className="bg-slate-50 border-b border-slate-200 text-xs font-bold uppercase tracking-wider text-slate-600">
+            <thead className="sticky top-0 z-10 bg-[var(--app-surface-2)] border-b border-[var(--app-border)]">
+              <tr className="text-xs font-bold uppercase tracking-wider text-[var(--app-text-muted)]">
                 <th className="py-3 px-4">Timestamp</th>
                 <th className="py-3 px-4">Admin User ID</th>
                 <th className="py-3 px-4">Target Employee ID</th>
@@ -191,8 +192,8 @@ export const AuditLogsPage: React.FC = () => {
           </table>
         ) : (
           <table className="w-full text-left border-collapse text-sm">
-            <thead>
-              <tr className="bg-slate-50 border-b border-slate-200 text-xs font-bold uppercase tracking-wider text-slate-600">
+            <thead className="sticky top-0 z-10 bg-[var(--app-surface-2)] border-b border-[var(--app-border)]">
+              <tr className="text-xs font-bold uppercase tracking-wider text-[var(--app-text-muted)]">
                 <th className="py-3 px-4">Timestamp</th>
                 <th className="py-3 px-4">Request IP</th>
                 <th className="py-3 px-4">Outcome</th>
@@ -241,6 +242,7 @@ export const AuditLogsPage: React.FC = () => {
             </tbody>
           </table>
         )}
+        </div>
       </div>
     </div>
   );

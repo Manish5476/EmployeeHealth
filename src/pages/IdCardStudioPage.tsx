@@ -343,7 +343,7 @@ export const IdCardStudioPage: React.FC = () => {
       // Brand Logo & Title
       ctx.fillStyle = theme === "white" ? "#0F172A" : "#FFFFFF";
       ctx.font = `bold ${28 * scale}px sans-serif`;
-      ctx.fillText("MEDICARD HEALTH SYSTEM", 45 * scale, 62 * scale);
+      ctx.fillText("FAMILY HEALTH SYSTEM", 45 * scale, 62 * scale);
 
       ctx.fillStyle = theme === "white" ? "#2563EB" : "#38BDF8";
       ctx.font = `bold ${14 * scale}px sans-serif`;
@@ -459,7 +459,7 @@ export const IdCardStudioPage: React.FC = () => {
       ctx.fillStyle = theme === "white" ? "#64748B" : "#94A3B8";
       ctx.font = `${16 * scale}px monospace`;
       ctx.fillText(`VALID THRU: ${validDate}`, 45 * scale, footerY + 34 * scale);
-      ctx.fillText("ISSUED BY MEDICARD SECURITY", width - 340 * scale, footerY + 34 * scale);
+      ctx.fillText("ISSUED BY FAMILY SECURITY", width - 340 * scale, footerY + 34 * scale);
     } else {
       // BACK SIDE DRAWING
       // 1. Top Full Magnetic Stripe
@@ -636,7 +636,7 @@ export const IdCardStudioPage: React.FC = () => {
     ctx.fillStyle = theme === "white" ? "#0F172A" : "#FFFFFF";
     ctx.font = `bold ${24 * scale}px sans-serif`;
     ctx.fillText(
-      "MEDICARD CR80 COMPLETE ID CARD · PHYSICAL SPECIFICATION (85.60 × 53.98 MM)",
+      "FAMILY CR80 COMPLETE ID CARD · PHYSICAL SPECIFICATION (85.60 × 53.98 MM)",
       margin,
       45 * scale,
     );
@@ -816,7 +816,7 @@ export const IdCardStudioPage: React.FC = () => {
 
       const zipBlob = zip.buildBlob();
       const link = document.createElement("a");
-      link.download = `MediCard_ID_Cards_${selectedEmployeesList.length}_Employees_${dpiOption}DPI.zip`;
+      link.download = `Family_ID_Cards_${selectedEmployeesList.length}_Employees_${dpiOption}DPI.zip`;
       link.href = URL.createObjectURL(zipBlob);
       link.click();
       URL.revokeObjectURL(link.href);
@@ -1329,7 +1329,7 @@ export const IdCardStudioPage: React.FC = () => {
                             <HeartPulse className="h-5 w-5 text-blue-400" />
                             <div>
                               <span className="font-extrabold text-xs sm:text-sm tracking-wider uppercase block">
-                                MediCard Health ID
+                                Family Health ID
                               </span>
                               <span className="text-[9px] text-blue-300 block font-mono">
                                 ISO/IEC 7810 ID-1
@@ -1571,7 +1571,7 @@ export const IdCardStudioPage: React.FC = () => {
                         <div className="flex items-center gap-2">
                           <HeartPulse className="h-5 w-5 text-blue-400" />
                           <span className="font-extrabold text-xs uppercase tracking-wider">
-                            MediCard Health ID
+                            Family Health ID
                           </span>
                         </div>
                         <Badge className="bg-rose-600 text-white font-extrabold text-xs px-2 py-0.5">
@@ -1871,7 +1871,7 @@ export const IdCardStudioPage: React.FC = () => {
             <div className="border border-dashed border-slate-400 p-2 rounded">
               <div className="w-[85.6mm] h-[54mm] bg-slate-950 text-white p-4 rounded-xl flex flex-col justify-between">
                 <div className="flex justify-between items-center text-xs">
-                  <span className="font-bold">MEDICARD HEALTH ID</span>
+                  <span className="font-bold">FAMILY HEALTH ID</span>
                   <span className="font-extrabold bg-rose-600 text-white px-2 py-0.5 rounded">
                     {selectedEmp.blood_group || "O+"}
                   </span>
@@ -1918,7 +1918,7 @@ export const IdCardStudioPage: React.FC = () => {
                 {/* Printable Page Header */}
                 <div className="text-[10px] font-mono text-slate-500 pb-2 border-b border-slate-300 flex justify-between">
                   <span>
-                    MEDICARD CR80 BATCH PRODUCTION · SHEET {pageIdx + 1} OF{" "}
+                    FAMILY CR80 BATCH PRODUCTION · SHEET {pageIdx + 1} OF{" "}
                     {chunkedEmployees.length}
                   </span>
                   <span>
@@ -1940,7 +1940,7 @@ export const IdCardStudioPage: React.FC = () => {
                         <div className="w-full h-full bg-slate-900 text-white rounded-lg p-3 flex flex-col justify-between">
                           <div className="flex justify-between items-center text-[10px]">
                             <span className="font-extrabold tracking-wider">
-                              MEDICARD HEALTH ID
+                              FAMILY HEALTH ID
                             </span>
                             <span className="bg-rose-600 text-white font-bold px-1.5 py-0.5 rounded text-[9px]">
                               {emp.blood_group || "O+"}

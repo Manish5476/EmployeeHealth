@@ -143,7 +143,7 @@ export const EmergencyViewPage: React.FC = () => {
             </a>
           </div>
           <div className="mt-6 text-xs text-slate-500">
-            MediCard DPDP-Compliant Cryptographic Scanner
+            Family DPDP-Compliant Cryptographic Scanner
           </div>
         </div>
       </div>

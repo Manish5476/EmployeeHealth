@@ -45,14 +45,16 @@ export const LoginPage: React.FC = () => {
 
   return (
     <div className="min-h-[80vh] flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-md w-full bg-white rounded-2xl border border-slate-200 p-8 shadow-xs space-y-6">
+      <div className="max-w-md w-full bg-[var(--app-surface)] rounded-2xl border border-[var(--app-border)] p-8 shadow-xs space-y-6">
         <div className="text-center space-y-1.5">
-          <div className="inline-flex p-3 rounded-xl bg-blue-50 text-blue-600 mb-2 shadow-2xs">
+          <div className="inline-flex p-3 rounded-xl bg-[var(--app-accent-soft)] text-[var(--app-accent-text)] mb-2 shadow-2xs">
             <HeartPulse className="h-7 w-7" />
           </div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Sign In to MediCard</h1>
-          <p className="text-xs text-slate-500">
-            Enterprise clinical identity and emergency credential portal
+          <h1 className="font-display text-2xl font-bold text-[var(--app-text)] tracking-tight">
+            Sign In to Family
+          </h1>
+          <p className="text-xs text-[var(--app-text-muted)]">
+            Family health dossier and emergency identity portal
           </p>
         </div>
 

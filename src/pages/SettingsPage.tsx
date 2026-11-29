@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 export const SettingsPage: React.FC = () => {
-  const [orgName, setOrgName] = useState("MediCard Healthcare Corp");
+  const [orgName, setOrgName] = useState("Family Health Organization");
   const [helpline, setHelpline] = useState("1800-123-456");
   const [instructions, setInstructions] = useState(
     "Scan in event of acute medical incident or accident to view critical blood type and allergies.",

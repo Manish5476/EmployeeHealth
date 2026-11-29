@@ -173,16 +173,16 @@ export const EmployeesPage: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Top Banner & Actions */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-[var(--app-border)]">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2.5">
-            <div className="h-8 w-8 rounded-lg bg-blue-50 flex items-center justify-center text-blue-600">
+          <h1 className="font-display text-2xl font-bold text-[var(--app-text)] tracking-tight flex items-center gap-2.5">
+            <div className="h-8 w-8 rounded-xl bg-[var(--app-accent-soft)] flex items-center justify-center text-[var(--app-accent-text)]">
               <Users className="h-4 w-4" />
             </div>
-            Employee Directory
+            Member Directory
           </h1>
-          <p className="text-slate-500 text-sm mt-1">
-            Manage organizational staff records, designations, and clinical access profiles.
+          <p className="text-[var(--app-text-muted)] text-sm mt-1">
+            Manage organizational & family member records, designations, and clinical access profiles.
           </p>
         </div>
 
@@ -191,15 +191,15 @@ export const EmployeesPage: React.FC = () => {
             <Button
               variant="outline"
               onClick={() => setShowCsvModal(true)}
-              className="text-xs min-h-[38px] flex items-center gap-1.5 border-slate-200 text-slate-700 hover:bg-slate-50 font-medium"
+              className="text-xs min-h-[38px] flex items-center gap-1.5 border-[var(--app-border)] bg-[var(--app-surface)] text-[var(--app-text)] hover:bg-[var(--app-surface-2)] font-medium rounded-xl"
             >
-              <Upload className="h-3.5 w-3.5 text-slate-500" /> CSV Import
+              <Upload className="h-3.5 w-3.5 text-[var(--app-text-muted)]" /> CSV Import
             </Button>
             <Button
               onClick={() => setShowAddModal(true)}
-              className="bg-blue-600 hover:bg-blue-700 text-white text-xs min-h-[38px] flex items-center gap-1.5 font-medium shadow-xs"
+              className="bg-[var(--app-accent)] hover:bg-[var(--app-accent-hover)] text-white text-xs min-h-[38px] flex items-center gap-1.5 font-medium shadow-xs rounded-xl"
             >
-              <UserPlus className="h-3.5 w-3.5" /> Add Employee
+              <UserPlus className="h-3.5 w-3.5" /> Add Member
             </Button>
           </div>
         )}
@@ -208,19 +208,19 @@ export const EmployeesPage: React.FC = () => {
       {/* Filter and Search Bar */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div className="sm:col-span-2 relative">
-          <Search className="h-4 w-4 absolute left-3 top-3 text-slate-400" />
+          <Search className="h-4 w-4 absolute left-3 top-3 text-[var(--app-text-muted)]" />
           <Input
-            placeholder="Search employees by name, email, or employee ID..."
+            placeholder="Search members by name, email, or ID..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="pl-9 h-10 border-slate-200 rounded-lg text-sm"
+            className="pl-9 h-10 border-[var(--app-border)] bg-[var(--app-surface)] rounded-xl text-sm"
           />
         </div>
         <div>
           <select
             value={departmentFilter}
             onChange={(e) => setDepartmentFilter(e.target.value)}
-            className="w-full h-10 px-3 border border-slate-200 rounded-lg bg-white text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="w-full h-10 px-3 border border-[var(--app-border)] rounded-xl bg-[var(--app-surface)] text-sm text-[var(--app-text)] focus:outline-none focus:ring-2 focus:ring-[var(--app-accent)]"
           >
             <option value="all">All Departments ({employees.length})</option>
             {departments.map((d) => (
@@ -232,19 +232,20 @@ export const EmployeesPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Desktop Table View */}
-      <div className="hidden md:block bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
-        <table className="w-full text-left border-collapse">
-          <thead>
-            <tr className="bg-slate-50/80 border-b border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-              <th className="py-3 px-4">Employee</th>
-              <th className="py-3 px-4">Employee Code</th>
-              <th className="py-3 px-4">Department</th>
-              <th className="py-3 px-4">Designation</th>
-              <th className="py-3 px-4">Status</th>
-              <th className="py-3 px-4 text-right">Actions</th>
-            </tr>
-          </thead>
+      {/* Desktop Fixed-Height Scrollable Grid View */}
+      <div className="hidden md:block bg-[var(--app-surface)] rounded-2xl border border-[var(--app-border)] shadow-2xs overflow-hidden">
+        <div className="h-[calc(100vh-310px)] min-h-[280px] overflow-y-auto overflow-x-auto themed-scrollbar">
+          <table className="w-full text-left border-collapse">
+            <thead className="sticky top-0 z-10 bg-[var(--app-surface-2)] border-b border-[var(--app-border)]">
+              <tr className="text-[11px] font-semibold uppercase tracking-wider text-[var(--app-text-muted)]">
+                <th className="py-3 px-4">Member</th>
+                <th className="py-3 px-4">Member Code</th>
+                <th className="py-3 px-4">Department</th>
+                <th className="py-3 px-4">Designation</th>
+                <th className="py-3 px-4">Status</th>
+                <th className="py-3 px-4 text-right">Actions</th>
+              </tr>
+            </thead>
           <tbody className="divide-y divide-slate-100 text-sm">
             {loading ? (
               <tr>
@@ -290,6 +291,7 @@ export const EmployeesPage: React.FC = () => {
             )}
           </tbody>
         </table>
+        </div>
       </div>
 
       {/* Mobile Cards View */}

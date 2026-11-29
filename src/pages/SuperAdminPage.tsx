@@ -428,10 +428,10 @@ export const SuperAdminPage: React.FC = () => {
       </div>
 
       {/* Employee Login Management Roster Table */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs text-slate-600 dark:text-slate-400">
-            <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase tracking-wider text-[11px] font-bold border-b border-slate-200 dark:border-slate-800">
+      <div className="bg-[var(--app-surface)] rounded-2xl border border-[var(--app-border)] shadow-2xs overflow-hidden">
+        <div className="h-[calc(100vh-340px)] min-h-[260px] overflow-y-auto overflow-x-auto themed-scrollbar">
+          <table className="w-full text-left text-xs text-[var(--app-text-muted)]">
+            <thead className="sticky top-0 z-10 bg-[var(--app-surface-2)] text-[var(--app-text-muted)] uppercase tracking-wider text-[11px] font-bold border-b border-[var(--app-border)]">
               <tr>
                 <th className="py-3.5 px-4">Employee</th>
                 <th className="py-3.5 px-4">Code & Department</th>
@@ -604,7 +604,7 @@ export const SuperAdminPage: React.FC = () => {
 
             <p className="text-xs text-slate-500 leading-relaxed">
               This provisions or updates login credentials for <strong>{provisionEmp.email}</strong>
-              , allowing the employee to immediately sign in to MediCard.
+              , allowing the employee to immediately sign in to Family.
             </p>
 
             <div className="space-y-2">
@@ -647,7 +647,7 @@ export const SuperAdminPage: React.FC = () => {
                 <Button
                   size="sm"
                   onClick={() => {
-                    const text = `Hi ${provisionEmp.full_name},\nYour MediCard login is ready:\nEmail: ${provisionEmp.email}\nPassword: ${newPassword}\nPortal URL: https://manish5476.github.io/EmployeeHealth/#/login`;
+                    const text = `Hi ${provisionEmp.full_name},\nYour Family login is ready:\nEmail: ${provisionEmp.email}\nPassword: ${newPassword}\nPortal URL: https://manish5476.github.io/EmployeeHealth/#/login`;
                     navigator.clipboard.writeText(text);
                     setCopiedLoginText(true);
                     setTimeout(() => setCopiedLoginText(false), 2000);

@@ -1,12 +1,12 @@
 {
-  "name": "MediCard Health & ID",
-  "short_name": "MediCard",
-  "description": "Enterprise Employee Health Dossier and Emergency ID Card System",
+  "name": "Family Health & ID",
+  "short_name": "Family",
+  "description": "Family Health Dossier and Emergency ID Card System",
   "start_url": "./#/",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#0F172A",
-  "theme_color": "#2563EB",
+  "background_color": "#FAF6EF",
+  "theme_color": "#B8522E",
   "orientation": "portrait-primary",
   "categories": ["medical", "business", "productivity"],
   "icons": [

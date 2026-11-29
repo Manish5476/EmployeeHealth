@@ -1,23 +1,33 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
 
-type ThemeMode = "light" | "dark";
+export type ThemeMode = "editorial" | "light" | "dark" | "ocean";
+
+export const THEME_OPTIONS: Array<{ id: ThemeMode; label: string }> = [
+  { id: "editorial", label: "Editorial" },
+  { id: "light", label: "Light" },
+  { id: "dark", label: "Dark" },
+  { id: "ocean", label: "Ocean" },
+];
 
 interface ThemeContextValue {
   theme: ThemeMode;
+  setTheme: (theme: ThemeMode) => void;
   toggleTheme: () => void;
   canInstallPWA: boolean;
   isStandalone: boolean;
   installPWA: () => Promise<void>;
 }
 
-// BeforeInstallPromptEvent interface for PWA install hook
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
 }
 
+const VALID_THEMES: ThemeMode[] = ["editorial", "light", "dark", "ocean"];
+
 const ThemeContext = createContext<ThemeContextValue>({
-  theme: "light",
+  theme: "editorial",
+  setTheme: () => {},
   toggleTheme: () => {},
   canInstallPWA: false,
   isStandalone: false,
@@ -25,13 +35,12 @@ const ThemeContext = createContext<ThemeContextValue>({
 });
 
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [theme, setTheme] = useState<ThemeMode>(() => {
+  const [theme, setThemeState] = useState<ThemeMode>(() => {
     if (typeof window !== "undefined") {
-      const saved = localStorage.getItem("medicard_theme") as ThemeMode | null;
-      if (saved === "light" || saved === "dark") return saved;
-      return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      const saved = localStorage.getItem("family_theme") as ThemeMode | null;
+      if (saved && VALID_THEMES.includes(saved)) return saved;
     }
-    return "light";
+    return "editorial";
   });
 
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
@@ -40,16 +49,16 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   useEffect(() => {
     const root = document.documentElement;
+    root.setAttribute("data-theme", theme);
     if (theme === "dark") {
       root.classList.add("dark");
     } else {
       root.classList.remove("dark");
     }
-    localStorage.setItem("medicard_theme", theme);
+    localStorage.setItem("family_theme", theme);
   }, [theme]);
 
   useEffect(() => {
-    // Check if running in standalone mode (installed app on home screen)
     const checkStandalone =
       window.matchMedia("(display-mode: standalone)").matches ||
       (window.navigator as unknown as { standalone?: boolean }).standalone === true;
@@ -62,14 +71,20 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     };
 
     window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
-
     return () => {
       window.removeEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
     };
   }, []);
 
+  const setTheme = useCallback((next: ThemeMode) => {
+    setThemeState(next);
+  }, []);
+
   const toggleTheme = useCallback(() => {
-    setTheme((prev) => (prev === "light" ? "dark" : "light"));
+    setThemeState((prev) => {
+      const idx = VALID_THEMES.indexOf(prev);
+      return VALID_THEMES[(idx + 1) % VALID_THEMES.length];
+    });
   }, []);
 
   const installPWA = useCallback(async () => {
@@ -87,7 +102,9 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, [installPrompt]);
 
   return (
-    <ThemeContext.Provider value={{ theme, toggleTheme, canInstallPWA, isStandalone, installPWA }}>
+    <ThemeContext.Provider
+      value={{ theme, setTheme, toggleTheme, canInstallPWA, isStandalone, installPWA }}
+    >
       {children}
     </ThemeContext.Provider>
   );
