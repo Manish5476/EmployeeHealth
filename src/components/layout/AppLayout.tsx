@@ -4,6 +4,7 @@ import {
   Activity,
   CreditCard,
   FileText,
+  HeartPulse,
   KeyRound,
   LayoutDashboard,
   LogOut,
