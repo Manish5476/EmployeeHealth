@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  buildEmployeeImportXlsxBytes,
   convertGridToEmployees,
   parseDelimitedRows,
   parseXlsxRows,
@@ -86,5 +87,25 @@ describe("Excel (.xlsx) & CSV Employee Import", () => {
       department: "Maths",
       designation: "Administrator",
     });
+  });
+
+  it("generates a valid .xlsx template that round-trips cleanly back through parseXlsxRows", async () => {
+    const bytes = buildEmployeeImportXlsxBytes();
+    const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+    const grid = await parseXlsxRows(buffer);
+    const { rows } = convertGridToEmployees(grid);
+
+    expect(grid[0]).toEqual([
+      "full_name",
+      "email",
+      "employee_id",
+      "department",
+      "designation",
+      "phone",
+      "location",
+    ]);
+    expect(rows).toHaveLength(2);
+    expect(rows[0].full_name).toBe("Dr. Alice Smith");
+    expect(rows[1].email).toBe("bob@org.in");
   });
 });

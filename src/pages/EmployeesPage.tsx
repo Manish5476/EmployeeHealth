@@ -476,7 +476,7 @@ export const EmployeesPage: React.FC = () => {
                 onClick={downloadEmployeeImportTemplate}
                 className="text-xs h-8 px-3 rounded-lg shrink-0 flex items-center gap-1.5"
               >
-                <Download className="h-3.5 w-3.5" /> Template
+                <Download className="h-3.5 w-3.5" /> .xlsx Template
               </Button>
             </div>
 
