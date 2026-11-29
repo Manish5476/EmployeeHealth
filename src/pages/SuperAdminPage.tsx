@@ -36,9 +36,26 @@ interface EmployeeAccountRow {
   role: UserRole;
 }
 
+interface ChangeRequestRow {
+  id: string;
+  employee_id: string;
+  status: "pending" | "approved" | "rejected";
+  proposed_changes: Record<string, string | null>;
+  previous_values: Record<string, string | null>;
+  reason: string | null;
+  review_notes: string | null;
+  created_at: string;
+  employee_name?: string;
+  employee_code?: string;
+  employee_email?: string;
+}
+
 export const SuperAdminPage: React.FC = () => {
   const { organizationId, role: currentUserRole } = useAuth();
+  const [activeTab, setActiveTab] = useState<"logins" | "approvals">("logins");
   const [employees, setEmployees] = useState<EmployeeAccountRow[]>([]);
+  const [changeRequests, setChangeRequests] = useState<ChangeRequestRow[]>([]);
+  const [reviewingId, setReviewingId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | "active" | "disabled" | "unlinked">(
@@ -118,11 +135,74 @@ export const SuperAdminPage: React.FC = () => {
       }));
 
       setEmployees(mapped);
+      await fetchChangeRequests(mapped);
     } catch (err: unknown) {
       console.error("Failed to load employee accounts:", err);
       setStatusMessage({ type: "error", text: (err as Error).message });
     } finally {
       setLoading(false);
+    }
+  };
+
+  const fetchChangeRequests = async (empList: EmployeeAccountRow[]) => {
+    try {
+      let q = supabase
+        .from("profile_change_requests")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(50);
+
+      if (organizationId) {
+        q = q.eq("organization_id", organizationId);
+      }
+
+      const { data } = await q;
+      if (!data) return;
+
+      const empById = new Map(empList.map((e) => [e.id, e]));
+      setChangeRequests(
+        data.map((r) => {
+          const emp = empById.get(r.employee_id);
+          return {
+            ...r,
+            employee_name: emp?.full_name || "Member",
+            employee_code: emp?.employee_id || "—",
+            employee_email: emp?.email || "",
+          } as ChangeRequestRow;
+        }),
+      );
+    } catch {
+      // Ignore if table not migrated yet
+    }
+  };
+
+  const handleReviewChangeRequest = async (
+    requestId: string,
+    decision: "approved" | "rejected",
+  ) => {
+    setReviewingId(requestId);
+    try {
+      const { error } = await supabase.rpc("review_profile_change_request", {
+        _request_id: requestId,
+        _decision: decision,
+        _review_notes:
+          decision === "approved"
+            ? "Approved by Org Administrator"
+            : "Rejected by Org Administrator",
+      });
+      if (error) throw error;
+      setStatusMessage({
+        type: "success",
+        text:
+          decision === "approved"
+            ? "✅ Profile change approved and applied to member record."
+            : "Profile change request rejected.",
+      });
+      await fetchEmployees();
+    } catch (err: unknown) {
+      setStatusMessage({ type: "error", text: (err as Error).message });
+    } finally {
+      setReviewingId(null);
     }
   };
 
@@ -371,6 +451,37 @@ export const SuperAdminPage: React.FC = () => {
         </div>
       )}
 
+      {/* Admin Section Tabs */}
+      <div className="flex items-center gap-2 border-b border-[var(--app-border)] pb-1">
+        <button
+          onClick={() => setActiveTab("logins")}
+          className={`px-4 py-2 text-xs font-semibold rounded-t-xl border-b-2 transition-colors cursor-pointer ${
+            activeTab === "logins"
+              ? "border-[var(--app-accent)] text-[var(--app-accent-text)] bg-[var(--app-surface)]"
+              : "border-transparent text-[var(--app-text-muted)] hover:text-[var(--app-text)]"
+          }`}
+        >
+          Login &amp; Access Control ({employees.length})
+        </button>
+        <button
+          onClick={() => setActiveTab("approvals")}
+          className={`px-4 py-2 text-xs font-semibold rounded-t-xl border-b-2 transition-colors flex items-center gap-2 cursor-pointer ${
+            activeTab === "approvals"
+              ? "border-[var(--app-accent)] text-[var(--app-accent-text)] bg-[var(--app-surface)]"
+              : "border-transparent text-[var(--app-text-muted)] hover:text-[var(--app-text)]"
+          }`}
+        >
+          <span>Profile Change Approvals</span>
+          {changeRequests.filter((r) => r.status === "pending").length > 0 && (
+            <Badge className="bg-[var(--app-accent)] text-white text-[10px] px-1.5 py-0 border-0">
+              {changeRequests.filter((r) => r.status === "pending").length}
+            </Badge>
+          )}
+        </button>
+      </div>
+
+      {activeTab === "logins" && (
+        <>
       {/* Filters & Search Bar */}
       <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div className="relative flex-1 max-w-md">
@@ -584,6 +695,106 @@ export const SuperAdminPage: React.FC = () => {
           </table>
         </div>
       </div>
+        </>
+      )}
+
+      {/* Profile Change Approvals Queue */}
+      {activeTab === "approvals" && (
+        <div className="bg-[var(--app-surface)] rounded-2xl border border-[var(--app-border)] shadow-2xs overflow-hidden">
+          <div className="h-[calc(100vh-310px)] min-h-[260px] overflow-y-auto themed-scrollbar p-4 space-y-3">
+            {changeRequests.length === 0 ? (
+              <div className="py-12 text-center text-xs text-[var(--app-text-muted)]">
+                No profile change requests submitted yet. When employees edit their profile details,
+                their requests appear here for your approval.
+              </div>
+            ) : (
+              changeRequests.map((req) => (
+                <div
+                  key={req.id}
+                  className="p-4 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-2)]/50 flex flex-col md:flex-row md:items-center justify-between gap-4"
+                >
+                  <div className="space-y-2 flex-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-bold text-sm text-[var(--app-text)]">
+                        {req.employee_name}
+                      </span>
+                      <span className="text-[11px] font-mono text-[var(--app-text-muted)]">
+                        ({req.employee_code})
+                      </span>
+                      <Badge
+                        variant="outline"
+                        className={
+                          req.status === "pending"
+                            ? "bg-amber-500/10 text-amber-700 border-amber-500/30 text-[10px]"
+                            : req.status === "approved"
+                              ? "bg-emerald-500/10 text-emerald-700 border-emerald-500/30 text-[10px]"
+                              : "bg-rose-500/10 text-rose-700 border-rose-500/30 text-[10px]"
+                        }
+                      >
+                        {req.status.toUpperCase()}
+                      </Badge>
+                      <span className="text-[10px] text-[var(--app-text-muted)]">
+                        {new Date(req.created_at).toLocaleString()}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                      {Object.entries(req.proposed_changes).map(([field, nextVal]) => {
+                        const prevVal = req.previous_values?.[field];
+                        if ((prevVal || "") === (nextVal || "")) return null;
+                        return (
+                          <div
+                            key={field}
+                            className="p-2 rounded-lg bg-[var(--app-surface)] border border-[var(--app-border)]"
+                          >
+                            <span className="text-[10px] uppercase font-bold text-[var(--app-text-muted)] block">
+                              {field.replace("_", " ")}
+                            </span>
+                            <span className="line-through text-[var(--app-text-muted)] mr-2">
+                              {prevVal || "—"}
+                            </span>
+                            <span className="font-semibold text-[var(--app-text)]">
+                              → {nextVal || "—"}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {req.reason && (
+                      <p className="text-xs text-[var(--app-text-muted)] italic">
+                        Employee note: &ldquo;{req.reason}&rdquo;
+                      </p>
+                    )}
+                  </div>
+
+                  {req.status === "pending" && (
+                    <div className="flex items-center gap-2 shrink-0">
+                      <Button
+                        size="sm"
+                        disabled={reviewingId === req.id}
+                        onClick={() => handleReviewChangeRequest(req.id, "approved")}
+                        className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-9 px-3 rounded-xl"
+                      >
+                        Approve &amp; Apply
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={reviewingId === req.id}
+                        onClick={() => handleReviewChangeRequest(req.id, "rejected")}
+                        className="border-rose-300 text-rose-700 hover:bg-rose-50 text-xs h-9 px-3 rounded-xl"
+                      >
+                        Reject
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Provision Credentials Modal */}
       {provisionEmp && (

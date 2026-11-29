@@ -32,8 +32,25 @@ interface EmployeeDetailRecord {
   department: string;
   designation: string;
   email: string;
+  phone?: string | null;
+  location?: string | null;
   user_id: string | null;
   organization_id: string;
+}
+
+interface ProfileChangeRequestRecord {
+  id: string;
+  status: "pending" | "approved" | "rejected";
+  proposed_changes: {
+    full_name?: string;
+    phone?: string;
+    department?: string;
+    designation?: string;
+    location?: string;
+  };
+  reason: string | null;
+  review_notes: string | null;
+  created_at: string;
 }
 
 interface FamilyMemberRecord {
@@ -156,6 +173,30 @@ export const EmployeeDetailPage: React.FC = () => {
 
   const [newBloodGroup, setNewBloodGroup] = useState("O+");
 
+  // Profile Edit Request state (Employee edits require Admin approval)
+  const [changeRequests, setChangeRequests] = useState<ProfileChangeRequestRecord[]>([]);
+  const [showEditProfileModal, setShowEditProfileModal] = useState(false);
+  const [editFullName, setEditFullName] = useState("");
+  const [editPhone, setEditPhone] = useState("");
+  const [editDept, setEditDept] = useState("");
+  const [editDesig, setEditDesig] = useState("");
+  const [editLocation, setEditLocation] = useState("");
+  const [editReason, setEditReason] = useState("");
+
+  const loadChangeRequests = useCallback(async (empId: string) => {
+    try {
+      const { data } = await supabase
+        .from("profile_change_requests")
+        .select("id, status, proposed_changes, reason, review_notes, created_at")
+        .eq("employee_id", empId)
+        .order("created_at", { ascending: false })
+        .limit(5);
+      setChangeRequests((data as ProfileChangeRequestRecord[]) || []);
+    } catch {
+      // Ignore if table not available yet
+    }
+  }, []);
+
   // Load employee profile
   useEffect(() => {
     if (!id) return;
@@ -168,9 +209,10 @@ export const EmployeeDetailPage: React.FC = () => {
         if (error) throw error;
         setEmployee(data);
 
-        // Preload family dependents for the employee
+        // Preload family dependents and pending change requests
         if (data?.id) {
           loadFamilyMembers(data.id, data.user_id);
+          loadChangeRequests(data.id);
         }
 
         // If the logged in user is viewing their OWN record, unlock health immediately
@@ -559,6 +601,73 @@ export const EmployeeDetailPage: React.FC = () => {
     }
   };
 
+  // 7. PROFILE EDIT (Employee submits for Admin Approval; Admin applies directly)
+  const openEditProfileModal = () => {
+    if (!employee) return;
+    setEditFullName(employee.full_name || "");
+    setEditPhone(employee.phone || "");
+    setEditDept(employee.department || "");
+    setEditDesig(employee.designation || "");
+    setEditLocation(employee.location || "");
+    setEditReason("");
+    setShowEditProfileModal(true);
+  };
+
+  const handleSaveProfileEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!employee?.id || !editFullName.trim()) return;
+
+    const isAdminUser = role === "admin" || role === "org_admin" || role === "super_admin";
+    setSavingItem(true);
+    try {
+      if (isAdminUser) {
+        const { error } = await supabase
+          .from("employees")
+          .update({
+            full_name: editFullName.trim(),
+            phone: editPhone.trim() || null,
+            department: editDept.trim(),
+            designation: editDesig.trim(),
+            location: editLocation.trim() || null,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", employee.id);
+
+        if (error) throw error;
+        setEmployee({
+          ...employee,
+          full_name: editFullName.trim(),
+          phone: editPhone.trim() || null,
+          department: editDept.trim(),
+          designation: editDesig.trim(),
+          location: editLocation.trim() || null,
+        });
+        setFeedbackMessage("✅ Profile details updated.");
+      } else {
+        const { error: rpcErr } = await supabase.rpc("submit_profile_change_request", {
+          _employee_id: employee.id,
+          _proposed_changes: {
+            full_name: editFullName.trim(),
+            phone: editPhone.trim() || null,
+            department: editDept.trim(),
+            designation: editDesig.trim(),
+            location: editLocation.trim() || null,
+          },
+          _reason: editReason.trim() || null,
+        });
+        if (rpcErr) throw rpcErr;
+        setFeedbackMessage("✅ Profile changes submitted for Administrator approval.");
+        loadChangeRequests(employee.id);
+      }
+      setShowEditProfileModal(false);
+      setTimeout(() => setFeedbackMessage(null), 4000);
+    } catch (err: unknown) {
+      alert(`Error submitting profile update: ${(err as Error).message}`);
+    } finally {
+      setSavingItem(false);
+    }
+  };
+
   if (loading) {
     return <div className="p-12 text-center text-slate-400">Loading employee dossier...</div>;
   }
@@ -681,39 +790,132 @@ export const EmployeeDetailPage: React.FC = () => {
 
       {/* Tab 1: Profile */}
       {activeTab === "profile" && (
-        <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-6">
-          <div className="flex items-center justify-between border-b pb-4">
-            <h3 className="text-base font-bold text-slate-900">Personal & Directory Details</h3>
+        <div className="space-y-4">
+          <div className="bg-[var(--app-surface)] rounded-2xl border border-[var(--app-border)] p-6 shadow-2xs space-y-6">
+            <div className="flex items-center justify-between border-b border-[var(--app-border)] pb-4">
+              <div>
+                <h3 className="font-display text-base font-bold text-[var(--app-text)]">
+                  Personal &amp; Directory Details
+                </h3>
+                {isSelf && role !== "admin" && role !== "org_admin" && role !== "super_admin" && (
+                  <p className="text-[11px] text-[var(--app-text-muted)] mt-0.5">
+                    Profile edits submitted here are sent to your Org Administrator for approval.
+                  </p>
+                )}
+              </div>
+              {canEditAny && (
+                <Button
+                  size="sm"
+                  onClick={openEditProfileModal}
+                  className="bg-[var(--app-accent)] hover:bg-[var(--app-accent-hover)] text-white text-xs h-9 px-3 rounded-xl flex items-center gap-1.5"
+                >
+                  <Pencil className="h-3.5 w-3.5" /> Edit Profile
+                </Button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+              <div>
+                <span className="text-[var(--app-text-muted)] text-xs font-semibold block">
+                  Full Legal Name
+                </span>
+                <span className="font-semibold text-[var(--app-text)]">{employee.full_name}</span>
+              </div>
+              <div>
+                <span className="text-[var(--app-text-muted)] text-xs font-semibold block">
+                  Official Email
+                </span>
+                <span className="font-mono text-[var(--app-text)]">{employee.email}</span>
+              </div>
+              <div>
+                <span className="text-[var(--app-text-muted)] text-xs font-semibold block">
+                  Phone Number
+                </span>
+                <span className="font-mono text-[var(--app-text)]">
+                  {employee.phone || "Not provided"}
+                </span>
+              </div>
+              <div>
+                <span className="text-[var(--app-text-muted)] text-xs font-semibold block">
+                  Department
+                </span>
+                <span className="font-semibold text-[var(--app-text)]">{employee.department}</span>
+              </div>
+              <div>
+                <span className="text-[var(--app-text-muted)] text-xs font-semibold block">
+                  Designation
+                </span>
+                <span className="font-semibold text-[var(--app-text)]">{employee.designation}</span>
+              </div>
+              <div>
+                <span className="text-[var(--app-text-muted)] text-xs font-semibold block">
+                  Location
+                </span>
+                <span className="font-semibold text-[var(--app-text)]">
+                  {employee.location || "Not specified"}
+                </span>
+              </div>
+              <div>
+                <span className="text-[var(--app-text-muted)] text-xs font-semibold block">
+                  Account Claim Status
+                </span>
+                <span className="text-xs font-semibold text-[var(--app-text)]">
+                  {employee.user_id
+                    ? "Linked to Authenticated User"
+                    : "Unclaimed (Pending Employee Login)"}
+                </span>
+              </div>
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
-            <div>
-              <span className="text-slate-500 text-xs font-semibold block">Full Legal Name</span>
-              <span className="font-semibold text-slate-800">{employee.full_name}</span>
+          {changeRequests.length > 0 && (
+            <div className="bg-[var(--app-surface)] rounded-2xl border border-[var(--app-border)] p-5 shadow-2xs space-y-3">
+              <h4 className="font-display text-sm font-bold text-[var(--app-text)]">
+                Recent Profile Change Requests
+              </h4>
+              <div className="space-y-2">
+                {changeRequests.map((req) => (
+                  <div
+                    key={req.id}
+                    className="p-3 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-2)]/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                  >
+                    <div className="space-y-0.5">
+                      <div className="font-medium text-[var(--app-text)]">
+                        Requested:{" "}
+                        {Object.entries(req.proposed_changes)
+                          .filter(([, v]) => v !== null && v !== "")
+                          .map(([k, v]) => `${k.replace("_", " ")}: ${v}`)
+                          .join(" · ")}
+                      </div>
+                      {req.review_notes && (
+                        <div className="text-[11px] text-[var(--app-text-muted)]">
+                          Admin Note: {req.review_notes}
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <Badge
+                        variant="outline"
+                        className={
+                          req.status === "pending"
+                            ? "bg-amber-500/10 text-amber-700 border-amber-500/30"
+                            : req.status === "approved"
+                              ? "bg-emerald-500/10 text-emerald-700 border-emerald-500/30"
+                              : "bg-rose-500/10 text-rose-700 border-rose-500/30"
+                        }
+                      >
+                        {req.status === "pending"
+                          ? "Pending Approval"
+                          : req.status === "approved"
+                            ? "Approved"
+                            : "Rejected"}
+                      </Badge>
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
-            <div>
-              <span className="text-slate-500 text-xs font-semibold block">Official Email</span>
-              <span className="font-mono text-slate-800">{employee.email}</span>
-            </div>
-            <div>
-              <span className="text-slate-500 text-xs font-semibold block">Department</span>
-              <span className="font-semibold text-slate-800">{employee.department}</span>
-            </div>
-            <div>
-              <span className="text-slate-500 text-xs font-semibold block">Designation</span>
-              <span className="font-semibold text-slate-800">{employee.designation}</span>
-            </div>
-            <div>
-              <span className="text-slate-500 text-xs font-semibold block">
-                Account Claim Status
-              </span>
-              <span className="text-xs font-semibold text-slate-700">
-                {employee.user_id
-                  ? "Linked to Authenticated User"
-                  : "Unclaimed (Pending Employee Signup)"}
-              </span>
-            </div>
-          </div>
+          )}
         </div>
       )}
 
@@ -1569,6 +1771,110 @@ export const EmployeeDetailPage: React.FC = () => {
                   className="bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs h-10 px-4 rounded-lg shadow-xs"
                 >
                   {savingItem ? "Updating..." : "Update Blood Group"}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+      {/* 7. EDIT PROFILE DETAILS MODAL */}
+      {showEditProfileModal && (
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+          <div className="bg-[var(--app-surface)] rounded-2xl max-w-md w-full p-6 shadow-2xl border border-[var(--app-border)] space-y-4">
+            <div className="flex items-center justify-between border-b border-[var(--app-border)] pb-3">
+              <div>
+                <h3 className="font-display font-bold text-lg text-[var(--app-text)]">
+                  Edit Profile Details
+                </h3>
+                {role !== "admin" && role !== "org_admin" && role !== "super_admin" && (
+                  <p className="text-[11px] text-[var(--app-text-muted)]">
+                    Changes will be sent to your Org Admin for approval before taking effect.
+                  </p>
+                )}
+              </div>
+              <button
+                onClick={() => setShowEditProfileModal(false)}
+                className="text-[var(--app-text-muted)] hover:text-[var(--app-text)]"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveProfileEdit} className="space-y-3 text-xs">
+              <div>
+                <label className="font-bold text-[var(--app-text)] block mb-1">
+                  Full Legal Name *
+                </label>
+                <Input
+                  required
+                  value={editFullName}
+                  onChange={(e) => setEditFullName(e.target.value)}
+                />
+              </div>
+
+              <div>
+                <label className="font-bold text-[var(--app-text)] block mb-1">Phone Number</label>
+                <Input
+                  value={editPhone}
+                  onChange={(e) => setEditPhone(e.target.value)}
+                  placeholder="+91 98765 43210"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold text-[var(--app-text)] block mb-1">Department</label>
+                  <Input value={editDept} onChange={(e) => setEditDept(e.target.value)} />
+                </div>
+                <div>
+                  <label className="font-bold text-[var(--app-text)] block mb-1">Designation</label>
+                  <Input value={editDesig} onChange={(e) => setEditDesig(e.target.value)} />
+                </div>
+              </div>
+
+              <div>
+                <label className="font-bold text-[var(--app-text)] block mb-1">
+                  Work / Home Location
+                </label>
+                <Input
+                  value={editLocation}
+                  onChange={(e) => setEditLocation(e.target.value)}
+                  placeholder="City / Campus"
+                />
+              </div>
+
+              {role !== "admin" && role !== "org_admin" && role !== "super_admin" && (
+                <div>
+                  <label className="font-bold text-[var(--app-text)] block mb-1">
+                    Note for Admin (Optional)
+                  </label>
+                  <Input
+                    value={editReason}
+                    onChange={(e) => setEditReason(e.target.value)}
+                    placeholder="e.g. Updated phone number or department transfer"
+                  />
+                </div>
+              )}
+
+              <div className="pt-3 flex justify-end gap-2 border-t border-[var(--app-border)]">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setShowEditProfileModal(false)}
+                  className="text-xs h-10 px-4 rounded-xl"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={savingItem}
+                  className="bg-[var(--app-accent)] hover:bg-[var(--app-accent-hover)] text-white font-medium text-xs h-10 px-4 rounded-xl shadow-xs"
+                >
+                  {savingItem
+                    ? "Submitting..."
+                    : role === "admin" || role === "org_admin" || role === "super_admin"
+                      ? "Save Changes"
+                      : "Submit for Approval"}
                 </Button>
               </div>
             </form>

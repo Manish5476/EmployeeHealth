@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, authBlockedReason, clearAuthBlockedReason } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -26,6 +26,7 @@ export const LoginPage: React.FC = () => {
 
     setLoading(true);
     setError(null);
+    clearAuthBlockedReason();
 
     try {
       const { data, error: authErr } = await supabase.auth.signInWithPassword({
@@ -58,10 +59,10 @@ export const LoginPage: React.FC = () => {
           </p>
         </div>
 
-        {error && (
+        {(error || authBlockedReason) && (
           <div className="p-3 bg-rose-50 border border-rose-200 rounded-lg text-rose-800 text-xs flex items-center gap-2">
             <AlertCircle className="h-4 w-4 flex-shrink-0 text-rose-600" />
-            <span>{error}</span>
+            <span>{error || authBlockedReason}</span>
           </div>
         )}
 

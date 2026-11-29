@@ -22,6 +22,8 @@ interface AuthContextValue {
   organizationId: string | null;
   employeeId: string | null;
   loading: boolean;
+  authBlockedReason: string | null;
+  clearAuthBlockedReason: () => void;
   signOut: () => Promise<void>;
   refreshRole: () => Promise<void>;
 }
@@ -33,6 +35,8 @@ const AuthContext = createContext<AuthContextValue>({
   organizationId: null,
   employeeId: null,
   loading: true,
+  authBlockedReason: null,
+  clearAuthBlockedReason: () => {},
   signOut: async () => {},
   refreshRole: async () => {},
 });
@@ -44,6 +48,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [organizationId, setOrganizationId] = useState<string | null>(null);
   const [employeeId, setEmployeeId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [authBlockedReason, setAuthBlockedReason] = useState<string | null>(null);
+
+  const clearAuthBlockedReason = useCallback(() => setAuthBlockedReason(null), []);
 
   const inFlightRef = useRef<{ userId: string; promise: Promise<void> } | null>(null);
   const loadedUserIdRef = useRef<string | null>(null);
@@ -68,16 +75,35 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             .maybeSingle(),
           supabase
             .from("employees")
-            .select("id, organization_id")
+            .select("id, organization_id, is_active")
             .eq("user_id", userId)
             .maybeSingle(),
         ]);
+
+        const resolvedRole = (roleRes.data?.role as UserRole) || "employee";
+
+        // Enforce admin login access toggle: if employee record is disabled, sign out immediately
+        if (empRes.data && empRes.data.is_active === false && resolvedRole !== "super_admin") {
+          await supabase.auth.signOut();
+          loadedUserIdRef.current = null;
+          setSession(null);
+          setUser(null);
+          setRole(null);
+          setOrganizationId(null);
+          setEmployeeId(null);
+          setAuthBlockedReason(
+            "Your login access is currently disabled. Please ask your Org Administrator to enable access.",
+          );
+          return;
+        }
+
+        setAuthBlockedReason(null);
 
         if (roleRes.error) {
           console.warn("Could not load user role:", roleRes.error.message);
           setRole("employee");
         } else if (roleRes.data) {
-          setRole(roleRes.data.role as UserRole);
+          setRole(resolvedRole);
           setOrganizationId(roleRes.data.organization_id);
         } else {
           setRole("employee");
@@ -158,6 +184,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         organizationId,
         employeeId,
         loading,
+        authBlockedReason,
+        clearAuthBlockedReason,
         signOut,
         refreshRole,
       }}
