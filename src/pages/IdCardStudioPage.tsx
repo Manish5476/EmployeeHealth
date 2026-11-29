@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { QRCodeSVG } from "qrcode.react";
+import { QRCodeSVG, QRCodeCanvas } from "qrcode.react";
 import {
   CreditCard,
   Download,
@@ -12,6 +12,19 @@ import {
   HeartPulse,
   AlertCircle,
   CheckCircle2,
+  CheckSquare,
+  Square,
+  Sparkles,
+  Layers,
+  ChevronRight,
+  Eye,
+  Sliders,
+  HelpCircle,
+  Radio,
+  FileDown,
+  X,
+  Smartphone,
+  RotateCcw,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
@@ -19,7 +32,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 
-interface EmployeeOption {
+export interface EmployeeOption {
   id: string;
   full_name: string;
   employee_id: string;
@@ -27,25 +40,86 @@ interface EmployeeOption {
   designation: string;
   user_id: string | null;
   blood_group?: string;
+  card_number?: string;
+  valid_until?: string;
+  active_token?: string;
 }
+
+const SAMPLE_EMPLOYEES: EmployeeOption[] = [
+  {
+    id: "sample-1",
+    full_name: "Dr. Sarah Jenkins",
+    employee_id: "EMP-4029",
+    department: "Cardiology",
+    designation: "Chief Medical Officer",
+    user_id: null,
+    blood_group: "O+",
+    card_number: "CR80-4029-9812",
+    valid_until: "2028-12-31",
+  },
+  {
+    id: "sample-2",
+    full_name: "Marcus Vance",
+    employee_id: "EMP-1084",
+    department: "Critical Care",
+    designation: "Senior Paramedic",
+    user_id: null,
+    blood_group: "B-",
+    card_number: "CR80-1084-3321",
+    valid_until: "2028-12-31",
+  },
+  {
+    id: "sample-3",
+    full_name: "Elena Rostova",
+    employee_id: "EMP-2910",
+    department: "Radiology",
+    designation: "Lead Diagnostic Specialist",
+    user_id: null,
+    blood_group: "AB+",
+    card_number: "CR80-2910-8840",
+    valid_until: "2028-12-31",
+  },
+];
 
 export const IdCardStudioPage: React.FC = () => {
   const { organizationId } = useAuth();
-  const [employees, setEmployees] = useState<EmployeeOption[]>([]);
-  const [selectedEmp, setSelectedEmp] = useState<EmployeeOption | null>(null);
-  const [activeToken, setActiveToken] = useState<string | null>(null);
-  const [rawToken, setRawToken] = useState<string | null>(null);
-  const [cardNumber, setCardNumber] = useState<string>("CR80-PENDING");
-  const [validUntil, setValidUntil] = useState<string>("2027-12-31");
+  const [employees, setEmployees] = useState<EmployeeOption[]>(SAMPLE_EMPLOYEES);
+  const [selectedEmp, setSelectedEmp] = useState<EmployeeOption | null>(SAMPLE_EMPLOYEES[0]);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(
+    new Set(SAMPLE_EMPLOYEES.map((e) => e.id)),
+  );
   const [loading, setLoading] = useState(true);
   const [issuing, setIssuing] = useState(false);
+  const [rawToken, setRawToken] = useState<string | null>(null);
+  const [cardNumber, setCardNumber] = useState<string>("CR80-PENDING");
+  const [validUntil, setValidUntil] = useState<string>("2028-12-31");
   const [dpiOption, setDpiOption] = useState<300 | 600>(300);
   const [search, setSearch] = useState("");
+  const [departmentFilter, setDepartmentFilter] = useState("all");
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
-  const [printMode, setPrintMode] = useState<"single" | "10up" | null>(null);
 
-  const cardFrontRef = useRef<HTMLDivElement>(null);
-  const cardBackRef = useRef<HTMLDivElement>(null);
+  // Card Appearance & Interactive 3D Controls
+  const [isFlipped, setIsFlipped] = useState(false);
+  const [viewMode, setViewMode] = useState<"flip" | "dual">("flip");
+  const [cardTheme, setCardTheme] = useState<"navy" | "slate" | "white">("navy");
+
+  // Mobile App Navigation Tab (< md)
+  const [mobileTab, setMobileTab] = useState<"preview" | "directory" | "bulk">("preview");
+
+  // Bulk Export State
+  const [bulkExporting, setBulkExporting] = useState(false);
+  const [bulkProgress, setBulkProgress] = useState<{
+    current: number;
+    total: number;
+    empName: string;
+  } | null>(null);
+  const [bulkSideChoice, setBulkSideChoice] = useState<"both" | "front" | "back">("both");
+  const [showBulkModal, setShowBulkModal] = useState(false);
+
+  // Print Mode State
+  const [printMode, setPrintMode] = useState<
+    "single" | "10up-fronts" | "10up-backs" | "10up-both" | null
+  >(null);
 
   // Load employees
   useEffect(() => {
@@ -65,9 +139,35 @@ export const IdCardStudioPage: React.FC = () => {
 
         const { data, error } = await query;
         if (error) throw error;
+
         if (data && data.length > 0) {
-          setEmployees(data);
-          setSelectedEmp(data[0]);
+          // Fetch medical profiles for all active employees to get blood groups
+          const userIds = data.map((e) => e.user_id).filter(Boolean) as string[];
+          const bloodMap = new Map<string, string>();
+
+          if (userIds.length > 0) {
+            const { data: medData } = await supabase
+              .from("medical_profiles")
+              .select("owner_user_id, blood_group")
+              .in("owner_user_id", userIds);
+
+            medData?.forEach((m) => {
+              if (m.owner_user_id && m.blood_group) {
+                bloodMap.set(m.owner_user_id, m.blood_group);
+              }
+            });
+          }
+
+          const mapped: EmployeeOption[] = data.map((e) => ({
+            ...e,
+            blood_group: (e.user_id && bloodMap.get(e.user_id)) || "O+",
+            card_number: `CR80-${e.employee_id || "NEW"}`,
+            valid_until: "2028-12-31",
+          }));
+
+          setEmployees(mapped);
+          setSelectedEmp(mapped[0]);
+          setSelectedIds(new Set(mapped.map((e) => e.id))); // default all selected for convenient bulk actions
         }
       } catch (err) {
         console.error("Failed to load employees:", err);
@@ -79,13 +179,18 @@ export const IdCardStudioPage: React.FC = () => {
     loadEmps();
   }, [organizationId]);
 
-  // Load active card & token when employee changes
+  // Load active card details when target employee changes
   useEffect(() => {
     if (!selectedEmp) return;
 
     const loadCardAndToken = async () => {
+      if (!selectedEmp.id || selectedEmp.id.startsWith("sample-")) {
+        setCardNumber(selectedEmp.card_number || `CR80-${selectedEmp.employee_id || "7810"}`);
+        setValidUntil(selectedEmp.valid_until || "2028-12-31");
+        return;
+      }
+
       try {
-        // 1. Fetch active ID card
         const { data: card } = await supabase
           .from("id_cards")
           .select("id, card_number, valid_until, status")
@@ -97,21 +202,10 @@ export const IdCardStudioPage: React.FC = () => {
 
         if (card) {
           setCardNumber(card.card_number);
-          setValidUntil(card.valid_until || "2027-12-31");
+          setValidUntil(card.valid_until || "2028-12-31");
         } else {
-          setCardNumber(`CR80-${selectedEmp.employee_id || "NEW"}`);
-        }
-
-        // 2. Fetch medical profile for blood group
-        if (selectedEmp.user_id) {
-          const { data: med } = await supabase
-            .from("medical_profiles")
-            .select("blood_group")
-            .eq("owner_user_id", selectedEmp.user_id)
-            .maybeSingle();
-          if (med?.blood_group) {
-            setSelectedEmp((prev) => (prev ? { ...prev, blood_group: med.blood_group } : null));
-          }
+          setCardNumber(`CR80-${selectedEmp.employee_id || "7810"}`);
+          setValidUntil("2028-12-31");
         }
       } catch (e) {
         console.warn("Card load error:", e);
@@ -121,7 +215,7 @@ export const IdCardStudioPage: React.FC = () => {
     loadCardAndToken();
   }, [selectedEmp?.id]);
 
-  // Handle Token Issue / Reissue
+  // Token Issuance / Reissue RPC
   const handleIssueToken = async () => {
     if (!selectedEmp) return;
     setIssuing(true);
@@ -136,23 +230,76 @@ export const IdCardStudioPage: React.FC = () => {
 
       if (data?.raw_token) {
         setRawToken(data.raw_token);
-        setActiveToken(data.raw_token);
-        setStatusMessage("✅ New 128-bit cryptographic QR token issued and previous card revoked.");
+        setStatusMessage(`New cryptographic 128-bit token issued for ${selectedEmp.full_name}.`);
       }
     } catch (err: unknown) {
       console.error("Failed to issue token:", err);
-      setStatusMessage(`❌ Issuance failed: ${(err as Error).message}`);
+      setStatusMessage(`Issuance failed: ${(err as Error).message}`);
     } finally {
       setIssuing(false);
     }
   };
 
-  // Compute public QR URL fragment: https://<domain>/#/e/<token>
-  const qrTargetUrl = `${window.location.origin}${window.location.pathname}#/e/${rawToken || activeToken || "SAMPLE_EMERGENCY_TOKEN"}`;
+  // Compute public emergency QR token link
+  const getEmployeeQrUrl = (emp: EmployeeOption, customToken?: string | null) => {
+    const token =
+      customToken ||
+      (emp.id === selectedEmp?.id && rawToken) ||
+      `EMERGENCY-TOKEN-${emp.employee_id}`;
+    return `${window.location.origin}${window.location.pathname}#/e/${token}`;
+  };
 
-  // Canvas PNG Export (300 DPI = 1012x638 px; 600 DPI = 2024x1276 px)
-  const exportCardAsPng = (side: "front" | "back") => {
-    const scale = dpiOption === 600 ? 2 : 1;
+  const activeQrTargetUrl = selectedEmp ? getEmployeeQrUrl(selectedEmp, rawToken) : "";
+
+  // Bulk Selection Handlers
+  const handleToggleSelect = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  };
+
+  const handleSelectAll = () => {
+    setSelectedIds(new Set(filteredEmployees.map((e) => e.id)));
+  };
+
+  const handleDeselectAll = () => {
+    setSelectedIds(new Set());
+  };
+
+  // Filtered employees list
+  const departments = Array.from(new Set(employees.map((e) => e.department).filter(Boolean)));
+
+  const filteredEmployees = employees.filter((e) => {
+    const matchesSearch =
+      e.full_name.toLowerCase().includes(search.toLowerCase()) ||
+      e.employee_id?.toLowerCase().includes(search.toLowerCase()) ||
+      e.department?.toLowerCase().includes(search.toLowerCase()) ||
+      e.designation?.toLowerCase().includes(search.toLowerCase());
+
+    const matchesDept = departmentFilter === "all" || e.department === departmentFilter;
+
+    return matchesSearch && matchesDept;
+  });
+
+  const selectedEmployeesList = employees.filter((e) => selectedIds.has(e.id));
+
+  // Canvas PNG Generator (Native 2D Canvas Drawing with CR80 Standard)
+  const drawCardToCanvas = async (
+    side: "front" | "back",
+    emp: EmployeeOption,
+    cardNum: string,
+    validDate: string,
+    dpi: 300 | 600,
+    theme: "navy" | "slate" | "white",
+  ): Promise<HTMLCanvasElement> => {
+    const scale = dpi === 600 ? 2 : 1;
+    // Standard CR80 at 300 DPI = 1012 x 638 px
     const width = 1012 * scale;
     const height = 638 * scale;
 
@@ -160,441 +307,1306 @@ export const IdCardStudioPage: React.FC = () => {
     canvas.width = width;
     canvas.height = height;
     const ctx = canvas.getContext("2d");
-    if (!ctx) return;
+    if (!ctx) throw new Error("Could not acquire 2D canvas context");
 
-    // Draw background
-    ctx.fillStyle = side === "front" ? "#042f2e" : "#0f172a"; // Teal-950 or Slate-900
+    // Background Styling
+    if (theme === "navy") {
+      const grad = ctx.createLinearGradient(0, 0, width, height);
+      grad.addColorStop(0, "#081325");
+      grad.addColorStop(0.5, "#0F264A");
+      grad.addColorStop(1, "#0B192C");
+      ctx.fillStyle = grad;
+    } else if (theme === "slate") {
+      const grad = ctx.createLinearGradient(0, 0, width, height);
+      grad.addColorStop(0, "#0F172A");
+      grad.addColorStop(1, "#1E293B");
+      ctx.fillStyle = grad;
+    } else {
+      ctx.fillStyle = "#FFFFFF";
+    }
     ctx.fillRect(0, 0, width, height);
 
-    // Border
-    ctx.strokeStyle = side === "front" ? "#0d9488" : "#334155";
-    ctx.lineWidth = 12 * scale;
-    ctx.strokeRect(10 * scale, 10 * scale, width - 20 * scale, height - 20 * scale);
-
-    if (side === "front") {
-      // Header banner
-      ctx.fillStyle = "#115e59";
-      ctx.fillRect(20 * scale, 20 * scale, width - 40 * scale, 80 * scale);
-
-      ctx.fillStyle = "#ffffff";
-      ctx.font = `bold ${32 * scale}px sans-serif`;
-      ctx.fillText("MEDICARD HEALTH ID", 40 * scale, 72 * scale);
-
-      // Photo placeholder box
-      ctx.fillStyle = "#1e293b";
-      ctx.fillRect(50 * scale, 130 * scale, 180 * scale, 220 * scale);
-      ctx.fillStyle = "#94a3b8";
-      ctx.font = `${24 * scale}px sans-serif`;
-      ctx.fillText("PHOTO", 100 * scale, 250 * scale);
-
-      // Employee details
-      ctx.fillStyle = "#ffffff";
-      ctx.font = `bold ${44 * scale}px sans-serif`;
-      ctx.fillText(selectedEmp?.full_name || "Employee Name", 260 * scale, 180 * scale);
-
-      ctx.fillStyle = "#2dd4bf";
-      ctx.font = `bold ${28 * scale}px sans-serif`;
-      ctx.fillText(
-        `${selectedEmp?.designation || "Designation"} • ${selectedEmp?.department || "Department"}`,
-        260 * scale,
-        225 * scale,
-      );
-
-      ctx.fillStyle = "#cbd5e1";
-      ctx.font = `${24 * scale}px sans-serif`;
-      ctx.fillText(`EMP ID: ${selectedEmp?.employee_id || "EMP-0000"}`, 260 * scale, 275 * scale);
-      ctx.fillText(`CARD NO: ${cardNumber}`, 260 * scale, 315 * scale);
-      ctx.fillText(`VALID UNTIL: ${validUntil}`, 260 * scale, 355 * scale);
-
-      // Blood group pill
-      ctx.fillStyle = "#e11d48";
-      ctx.fillRect(width - 240 * scale, 130 * scale, 180 * scale, 90 * scale);
-      ctx.fillStyle = "#ffffff";
-      ctx.font = `bold ${20 * scale}px sans-serif`;
-      ctx.fillText("BLOOD GROUP", width - 230 * scale, 160 * scale);
-      ctx.font = `bold ${40 * scale}px sans-serif`;
-      ctx.fillText(selectedEmp?.blood_group || "O+", width - 190 * scale, 205 * scale);
-    } else {
-      // Back side: Emergency instructions & QR code placeholder note
-      ctx.fillStyle = "#ffffff";
-      ctx.font = `bold ${32 * scale}px sans-serif`;
-      ctx.fillText("EMERGENCY MEDICAL ID & RESPONSE", 50 * scale, 80 * scale);
-
-      ctx.fillStyle = "#94a3b8";
-      ctx.font = `${22 * scale}px sans-serif`;
-      ctx.fillText(
-        "Scan QR code below with any smartphone camera for medical data.",
-        50 * scale,
-        120 * scale,
-      );
-      ctx.fillText(
-        "Helpline: 1800-123-456  •  Return Address: MediCard Administration",
-        50 * scale,
-        160 * scale,
-      );
-      ctx.fillText("Confidential. Protected under DPDP Act 2023.", 50 * scale, 200 * scale);
-
-      ctx.fillStyle = "#38bdf8";
-      ctx.font = `bold ${24 * scale}px sans-serif`;
-      ctx.fillText(`Token Link: ${qrTargetUrl}`, 50 * scale, 580 * scale);
+    // Subtle Anti-Counterfeit Guilloche Grid Lines
+    ctx.strokeStyle = theme === "white" ? "rgba(0,0,0,0.03)" : "rgba(255,255,255,0.04)";
+    ctx.lineWidth = 1 * scale;
+    for (let x = 0; x < width; x += 30 * scale) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, height);
+      ctx.stroke();
+    }
+    for (let y = 0; y < height; y += 30 * scale) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(width, y);
+      ctx.stroke();
     }
 
-    // Trigger download
-    const link = document.createElement("a");
-    link.download = `ID-Card-${selectedEmp?.employee_id || "card"}-${side}-${dpiOption}DPI.png`;
-    link.href = canvas.toDataURL("image/png");
-    link.click();
+    // Outer Precision Perimeter Border
+    ctx.strokeStyle =
+      theme === "navy"
+        ? "rgba(59, 130, 246, 0.4)"
+        : theme === "slate"
+          ? "rgba(100, 116, 139, 0.4)"
+          : "rgba(203, 213, 225, 0.8)";
+    ctx.lineWidth = 4 * scale;
+    ctx.strokeRect(12 * scale, 12 * scale, width - 24 * scale, height - 24 * scale);
+
+    if (side === "front") {
+      // FRONT SIDE DRAWING
+      // 1. Top Header Accent Banner
+      ctx.fillStyle = theme === "white" ? "#F1F5F9" : "rgba(255, 255, 255, 0.05)";
+      ctx.fillRect(16 * scale, 16 * scale, width - 32 * scale, 84 * scale);
+
+      // Brand Logo & Title
+      ctx.fillStyle = theme === "white" ? "#0F172A" : "#FFFFFF";
+      ctx.font = `bold ${28 * scale}px sans-serif`;
+      ctx.fillText("MEDICARD HEALTH SYSTEM", 45 * scale, 62 * scale);
+
+      ctx.fillStyle = theme === "white" ? "#2563EB" : "#38BDF8";
+      ctx.font = `bold ${14 * scale}px sans-serif`;
+      ctx.fillText("CR80 IDENTITY · ISO/IEC 7810 ID-1 COMPLIANT", 45 * scale, 86 * scale);
+
+      // Blood Group Pill (Top Right)
+      const bloodPillW = 160 * scale;
+      const bloodPillH = 54 * scale;
+      const bloodPillX = width - bloodPillW - 35 * scale;
+      const bloodPillY = 32 * scale;
+
+      ctx.fillStyle = "#E11D48"; // Medical Ruby
+      ctx.beginPath();
+      ctx.roundRect(bloodPillX, bloodPillY, bloodPillW, bloodPillH, 12 * scale);
+      ctx.fill();
+
+      ctx.fillStyle = "#FFFFFF";
+      ctx.font = `bold ${13 * scale}px sans-serif`;
+      ctx.fillText("BLOOD TYPE", bloodPillX + 16 * scale, bloodPillY + 22 * scale);
+      ctx.font = `bold ${26 * scale}px sans-serif`;
+      ctx.fillText(emp.blood_group || "O+", bloodPillX + 16 * scale, bloodPillY + 46 * scale);
+
+      // 2. Smart EMV Microchip Graphic
+      const chipX = 45 * scale;
+      const chipY = 125 * scale;
+      const chipW = 84 * scale;
+      const chipH = 68 * scale;
+
+      const chipGrad = ctx.createLinearGradient(chipX, chipY, chipX + chipW, chipY + chipH);
+      chipGrad.addColorStop(0, "#FDE68A");
+      chipGrad.addColorStop(0.5, "#F59E0B");
+      chipGrad.addColorStop(1, "#D97706");
+      ctx.fillStyle = chipGrad;
+      ctx.beginPath();
+      ctx.roundRect(chipX, chipY, chipW, chipH, 8 * scale);
+      ctx.fill();
+
+      ctx.strokeStyle = "rgba(180, 83, 9, 0.6)";
+      ctx.lineWidth = 1.5 * scale;
+      ctx.beginPath();
+      ctx.moveTo(chipX, chipY + chipH * 0.5);
+      ctx.lineTo(chipX + chipW, chipY + chipH * 0.5);
+      ctx.moveTo(chipX + chipW * 0.35, chipY);
+      ctx.lineTo(chipX + chipW * 0.35, chipY + chipH);
+      ctx.moveTo(chipX + chipW * 0.65, chipY);
+      ctx.lineTo(chipX + chipW * 0.65, chipY + chipH);
+      ctx.stroke();
+
+      // Contactless Waveform Icon (right of chip)
+      ctx.strokeStyle = theme === "white" ? "#64748B" : "#94A3B8";
+      ctx.lineWidth = 2 * scale;
+      for (let i = 1; i <= 3; i++) {
+        ctx.beginPath();
+        ctx.arc(chipX + chipW + 20 * scale, chipY + chipH * 0.5, (10 + i * 8) * scale, -0.6, 0.6);
+        ctx.stroke();
+      }
+
+      // 3. Employee Photo Silhouette Frame
+      const photoX = 45 * scale;
+      const photoY = 220 * scale;
+      const photoW = 160 * scale;
+      const photoH = 200 * scale;
+
+      ctx.fillStyle = theme === "white" ? "#E2E8F0" : "#1E293B";
+      ctx.beginPath();
+      ctx.roundRect(photoX, photoY, photoW, photoH, 14 * scale);
+      ctx.fill();
+      ctx.strokeStyle = theme === "white" ? "#CBD5E1" : "rgba(255, 255, 255, 0.2)";
+      ctx.lineWidth = 2 * scale;
+      ctx.stroke();
+
+      ctx.fillStyle = theme === "white" ? "#64748B" : "#94A3B8";
+      ctx.font = `bold ${16 * scale}px sans-serif`;
+      ctx.fillText("SECURE", photoX + 46 * scale, photoY + 95 * scale);
+      ctx.fillText("PHOTO", photoX + 48 * scale, photoY + 120 * scale);
+
+      // Verified Badge on Photo
+      ctx.fillStyle = "#10B981";
+      ctx.beginPath();
+      ctx.arc(
+        photoX + photoW - 14 * scale,
+        photoY + photoH - 14 * scale,
+        12 * scale,
+        0,
+        Math.PI * 2,
+      );
+      ctx.fill();
+
+      // 4. Employee Information Details
+      const textX = 235 * scale;
+      ctx.fillStyle = theme === "white" ? "#0F172A" : "#FFFFFF";
+      ctx.font = `bold ${34 * scale}px sans-serif`;
+      ctx.fillText(emp.full_name || "Employee Name", textX, 260 * scale);
+
+      ctx.fillStyle = theme === "white" ? "#2563EB" : "#38BDF8";
+      ctx.font = `bold ${22 * scale}px sans-serif`;
+      ctx.fillText(
+        `${emp.designation || "Staff"} · ${emp.department || "Operations"}`,
+        textX,
+        305 * scale,
+      );
+
+      ctx.fillStyle = theme === "white" ? "#475569" : "#CBD5E1";
+      ctx.font = `${20 * scale}px monospace`;
+      ctx.fillText(`EMP ID: ${emp.employee_id || "EMP-0000"}`, textX, 355 * scale);
+      ctx.fillText(`CARD NO: ${cardNum}`, textX, 395 * scale);
+
+      // 5. Bottom Security Hologram Strip & Footer
+      const footerY = height - 70 * scale;
+      ctx.fillStyle = theme === "white" ? "#F8FAFC" : "rgba(255, 255, 255, 0.05)";
+      ctx.fillRect(16 * scale, footerY, width - 32 * scale, 54 * scale);
+
+      ctx.fillStyle = theme === "white" ? "#64748B" : "#94A3B8";
+      ctx.font = `${16 * scale}px monospace`;
+      ctx.fillText(`VALID THRU: ${validDate}`, 45 * scale, footerY + 34 * scale);
+      ctx.fillText("ISSUED BY MEDICARD SECURITY", width - 340 * scale, footerY + 34 * scale);
+    } else {
+      // BACK SIDE DRAWING
+      // 1. Top Full Magnetic Stripe
+      ctx.fillStyle = "#0A0A0A";
+      ctx.fillRect(0, 30 * scale, width, 80 * scale);
+
+      // 2. White Signature Panel with Security Hatch
+      const sigX = 40 * scale;
+      const sigY = 135 * scale;
+      const sigW = width - 80 * scale;
+      const sigH = 50 * scale;
+
+      ctx.fillStyle = "#F1F5F9";
+      ctx.fillRect(sigX, sigY, sigW, sigH);
+
+      ctx.fillStyle = "#64748B";
+      ctx.font = `italic ${14 * scale}px sans-serif`;
+      ctx.fillText(
+        "AUTHORIZED SIGNATURE · NOT VALID UNLESS SIGNED",
+        sigX + 16 * scale,
+        sigY + 32 * scale,
+      );
+
+      ctx.fillStyle = "#0F172A";
+      ctx.font = `bold ${16 * scale}px monospace`;
+      ctx.fillText(`SEC-ID: ${emp.employee_id}`, sigX + sigW - 190 * scale, sigY + 32 * scale);
+
+      // 3. QR Code Area (Render real QR Canvas directly)
+      const qrBoxX = 45 * scale;
+      const qrBoxY = 210 * scale;
+      const qrBoxSize = 220 * scale;
+
+      ctx.fillStyle = "#FFFFFF";
+      ctx.beginPath();
+      ctx.roundRect(qrBoxX, qrBoxY, qrBoxSize, qrBoxSize, 14 * scale);
+      ctx.fill();
+
+      // Look up cached QR canvas from DOM
+      const qrCanvasElem = document.getElementById(
+        `qr-canvas-${emp.id}`,
+      ) as HTMLCanvasElement | null;
+      if (qrCanvasElem) {
+        ctx.drawImage(
+          qrCanvasElem,
+          qrBoxX + 10 * scale,
+          qrBoxY + 10 * scale,
+          qrBoxSize - 20 * scale,
+          qrBoxSize - 20 * scale,
+        );
+      }
+
+      // 4. Emergency Medical Instructions (Right of QR Code)
+      const infoX = 295 * scale;
+      ctx.fillStyle = theme === "white" ? "#E11D48" : "#FB7185";
+      ctx.font = `bold ${22 * scale}px sans-serif`;
+      ctx.fillText("EMERGENCY MEDICAL SCAN PROTOCOL", infoX, 245 * scale);
+
+      ctx.fillStyle = theme === "white" ? "#1E293B" : "#F8FAFC";
+      ctx.font = `${17 * scale}px sans-serif`;
+      ctx.fillText(
+        "Scan QR code above with any mobile camera for immediate emergency triage.",
+        infoX,
+        285 * scale,
+      );
+      ctx.fillText(
+        "Instant zero-knowledge access to Blood Group, Allergies, and Primary Contacts.",
+        infoX,
+        315 * scale,
+      );
+
+      ctx.fillStyle = theme === "white" ? "#2563EB" : "#38BDF8";
+      ctx.font = `bold ${18 * scale}px sans-serif`;
+      ctx.fillText("24/7 HELPLINE: 1800-123-456  ·  TOLL-FREE", infoX, 360 * scale);
+
+      // 5. Legal DPDP Act Compliance & Return Guarantee Notice
+      ctx.fillStyle = theme === "white" ? "#64748B" : "#94A3B8";
+      ctx.font = `${14 * scale}px sans-serif`;
+      ctx.fillText(
+        "Protected under the Digital Personal Data Protection Act 2023.",
+        infoX,
+        400 * scale,
+      );
+      ctx.fillText(
+        "Property of issuing organization. If found, please return to any HR department.",
+        45 * scale,
+        height - 45 * scale,
+      );
+      ctx.fillText("Return postage guaranteed.", width - 230 * scale, height - 45 * scale);
+    }
+
+    return canvas;
   };
 
-  const handlePrint = (mode: "single" | "10up") => {
+  // Single PNG Export Handler
+  const handleSingleExportPng = async (side: "front" | "back") => {
+    if (!selectedEmp) return;
+    try {
+      const canvas = await drawCardToCanvas(
+        side,
+        selectedEmp,
+        cardNumber,
+        validUntil,
+        dpiOption,
+        cardTheme,
+      );
+      const link = document.createElement("a");
+      link.download = `IDCard_${selectedEmp.employee_id || "EMP"}_${side}_${dpiOption}DPI.png`;
+      link.href = canvas.toDataURL("image/png");
+      link.click();
+    } catch (e) {
+      console.error("Failed to export card:", e);
+      alert("Failed to export card. Please try again.");
+    }
+  };
+
+  // Bulk PNG Export Handler (Sequentially generates and downloads all selected employee cards)
+  const handleBulkExportPng = async () => {
+    if (selectedEmployeesList.length === 0) {
+      alert("Please select at least one employee for bulk export.");
+      return;
+    }
+
+    setBulkExporting(true);
+    setShowBulkModal(true);
+
+    const sides: ("front" | "back")[] =
+      bulkSideChoice === "both" ? ["front", "back"] : [bulkSideChoice];
+    const totalOps = selectedEmployeesList.length * sides.length;
+    let completedOps = 0;
+
+    try {
+      for (const emp of selectedEmployeesList) {
+        for (const side of sides) {
+          completedOps++;
+          setBulkProgress({
+            current: completedOps,
+            total: totalOps,
+            empName: `${emp.full_name} (${side.toUpperCase()})`,
+          });
+
+          const canvas = await drawCardToCanvas(
+            side,
+            emp,
+            emp.card_number || `CR80-${emp.employee_id}`,
+            emp.valid_until || "2028-12-31",
+            dpiOption,
+            cardTheme,
+          );
+
+          const link = document.createElement("a");
+          link.download = `IDCard_${emp.employee_id}_${side}_${dpiOption}DPI.png`;
+          link.href = canvas.toDataURL("image/png");
+          link.click();
+
+          // Small 250ms timeout between downloads to prevent browser download queue throttling
+          await new Promise((r) => setTimeout(r, 250));
+        }
+      }
+
+      setStatusMessage(`Successfully bulk-downloaded ${totalOps} card PNG images!`);
+    } catch (err) {
+      console.error("Bulk export error:", err);
+      alert("Error occurred during bulk export. See console for details.");
+    } finally {
+      setBulkExporting(false);
+      setTimeout(() => {
+        setShowBulkModal(false);
+        setBulkProgress(null);
+      }, 1500);
+    }
+  };
+
+  // Print Mode Trigger (Prepares 10-up layout and triggers native print dialog)
+  const handleTriggerPrint = (mode: "single" | "10up-fronts" | "10up-backs" | "10up-both") => {
     setPrintMode(mode);
     setTimeout(() => {
       window.print();
-    }, 200);
+    }, 300);
   };
 
-  const filteredEmployees = employees.filter(
-    (e) =>
-      e.full_name.toLowerCase().includes(search.toLowerCase()) ||
-      e.employee_id?.toLowerCase().includes(search.toLowerCase()) ||
-      e.department?.toLowerCase().includes(search.toLowerCase()),
-  );
+  // Chunk selected employees into batches of 10 for standard A4 sheets
+  const chunkedEmployees: EmployeeOption[][] = [];
+  for (let i = 0; i < selectedEmployeesList.length; i += 10) {
+    chunkedEmployees.push(selectedEmployeesList.slice(i, i + 10));
+  }
 
   return (
-    <div className="space-y-8">
-      {/* Page Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
+    <div className="space-y-6 max-w-7xl mx-auto">
+      {/* Hidden QR Canvases for Instantaneous Native Canvas Export */}
+      <div className="sr-only pointer-events-none" aria-hidden="true">
+        {employees.map((emp) => (
+          <QRCodeCanvas
+            key={emp.id}
+            id={`qr-canvas-${emp.id}`}
+            value={getEmployeeQrUrl(emp)}
+            size={256}
+            level="Q"
+            includeMargin={false}
+          />
+        ))}
+      </div>
+
+      {/* Top Header & Overview */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
         <div>
-          <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
-            <CreditCard className="h-8 w-8 text-teal-600" />
-            ID Card Studio
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-slate-100 tracking-tight flex items-center gap-2.5">
+            <CreditCard className="h-7 w-7 text-blue-600 dark:text-blue-400" />
+            CR80 Health ID Studio & Bulk Export
           </h1>
-          <p className="text-slate-500 text-sm mt-1">
-            Standard CR80 (85.6 × 54 mm) pixel-perfect physical and digital identity card
-            generation.
+          <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">
+            Enterprise CR80 (85.6 × 54 mm) physical card production, 3D flip inspection, and
+            high-density 10-Up A4 print sheets.
           </p>
         </div>
 
-        {/* DPI Toggle & Export Tools */}
+        {/* Global Studio Action Toolbar */}
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center rounded-lg border border-slate-200 p-0.5 bg-slate-50 text-xs">
+          {/* DPI Resolution Selector */}
+          <div className="flex items-center rounded-lg border border-slate-200 dark:border-slate-800 p-0.5 bg-slate-50 dark:bg-slate-900 text-xs">
             <button
               onClick={() => setDpiOption(300)}
-              className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
+              className={`px-2.5 py-1.5 rounded-md font-medium transition-colors ${
                 dpiOption === 300
-                  ? "bg-white text-slate-900 shadow-2xs font-semibold"
-                  : "text-slate-600 hover:text-slate-900"
+                  ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 shadow-2xs font-semibold"
+                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
               }`}
             >
-              300 DPI
+              300 DPI (Standard)
             </button>
             <button
               onClick={() => setDpiOption(600)}
-              className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
+              className={`px-2.5 py-1.5 rounded-md font-medium transition-colors ${
                 dpiOption === 600
-                  ? "bg-white text-slate-900 shadow-2xs font-semibold"
-                  : "text-slate-600 hover:text-slate-900"
+                  ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 shadow-2xs font-semibold"
+                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
               }`}
             >
-              600 DPI
+              600 DPI (Ultra-Res)
             </button>
           </div>
 
+          {/* Quick Print Single / 10-Up Menu */}
           <Button
             variant="outline"
-            onClick={() => exportCardAsPng("front")}
-            className="text-xs min-h-[38px] flex items-center gap-1.5 border-slate-200 text-slate-700 hover:bg-slate-50 font-medium rounded-lg"
+            onClick={() => handleTriggerPrint("single")}
+            className="border-slate-200 dark:border-slate-800 text-xs min-h-[40px] flex items-center gap-1.5 font-medium rounded-lg"
           >
-            <Download className="h-4 w-4 text-slate-400" /> Export Front PNG
+            <Printer className="h-4 w-4 text-slate-400" /> Print Single Bleed
           </Button>
+
           <Button
-            variant="outline"
-            onClick={() => exportCardAsPng("back")}
-            className="text-xs min-h-[38px] flex items-center gap-1.5 border-slate-200 text-slate-700 hover:bg-slate-50 font-medium rounded-lg"
+            onClick={() => handleTriggerPrint("10up-fronts")}
+            className="bg-blue-600 hover:bg-blue-700 text-white text-xs min-h-[40px] flex items-center gap-1.5 rounded-lg shadow-xs font-medium"
           >
-            <Download className="h-4 w-4 text-slate-400" /> Export Back PNG
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() => handlePrint("single")}
-            className="border-slate-200 text-slate-700 hover:bg-slate-50 text-xs min-h-[38px] flex items-center gap-1.5 font-medium rounded-lg"
-          >
-            <Printer className="h-4 w-4 text-slate-400" /> Print Card (Bleed)
-          </Button>
-          <Button
-            onClick={() => handlePrint("10up")}
-            className="bg-blue-600 hover:bg-blue-700 text-white text-xs min-h-[38px] flex items-center gap-1.5 rounded-lg shadow-xs font-medium"
-          >
-            <Printer className="h-4 w-4" /> 10-Up A4 Sheet
+            <Layers className="h-4 w-4" /> 10-Up A4 Print Sheet
           </Button>
         </div>
       </div>
 
+      {/* Mobile Segments Tab (< md screens for native app experience) */}
+      <div className="md:hidden flex flex-row gap-1 bg-slate-100 dark:bg-slate-800/80 p-1 rounded-xl">
+        <button
+          onClick={() => setMobileTab("preview")}
+          className={`flex-1 py-2 text-xs font-semibold rounded-lg transition-all flex items-center justify-center gap-1.5 ${
+            mobileTab === "preview"
+              ? "bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-sm"
+              : "text-slate-600 dark:text-slate-400"
+          }`}
+        >
+          <Eye className="h-4 w-4" /> 3D Preview
+        </button>
+        <button
+          onClick={() => setMobileTab("directory")}
+          className={`flex-1 py-2 text-xs font-semibold rounded-lg transition-all flex items-center justify-center gap-1.5 ${
+            mobileTab === "directory"
+              ? "bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-sm"
+              : "text-slate-600 dark:text-slate-400"
+          }`}
+        >
+          <User className="h-4 w-4" /> Select ({selectedIds.size})
+        </button>
+        <button
+          onClick={() => setMobileTab("bulk")}
+          className={`flex-1 py-2 text-xs font-semibold rounded-lg transition-all flex items-center justify-center gap-1.5 ${
+            mobileTab === "bulk"
+              ? "bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-sm"
+              : "text-slate-600 dark:text-slate-400"
+          }`}
+        >
+          <FileDown className="h-4 w-4" /> Bulk Export
+        </button>
+      </div>
+
+      {/* Global Status Banner */}
       {statusMessage && (
-        <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-sm font-medium flex items-center gap-2">
-          <CheckCircle2 className="h-5 w-5 text-emerald-600 flex-shrink-0" />
-          <span>{statusMessage}</span>
+        <div className="p-4 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900 text-blue-900 dark:text-blue-200 text-sm font-medium flex items-center justify-between gap-2 animate-in fade-in">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="h-5 w-5 text-blue-600 dark:text-blue-400 flex-shrink-0" />
+            <span>{statusMessage}</span>
+          </div>
+          <button
+            onClick={() => setStatusMessage(null)}
+            className="text-slate-400 hover:text-slate-600"
+          >
+            <X className="h-4 w-4" />
+          </button>
         </div>
       )}
 
-      {/* Main Studio Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        {/* Left Column: Employee Selector & Issuance Controls */}
-        <div className="space-y-6">
-          <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
-            <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-              <User className="h-4 w-4 text-teal-600" />
-              Select Target Employee
-            </h2>
+      {/* Main Studio 3-Column / Responsive Layout */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Column 1: Searchable Employee Directory & Multi-Select Checkboxes (Desktop: col-span-4) */}
+        <div
+          className={`lg:col-span-4 space-y-4 ${
+            mobileTab !== "directory" ? "hidden md:block" : "block"
+          }`}
+        >
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                <User className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                Employee Multi-Selection
+              </h2>
+              <Badge variant="outline" className="text-xs font-mono">
+                {selectedIds.size} of {employees.length} selected
+              </Badge>
+            </div>
 
+            {/* Search Input */}
             <div className="relative">
               <Search className="h-4 w-4 absolute left-3 top-3.5 text-slate-400" />
               <Input
-                placeholder="Search by name, ID, or department..."
+                placeholder="Filter by name, ID, department..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="pl-9 min-h-[44px]"
+                className="pl-9 min-h-[40px] text-xs bg-slate-50 dark:bg-slate-800/50"
               />
             </div>
 
-            <div className="max-h-60 overflow-y-auto space-y-1.5 pr-1 divide-y divide-slate-100">
-              {filteredEmployees.map((emp) => (
+            {/* Department Quick Filter */}
+            {departments.length > 1 && (
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs">
                 <button
-                  key={emp.id}
-                  onClick={() => {
-                    setSelectedEmp(emp);
-                    setRawToken(null);
-                    setStatusMessage(null);
-                  }}
-                  className={`w-full text-left p-3 rounded-xl transition-colors min-h-[44px] flex items-center justify-between ${
-                    selectedEmp?.id === emp.id
-                      ? "bg-teal-50 border-2 border-teal-600 font-semibold text-teal-950"
-                      : "hover:bg-slate-50 text-slate-800"
+                  onClick={() => setDepartmentFilter("all")}
+                  className={`px-2 py-1 rounded-md transition-colors whitespace-nowrap ${
+                    departmentFilter === "all"
+                      ? "bg-blue-600 text-white font-medium"
+                      : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400"
                   }`}
                 >
-                  <div>
-                    <div className="text-sm font-bold">{emp.full_name}</div>
-                    <div className="text-xs text-slate-500 font-mono">
-                      {emp.employee_id} • {emp.department}
-                    </div>
-                  </div>
-                  {emp.blood_group && (
-                    <Badge variant="outline" className="text-rose-700 border-rose-300">
-                      {emp.blood_group}
-                    </Badge>
-                  )}
+                  All Depts
                 </button>
-              ))}
+                {departments.map((d) => (
+                  <button
+                    key={d}
+                    onClick={() => setDepartmentFilter(d)}
+                    className={`px-2 py-1 rounded-md transition-colors whitespace-nowrap ${
+                      departmentFilter === d
+                        ? "bg-blue-600 text-white font-medium"
+                        : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400"
+                    }`}
+                  >
+                    {d}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {/* Bulk Selection Quick Toggles */}
+            <div className="flex items-center justify-between pt-1 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-500">
+              <button
+                onClick={handleSelectAll}
+                className="text-blue-600 dark:text-blue-400 hover:underline font-medium"
+              >
+                Select All ({filteredEmployees.length})
+              </button>
+              <button
+                onClick={handleDeselectAll}
+                className="text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
+              >
+                Clear Selection
+              </button>
+            </div>
+
+            {/* Employee Checkbox List */}
+            <div className="max-h-[380px] overflow-y-auto space-y-1.5 pr-1 divide-y divide-slate-100 dark:divide-slate-800">
+              {filteredEmployees.map((emp) => {
+                const isCurrent = selectedEmp?.id === emp.id;
+                const isChecked = selectedIds.has(emp.id);
+
+                return (
+                  <div
+                    key={emp.id}
+                    className={`pt-1.5 flex items-center justify-between p-2.5 rounded-xl transition-colors ${
+                      isCurrent
+                        ? "bg-blue-50/80 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900"
+                        : "hover:bg-slate-50 dark:hover:bg-slate-800/50"
+                    }`}
+                  >
+                    {/* Checkbox for bulk actions */}
+                    <div className="flex items-center gap-2.5 flex-1 min-w-0">
+                      <button
+                        onClick={() => handleToggleSelect(emp.id)}
+                        className="text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 flex-shrink-0"
+                        aria-label={`Select ${emp.full_name} for bulk download`}
+                      >
+                        {isChecked ? (
+                          <CheckSquare className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                        ) : (
+                          <Square className="h-4 w-4 text-slate-300 dark:text-slate-600" />
+                        )}
+                      </button>
+
+                      {/* Clickable name to preview individually */}
+                      <button
+                        onClick={() => {
+                          setSelectedEmp(emp);
+                          setRawToken(null);
+                          setIsFlipped(false);
+                          if (mobileTab === "directory") setMobileTab("preview");
+                        }}
+                        className="text-left flex-1 min-w-0"
+                      >
+                        <div className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate flex items-center gap-1.5">
+                          <span>{emp.full_name}</span>
+                          {isCurrent && (
+                            <Badge className="bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-200 text-[9px] px-1.5 py-0 font-normal">
+                              Viewing
+                            </Badge>
+                          )}
+                        </div>
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono truncate">
+                          {emp.employee_id} · {emp.department}
+                        </div>
+                      </button>
+                    </div>
+
+                    {/* Blood Group Pill */}
+                    <Badge
+                      variant="outline"
+                      className="text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-900 text-[10px] ml-2 flex-shrink-0"
+                    >
+                      {emp.blood_group || "O+"}
+                    </Badge>
+                  </div>
+                );
+              })}
             </div>
           </div>
 
           {/* Cryptographic Reissue Actions */}
-          <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
-            <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-              <RefreshCw className="h-4 w-4 text-teal-600" />
-              Token & Card Issuance
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm space-y-3">
+            <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+              <RefreshCw className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+              Cryptographic QR Token
             </h2>
-            <p className="text-xs text-slate-500 leading-relaxed">
-              Issuing generates a 128-bit random token via pgcrypto, stores only the SHA-256 hash in
-              PostgreSQL, and immediately revokes all prior tokens for this employee.
+            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+              Generates a new 128-bit pgcrypto entropy token for{" "}
+              {selectedEmp?.full_name || "selected employee"} and revokes any prior physical card.
             </p>
 
             <Button
               onClick={handleIssueToken}
               disabled={!selectedEmp || issuing}
-              className="w-full bg-blue-600 hover:bg-blue-700 text-white min-h-[42px] font-medium flex items-center justify-center gap-2 shadow-xs rounded-lg transition-colors text-sm"
+              className="w-full bg-blue-600 hover:bg-blue-700 text-white min-h-[38px] text-xs font-medium flex items-center justify-center gap-2 rounded-lg"
             >
               <RefreshCw className={`h-4 w-4 ${issuing ? "animate-spin" : ""}`} />
               <span>{rawToken ? "Reissue & Invalidate Token" : "Issue New QR Card Token"}</span>
             </Button>
 
             {rawToken && (
-              <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs space-y-1">
-                <span className="font-bold text-amber-900 block">
-                  Raw 128-bit Token (Shown ONCE):
+              <div className="p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 rounded-xl text-xs space-y-1">
+                <span className="font-bold text-amber-900 dark:text-amber-200 block">
+                  Raw 128-bit Entropy Token (Shown ONCE):
                 </span>
-                <span className="font-mono text-amber-800 break-all select-all">{rawToken}</span>
+                <span className="font-mono text-amber-800 dark:text-amber-300 break-all select-all text-[11px]">
+                  {rawToken}
+                </span>
               </div>
             )}
           </div>
         </div>
 
-        {/* Right 2 Columns: Live CR80 Interactive Card Previews */}
-        <div className="lg:col-span-2 space-y-6">
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-bold text-slate-900">
-              Pixel-Perfect CR80 Preview (85.6 × 54 mm)
-            </h2>
-            <span className="text-xs text-slate-500">Aspect Ratio: 1.586 (CR80 Standard)</span>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {/* FRONT CARD */}
-            <div className="space-y-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                Front Side
-              </span>
-              <div
-                ref={cardFrontRef}
-                className="w-full aspect-[85.6/54] bg-teal-950 text-white rounded-2xl p-5 shadow-xl border-2 border-teal-800 flex flex-col justify-between relative overflow-hidden"
+        {/* Column 2: Interactive 3D Card Studio & Live Preview Stage (Desktop: col-span-5) */}
+        <div
+          className={`lg:col-span-5 space-y-4 ${
+            mobileTab !== "preview" ? "hidden md:block" : "block"
+          }`}
+        >
+          {/* Card Style Controls Bar */}
+          <div className="flex items-center justify-between bg-white dark:bg-slate-900 p-3 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm text-xs">
+            <div className="flex items-center gap-1.5">
+              <span className="text-slate-500 dark:text-slate-400 font-medium">Theme:</span>
+              <button
+                onClick={() => setCardTheme("navy")}
+                className={`px-2 py-1 rounded-md font-medium transition-colors ${
+                  cardTheme === "navy"
+                    ? "bg-slate-900 text-white"
+                    : "text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+                }`}
               >
-                {/* Header */}
-                <div className="flex items-center justify-between pb-2 border-b border-teal-800/80">
-                  <div className="flex items-center gap-2">
-                    <Building className="h-5 w-5 text-teal-400" />
-                    <span className="font-extrabold text-sm tracking-wider uppercase">
-                      MediCard Org
-                    </span>
-                  </div>
-                  <Badge className="bg-rose-600 text-white font-extrabold text-xs px-2.5 py-0.5">
-                    {selectedEmp?.blood_group || "O+"}
-                  </Badge>
-                </div>
-
-                {/* Body Content */}
-                <div className="flex items-center gap-4 my-auto">
-                  {/* Photo Placeholder */}
-                  <div className="w-20 h-24 rounded-xl bg-slate-800 border-2 border-teal-600 flex flex-col items-center justify-center text-slate-400 flex-shrink-0 shadow-inner">
-                    <User className="h-8 w-8 text-teal-400" />
-                    <span className="text-[10px] mt-1 font-mono uppercase">Photo</span>
-                  </div>
-
-                  <div className="space-y-1 overflow-hidden">
-                    <h3 className="font-extrabold text-lg text-white truncate leading-tight">
-                      {selectedEmp?.full_name || "Employee Name"}
-                    </h3>
-                    <p className="text-xs text-teal-300 font-medium truncate">
-                      {selectedEmp?.designation || "Designation"}
-                    </p>
-                    <p className="text-[11px] text-slate-300 truncate">
-                      {selectedEmp?.department || "Department"}
-                    </p>
-                    <p className="text-[10px] text-slate-400 font-mono">
-                      ID: {selectedEmp?.employee_id || "EMP-0000"}
-                    </p>
-                  </div>
-                </div>
-
-                {/* Footer Info */}
-                <div className="pt-2 border-t border-teal-800/80 flex items-center justify-between text-[10px] text-slate-300 font-mono">
-                  <span>CARD: {cardNumber}</span>
-                  <span>EXP: {validUntil}</span>
-                </div>
-              </div>
+                Navy
+              </button>
+              <button
+                onClick={() => setCardTheme("slate")}
+                className={`px-2 py-1 rounded-md font-medium transition-colors ${
+                  cardTheme === "slate"
+                    ? "bg-slate-700 text-white"
+                    : "text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+                }`}
+              >
+                Slate
+              </button>
+              <button
+                onClick={() => setCardTheme("white")}
+                className={`px-2 py-1 rounded-md font-medium transition-colors ${
+                  cardTheme === "white"
+                    ? "bg-slate-200 text-slate-900"
+                    : "text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+                }`}
+              >
+                White
+              </button>
             </div>
 
-            {/* BACK CARD */}
-            <div className="space-y-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                Back Side (QR & Emergency)
-              </span>
-              <div
-                ref={cardBackRef}
-                className="w-full aspect-[85.6/54] bg-slate-900 text-slate-100 rounded-2xl p-5 shadow-xl border-2 border-slate-700 flex flex-col justify-between relative overflow-hidden"
+            {/* Flip / Dual View Switcher */}
+            <div className="flex items-center gap-1">
+              <button
+                onClick={() => setViewMode(viewMode === "flip" ? "dual" : "flip")}
+                className="text-blue-600 dark:text-blue-400 font-medium hover:underline flex items-center gap-1"
               >
-                {/* Emergency Instructions Header */}
-                <div className="border-b border-slate-800 pb-1.5 flex items-center justify-between">
-                  <div className="flex items-center gap-1.5 text-rose-400">
-                    <HeartPulse className="h-4 w-4" />
-                    <span className="text-xs font-extrabold uppercase tracking-wider">
-                      Emergency Medical Scan
-                    </span>
-                  </div>
-                  <span className="text-[9px] bg-slate-800 text-slate-400 px-1.5 py-0.5 rounded font-mono">
-                    DPDP ACT 2023
-                  </span>
-                </div>
+                {viewMode === "flip" ? "Side-by-Side View" : "3D Flip View"}
+              </button>
+            </div>
+          </div>
 
-                {/* Center QR Code and Instructions */}
-                <div className="flex items-center gap-4 my-auto">
-                  {/* High Quality Error Correction QR Code */}
-                  <div className="bg-white p-2 rounded-xl shadow-md flex-shrink-0 flex items-center justify-center">
-                    <QRCodeSVG
-                      value={qrTargetUrl}
-                      size={88}
-                      level="Q" // Error correction Q
-                      includeMargin={false}
-                    />
+          {/* 3D INTERACTIVE CARD CONTAINER */}
+          {viewMode === "flip" ? (
+            <div className="flex flex-col items-center space-y-4">
+              <div
+                className="relative w-full max-w-[440px] aspect-[85.6/54] cursor-pointer select-none group"
+                style={{ perspective: "1200px" }}
+                onClick={() => setIsFlipped(!isFlipped)}
+                title="Click card to flip in 3D"
+              >
+                <div
+                  className="w-full h-full relative"
+                  style={{
+                    transformStyle: "preserve-3d",
+                    WebkitTransformStyle: "preserve-3d",
+                    transition: "transform 0.6s cubic-bezier(0.4, 0, 0.2, 1)",
+                    transform: isFlipped ? "rotateY(180deg)" : "rotateY(0deg)",
+                  }}
+                >
+                  {/* FRONT SIDE (3D) */}
+                  <div
+                    style={{
+                      backfaceVisibility: "hidden",
+                      WebkitBackfaceVisibility: "hidden",
+                      transform: "rotateY(0deg)",
+                    }}
+                    className={`absolute inset-0 w-full h-full rounded-2xl overflow-hidden shadow-xl border-2 flex flex-col justify-between p-4 sm:p-5 transition-all ${
+                      cardTheme === "navy"
+                        ? "bg-gradient-to-br from-slate-950 via-[#0B1E3F] to-slate-900 text-white border-blue-500/40"
+                        : cardTheme === "slate"
+                          ? "bg-gradient-to-br from-slate-900 to-slate-800 text-white border-slate-700"
+                          : "bg-white text-slate-900 border-slate-300 shadow-md"
+                    }`}
+                  >
+                    {/* Header */}
+                    <div className="flex items-center justify-between border-b pb-2 border-white/10 dark:border-white/10">
+                      <div className="flex items-center gap-2">
+                        <HeartPulse className="h-5 w-5 text-blue-400" />
+                        <div>
+                          <span className="font-extrabold text-xs sm:text-sm tracking-wider uppercase block">
+                            MediCard Health ID
+                          </span>
+                          <span className="text-[9px] text-blue-300 block font-mono">
+                            ISO/IEC 7810 ID-1
+                          </span>
+                        </div>
+                      </div>
+                      <Badge className="bg-rose-600 text-white font-extrabold text-xs px-2.5 py-0.5 shadow-sm">
+                        {selectedEmp?.blood_group || "O+"}
+                      </Badge>
+                    </div>
+
+                    {/* Middle Section: Chip, NFC & Photo */}
+                    <div className="flex items-center gap-3 sm:gap-4 my-auto">
+                      {/* Photo Placeholder */}
+                      <div
+                        className={`w-16 sm:w-20 aspect-[3/4] rounded-xl flex flex-col items-center justify-center relative overflow-hidden shadow-inner flex-shrink-0 ${
+                          cardTheme === "white"
+                            ? "bg-slate-100 border border-slate-300 text-slate-500"
+                            : "bg-slate-800/80 border border-white/20 text-slate-400"
+                        }`}
+                      >
+                        <User className="h-8 w-8 text-blue-400" />
+                        <span className="text-[9px] mt-1 font-mono uppercase">PHOTO</span>
+                        <div className="absolute bottom-1 right-1 h-3 w-3 rounded-full bg-emerald-500 border border-white" />
+                      </div>
+
+                      {/* Identity Details */}
+                      <div className="space-y-1 overflow-hidden flex-1">
+                        {/* EMV Microchip graphic */}
+                        <div className="flex items-center gap-2 mb-1">
+                          <div className="w-8 h-6 rounded bg-gradient-to-br from-amber-200 via-amber-400 to-amber-600 border border-amber-600/50 shadow-2xs relative">
+                            <div className="absolute inset-x-0 top-1/2 h-px bg-amber-800/40" />
+                            <div className="absolute inset-y-0 left-1/2 w-px bg-amber-800/40" />
+                          </div>
+                          <Radio className="h-4 w-4 text-blue-400 rotate-90" />
+                          <span className="text-[9px] font-mono opacity-60">CHIP SECURE</span>
+                        </div>
+
+                        <h3 className="font-extrabold text-sm sm:text-base truncate leading-tight">
+                          {selectedEmp?.full_name || "Employee Name"}
+                        </h3>
+                        <p className="text-xs text-blue-300 truncate font-medium">
+                          {selectedEmp?.designation || "Staff"} ·{" "}
+                          {selectedEmp?.department || "General"}
+                        </p>
+                        <p className="text-[10px] font-mono opacity-70 truncate">
+                          ID: {selectedEmp?.employee_id || "EMP-0000"}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Footer Row */}
+                    <div className="pt-2 border-t border-white/10 flex items-center justify-between text-[10px] font-mono opacity-80">
+                      <span>{cardNumber}</span>
+                      <span>EXP: {validUntil}</span>
+                    </div>
                   </div>
 
-                  <div className="text-[11px] text-slate-300 space-y-1 leading-snug">
-                    <p className="font-semibold text-white">
-                      Scan in event of medical incident or accident.
-                    </p>
-                    <p className="text-slate-400 text-[10px]">
-                      Accesses vital blood group, severe allergies, and contacts.
-                    </p>
-                    <div className="pt-1 text-[10px] text-teal-400 font-mono">
-                      Helpline: 1800-123-456
+                  {/* BACK SIDE (3D) */}
+                  <div
+                    style={{
+                      backfaceVisibility: "hidden",
+                      WebkitBackfaceVisibility: "hidden",
+                      transform: "rotateY(180deg)",
+                    }}
+                    className={`absolute inset-0 w-full h-full rounded-2xl overflow-hidden shadow-xl border-2 flex flex-col justify-between p-4 sm:p-5 transition-all ${
+                      cardTheme === "navy"
+                        ? "bg-slate-950 text-slate-100 border-blue-500/40"
+                        : cardTheme === "slate"
+                          ? "bg-slate-900 text-slate-100 border-slate-700"
+                          : "bg-slate-50 text-slate-900 border-slate-300 shadow-md"
+                    }`}
+                  >
+                    {/* Magnetic Stripe */}
+                    <div className="bg-slate-950 -mx-5 -mt-5 h-7 border-b border-slate-800 flex items-center px-4">
+                      <span className="text-[8px] text-slate-500 font-mono tracking-widest">
+                        MAGNETIC ENCODED EMERGENCY TRACK
+                      </span>
+                    </div>
+
+                    {/* QR Code and Medical Scan Notice */}
+                    <div className="flex items-center gap-3 sm:gap-4 my-auto">
+                      {/* High Resolution QR Code */}
+                      <div className="bg-white p-1.5 rounded-xl shadow-md flex-shrink-0 flex items-center justify-center border border-slate-200">
+                        <QRCodeSVG
+                          value={activeQrTargetUrl}
+                          size={88}
+                          level="Q"
+                          includeMargin={false}
+                        />
+                      </div>
+
+                      <div className="space-y-1 text-xs">
+                        <div className="flex items-center gap-1.5 text-rose-500 font-bold uppercase tracking-wider text-[11px]">
+                          <HeartPulse className="h-3.5 w-3.5" />
+                          <span>Emergency Medical Dossier</span>
+                        </div>
+                        <p className="text-[10px] opacity-80 leading-snug">
+                          Scan with any smartphone camera for acute blood type, emergency contacts &
+                          critical alerts.
+                        </p>
+                        <p className="text-[10px] font-mono text-blue-400 font-semibold pt-0.5">
+                          Helpline: 1800-123-456 (24/7)
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Back Footer */}
+                    <div className="pt-2 border-t border-slate-800 flex items-center justify-between text-[9px] opacity-70">
+                      <span>If found, return to HR Operations</span>
+                      <span className="font-mono">DPDP Act 2023 · Fragment Protected</span>
                     </div>
                   </div>
                 </div>
+              </div>
 
-                {/* Back Footer */}
-                <div className="pt-2 border-t border-slate-800 text-[9px] text-slate-400 flex items-center justify-between">
-                  <span>If found, return to HR Operations</span>
-                  <span className="font-mono text-slate-500">Fragment Protected</span>
+              {/* Flip Button & Quick Download */}
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setIsFlipped(!isFlipped)}
+                  className="text-xs flex items-center gap-1.5 min-h-[36px]"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  <span>Flip to {isFlipped ? "Front" : "Back"}</span>
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handleSingleExportPng(isFlipped ? "back" : "front")}
+                  className="text-xs flex items-center gap-1.5 min-h-[36px]"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  <span>Download {isFlipped ? "Back" : "Front"} PNG</span>
+                </Button>
+              </div>
+              <span className="text-[11px] text-slate-400">
+                Tip: Click or tap the card directly to flip between Front and Back in 3D.
+              </span>
+            </div>
+          ) : (
+            /* SIDE-BY-SIDE DUAL VIEW */
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                  Front Side Preview
+                </span>
+                <div
+                  className={`w-full aspect-[85.6/54] rounded-2xl p-4 sm:p-5 flex flex-col justify-between border-2 shadow-md ${
+                    cardTheme === "navy"
+                      ? "bg-slate-950 text-white border-blue-500/40"
+                      : cardTheme === "slate"
+                        ? "bg-slate-900 text-white border-slate-700"
+                        : "bg-white text-slate-900 border-slate-300"
+                  }`}
+                >
+                  <div className="flex items-center justify-between pb-2 border-b border-white/10">
+                    <div className="flex items-center gap-2">
+                      <HeartPulse className="h-5 w-5 text-blue-400" />
+                      <span className="font-extrabold text-xs uppercase tracking-wider">
+                        MediCard Health ID
+                      </span>
+                    </div>
+                    <Badge className="bg-rose-600 text-white font-extrabold text-xs px-2 py-0.5">
+                      {selectedEmp?.blood_group || "O+"}
+                    </Badge>
+                  </div>
+                  <div className="flex items-center gap-3 my-auto">
+                    <div className="w-16 aspect-[3/4] rounded-xl bg-slate-800 border border-white/20 flex flex-col items-center justify-center text-slate-400">
+                      <User className="h-6 w-6 text-blue-400" />
+                      <span className="text-[8px] mt-1 font-mono">PHOTO</span>
+                    </div>
+                    <div className="space-y-0.5 overflow-hidden">
+                      <h4 className="font-bold text-sm truncate">{selectedEmp?.full_name}</h4>
+                      <p className="text-xs text-blue-300 truncate">
+                        {selectedEmp?.designation} · {selectedEmp?.department}
+                      </p>
+                      <p className="text-[10px] font-mono opacity-70">
+                        ID: {selectedEmp?.employee_id}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="pt-2 border-t border-white/10 flex justify-between text-[10px] font-mono opacity-70">
+                    <span>{cardNumber}</span>
+                    <span>EXP: {validUntil}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                  Back Side (QR Code & Emergency Scan)
+                </span>
+                <div
+                  className={`w-full aspect-[85.6/54] rounded-2xl p-4 sm:p-5 flex flex-col justify-between border-2 shadow-md ${
+                    cardTheme === "navy"
+                      ? "bg-slate-950 text-white border-blue-500/40"
+                      : cardTheme === "slate"
+                        ? "bg-slate-900 text-white border-slate-700"
+                        : "bg-white text-slate-900 border-slate-300"
+                  }`}
+                >
+                  <div className="flex items-center justify-between pb-1.5 border-b border-white/10">
+                    <span className="text-xs font-bold text-rose-400 uppercase">
+                      Emergency Protocol
+                    </span>
+                    <span className="text-[9px] font-mono opacity-70">DPDP 2023</span>
+                  </div>
+                  <div className="flex items-center gap-3 my-auto">
+                    <div className="bg-white p-1.5 rounded-lg">
+                      <QRCodeSVG value={activeQrTargetUrl} size={76} level="Q" />
+                    </div>
+                    <div className="text-[10px] space-y-1">
+                      <p className="font-semibold">
+                        Scan with phone camera for acute emergency health dossier.
+                      </p>
+                      <p className="text-blue-400 font-mono">Helpline: 1800-123-456</p>
+                    </div>
+                  </div>
+                  <div className="pt-1.5 border-t border-white/10 flex justify-between text-[9px] opacity-70">
+                    <span>If found, return to HR Operations</span>
+                    <span>Fragment Protected</span>
+                  </div>
                 </div>
               </div>
             </div>
+          )}
+        </div>
+
+        {/* Column 3: Bulk Export Studio & Print Deck Actions (Desktop: col-span-3) */}
+        <div
+          className={`lg:col-span-3 space-y-4 ${
+            mobileTab !== "bulk" ? "hidden md:block" : "block"
+          }`}
+        >
+          {/* Bulk PNG Download Card */}
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm space-y-3">
+            <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+              <Download className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+              Bulk PNG Download
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Generates high-resolution PNG images for all {selectedIds.size} selected employee
+              cards.
+            </p>
+
+            <div className="space-y-2">
+              <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 block">
+                Export Sides:
+              </label>
+              <div className="flex flex-row gap-1 bg-slate-50 dark:bg-slate-800 p-1 rounded-lg text-xs">
+                <button
+                  onClick={() => setBulkSideChoice("both")}
+                  className={`flex-1 py-1 rounded font-medium transition-colors ${
+                    bulkSideChoice === "both"
+                      ? "bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-2xs font-bold"
+                      : "text-slate-500"
+                  }`}
+                >
+                  Both
+                </button>
+                <button
+                  onClick={() => setBulkSideChoice("front")}
+                  className={`flex-1 py-1 rounded font-medium transition-colors ${
+                    bulkSideChoice === "front"
+                      ? "bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-2xs font-bold"
+                      : "text-slate-500"
+                  }`}
+                >
+                  Fronts
+                </button>
+                <button
+                  onClick={() => setBulkSideChoice("back")}
+                  className={`flex-1 py-1 rounded font-medium transition-colors ${
+                    bulkSideChoice === "back"
+                      ? "bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-2xs font-bold"
+                      : "text-slate-500"
+                  }`}
+                >
+                  Backs
+                </button>
+              </div>
+            </div>
+
+            <Button
+              onClick={handleBulkExportPng}
+              disabled={bulkExporting || selectedIds.size === 0}
+              className="w-full bg-blue-600 hover:bg-blue-700 text-white min-h-[40px] text-xs font-semibold flex items-center justify-center gap-2 rounded-lg shadow-sm"
+            >
+              <FileDown className="h-4 w-4" />
+              <span>Download {selectedIds.size} Cards (PNG)</span>
+            </Button>
+          </div>
+
+          {/* Bulk 10-Up A4 Print Sheet Options */}
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm space-y-3">
+            <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+              <Printer className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+              10-Up A4 Print Sheets
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+              Standard 2×5 CR80 cards formatted per A4 page with cutting crop marks and bleed
+              margins.
+            </p>
+
+            <div className="space-y-2">
+              <Button
+                variant="outline"
+                onClick={() => handleTriggerPrint("10up-fronts")}
+                disabled={selectedIds.size === 0}
+                className="w-full text-xs min-h-[38px] flex items-center justify-between font-medium rounded-lg"
+              >
+                <span>Print Fronts Sheet</span>
+                <Badge variant="secondary" className="text-[10px]">
+                  {chunkedEmployees.length} Page{chunkedEmployees.length > 1 ? "s" : ""}
+                </Badge>
+              </Button>
+
+              <Button
+                variant="outline"
+                onClick={() => handleTriggerPrint("10up-backs")}
+                disabled={selectedIds.size === 0}
+                className="w-full text-xs min-h-[38px] flex items-center justify-between font-medium rounded-lg"
+              >
+                <span>Print Backs (Duplex Aligned)</span>
+                <Badge variant="secondary" className="text-[10px]">
+                  Duplex Ready
+                </Badge>
+              </Button>
+            </div>
+          </div>
+
+          {/* CR80 Standard Specification Info */}
+          <div className="p-3.5 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-200 dark:border-slate-800 text-xs space-y-1.5 text-slate-600 dark:text-slate-400">
+            <div className="font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+              <ShieldCheck className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+              CR80 Specifications
+            </div>
+            <ul className="space-y-1 text-[11px] list-disc list-inside">
+              <li>Dimensions: 85.60 mm × 53.98 mm</li>
+              <li>Corner Radius: 3.18 mm (1/8 inch)</li>
+              <li>Aspect Ratio: 1.586 (Credit Card Standard)</li>
+              <li>Resolution: 1012 × 638 px @ 300 DPI</li>
+            </ul>
           </div>
         </div>
       </div>
 
-      {/* Hidden Print Styling Layout for Clean 10-up A4 Sheets and Single Bleed Card */}
+      {/* Bulk Export Progress Modal */}
+      {showBulkModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 max-w-sm w-full space-y-4 shadow-2xl animate-in zoom-in-95">
+            <div className="flex items-center gap-3">
+              <div className="h-10 w-10 rounded-full bg-blue-100 dark:bg-blue-900/50 flex items-center justify-center text-blue-600 dark:text-blue-400 flex-shrink-0">
+                <FileDown className="h-5 w-5 animate-bounce" />
+              </div>
+              <div>
+                <h3 className="font-bold text-slate-900 dark:text-slate-100 text-sm">
+                  Generating Bulk ID Cards
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Rendering 300 DPI canvas images...
+                </p>
+              </div>
+            </div>
+
+            {bulkProgress && (
+              <div className="space-y-2">
+                <div className="flex justify-between text-xs font-mono text-slate-600 dark:text-slate-300">
+                  <span>
+                    Card {bulkProgress.current} of {bulkProgress.total}
+                  </span>
+                  <span>{Math.round((bulkProgress.current / bulkProgress.total) * 100)}%</span>
+                </div>
+                <div className="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                  <div
+                    className="h-full bg-blue-600 transition-all duration-200 rounded-full"
+                    style={{
+                      width: `${(bulkProgress.current / bulkProgress.total) * 100}%`,
+                    }}
+                  />
+                </div>
+                <p className="text-[11px] text-slate-400 truncate">
+                  Processing: {bulkProgress.empName}
+                </p>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* PRINT CONTAINER (Only visible in Print Window Dialog) */}
       <style>{`
         @media print {
           body * {
-            visibility: hidden;
+            visibility: hidden !important;
           }
-          #print-container, #print-container * {
-            visibility: visible;
+          #print-deck-container, #print-deck-container * {
+            visibility: visible !important;
           }
-          #print-container {
-            position: absolute;
-            left: 0;
-            top: 0;
-            width: 100%;
+          #print-deck-container {
+            position: absolute !important;
+            left: 0 !important;
+            top: 0 !important;
+            width: 100% !important;
+            background: white !important;
+            color: black !important;
+            margin: 0 !important;
+            padding: 0 !important;
+          }
+          .a4-page-break {
+            page-break-after: always;
+            break-after: page;
           }
         }
       `}</style>
 
-      {/* Print Target Sheet */}
-      <div id="print-container" className="hidden print:block">
-        {printMode === "single" && (
-          <div className="p-8 flex flex-col items-center gap-8">
-            <h2 className="text-xl font-bold">Printable Single Card (3mm Bleed Margin)</h2>
-            <div className="border border-dashed border-slate-400 p-2">
-              <div className="w-[85.6mm] h-[54mm] bg-teal-950 text-white p-4 rounded-lg flex flex-col justify-between">
-                <div className="font-bold text-sm">MEDICARD IDENTITY CARD</div>
-                <div className="text-lg font-bold">{selectedEmp?.full_name}</div>
-                <div className="text-xs">
-                  {selectedEmp?.designation} • {selectedEmp?.department}
+      <div id="print-deck-container" className="hidden print:block">
+        {/* SINGLE BLEED CARD PRINT */}
+        {printMode === "single" && selectedEmp && (
+          <div className="p-8 flex flex-col items-center justify-center min-h-screen">
+            <div className="text-xs text-slate-500 font-mono mb-4">
+              CR80 PHYSICAL BLEED PRINT · 85.6mm × 54mm · 3mm PERIMETER CROP MARKS
+            </div>
+            <div className="border border-dashed border-slate-400 p-2 rounded">
+              <div className="w-[85.6mm] h-[54mm] bg-slate-950 text-white p-4 rounded-xl flex flex-col justify-between">
+                <div className="flex justify-between items-center text-xs">
+                  <span className="font-bold">MEDICARD HEALTH ID</span>
+                  <span className="font-extrabold bg-rose-600 text-white px-2 py-0.5 rounded">
+                    {selectedEmp.blood_group || "O+"}
+                  </span>
                 </div>
-                <div className="text-xs font-mono">BLOOD: {selectedEmp?.blood_group || "O+"}</div>
+                <div>
+                  <h2 className="text-base font-bold">{selectedEmp.full_name}</h2>
+                  <p className="text-xs text-blue-300">
+                    {selectedEmp.designation} · {selectedEmp.department}
+                  </p>
+                  <p className="text-[10px] font-mono text-slate-400">
+                    ID: {selectedEmp.employee_id}
+                  </p>
+                </div>
+                <div className="text-[9px] font-mono flex justify-between border-t border-slate-800 pt-1 text-slate-400">
+                  <span>{selectedEmp.card_number || cardNumber}</span>
+                  <span>EXP: {validUntil}</span>
+                </div>
               </div>
             </div>
           </div>
         )}
 
-        {printMode === "10up" && (
-          <div className="p-4 grid grid-cols-2 gap-4">
-            {Array.from({ length: 10 }).map((_, i) => (
-              <div key={i} className="border border-slate-300 p-2 rounded">
-                <div className="w-[85.6mm] h-[54mm] bg-teal-950 text-white p-3 rounded flex flex-col justify-between">
-                  <div className="font-bold text-xs">MEDICARD HEALTH ID</div>
-                  <div className="text-sm font-bold">{selectedEmp?.full_name}</div>
-                  <div className="text-[10px]">
-                    {selectedEmp?.designation} • {selectedEmp?.department}
-                  </div>
-                  <div className="text-[10px] font-mono">
-                    CR80 #{i + 1} • BLOOD: {selectedEmp?.blood_group || "O+"}
-                  </div>
+        {/* 10-UP A4 MULTI-PAGE PRINT SHEETS */}
+        {(printMode === "10up-fronts" || printMode === "10up-backs") &&
+          chunkedEmployees.map((pageGroup, pageIdx) => {
+            // For duplex backs, reverse each 2-card row so printing 2-sided aligns front and back!
+            const displayGroup =
+              printMode === "10up-backs"
+                ? pageGroup.reduce<EmployeeOption[]>((acc, curr, idx, arr) => {
+                    if (idx % 2 === 0) {
+                      const next = arr[idx + 1];
+                      if (next) acc.push(next);
+                      acc.push(curr);
+                    }
+                    return acc;
+                  }, [])
+                : pageGroup;
+
+            return (
+              <div
+                key={pageIdx}
+                className="a4-page-break p-4 mx-auto max-w-[210mm] min-h-[297mm] flex flex-col justify-between"
+              >
+                {/* Printable Page Header */}
+                <div className="text-[10px] font-mono text-slate-500 pb-2 border-b border-slate-300 flex justify-between">
+                  <span>
+                    MEDICARD CR80 BATCH PRODUCTION · SHEET {pageIdx + 1} OF{" "}
+                    {chunkedEmployees.length}
+                  </span>
+                  <span>
+                    {printMode === "10up-fronts"
+                      ? "FRONT SIDES (10-UP)"
+                      : "BACK SIDES (DUPLEX ALIGNED)"}
+                  </span>
+                </div>
+
+                {/* 2-Column × 5-Row Grid Fitting A4 (85.6mm × 54mm) */}
+                <div className="grid grid-cols-2 gap-x-4 gap-y-3 my-auto justify-items-center">
+                  {displayGroup.map((emp) => (
+                    <div
+                      key={emp.id}
+                      className="w-[85.6mm] h-[54mm] border border-dashed border-slate-300 p-1 rounded-sm relative flex flex-col justify-between"
+                    >
+                      {printMode === "10up-fronts" ? (
+                        /* Front side mini card */
+                        <div className="w-full h-full bg-slate-900 text-white rounded-lg p-3 flex flex-col justify-between">
+                          <div className="flex justify-between items-center text-[10px]">
+                            <span className="font-extrabold tracking-wider">
+                              MEDICARD HEALTH ID
+                            </span>
+                            <span className="bg-rose-600 text-white font-bold px-1.5 py-0.5 rounded text-[9px]">
+                              {emp.blood_group || "O+"}
+                            </span>
+                          </div>
+                          <div>
+                            <div className="text-xs font-black truncate">{emp.full_name}</div>
+                            <div className="text-[10px] text-blue-300 truncate">
+                              {emp.designation} · {emp.department}
+                            </div>
+                            <div className="text-[9px] font-mono text-slate-400">
+                              EMP: {emp.employee_id}
+                            </div>
+                          </div>
+                          <div className="text-[8px] font-mono text-slate-400 border-t border-slate-800 pt-1 flex justify-between">
+                            <span>{emp.card_number || "CR80-ACTIVE"}</span>
+                            <span>EXP: 2028-12-31</span>
+                          </div>
+                        </div>
+                      ) : (
+                        /* Back side mini card */
+                        <div className="w-full h-full bg-slate-900 text-white rounded-lg p-2.5 flex flex-col justify-between">
+                          <div className="text-[9px] font-bold text-rose-400 uppercase tracking-wider">
+                            Emergency Medical Scan
+                          </div>
+                          <div className="flex items-center gap-2 my-auto">
+                            <div className="bg-white p-1 rounded">
+                              <QRCodeSVG value={getEmployeeQrUrl(emp)} size={48} level="Q" />
+                            </div>
+                            <div className="text-[9px] space-y-0.5">
+                              <div className="font-bold text-white">Scan for Medical Record</div>
+                              <div className="text-slate-400 text-[8px]">
+                                Helpline: 1800-123-456
+                              </div>
+                              <div className="text-blue-300 text-[8px]">DPDP Act Compliant</div>
+                            </div>
+                          </div>
+                          <div className="text-[8px] text-slate-500 border-t border-slate-800 pt-0.5 flex justify-between">
+                            <span>Return to HR Operations</span>
+                            <span>{emp.employee_id}</span>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+
+                {/* Printable Page Footer */}
+                <div className="text-[9px] font-mono text-slate-400 pt-2 border-t border-slate-300 flex justify-between">
+                  <span>Confidential Healthcare Record Identity Production</span>
+                  <span>ISO/IEC 7810 Compliant Crop System</span>
                 </div>
               </div>
-            ))}
-          </div>
-        )}
+            );
+          })}
       </div>
     </div>
   );
