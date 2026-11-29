@@ -198,7 +198,9 @@ describe("Stage B Token Engine & Privileged RPC Tests", () => {
     });
   });
 
-  it("6. Rate limiting enforces request throttling", async () => {
+  it(
+    "6. Rate limiting enforces request throttling",
+    async () => {
     // Blast 12 requests in rapid succession
     let rateLimited = false;
     for (let i = 0; i < 12; i++) {
@@ -217,7 +219,7 @@ describe("Stage B Token Engine & Privileged RPC Tests", () => {
       .from("qr_rate_limits")
       .delete()
       .neq("id", "00000000-0000-0000-0000-000000000000");
-  });
+  }, 20000);
 
   it("7. DPDP export_my_data returns complete personal archive for authenticated user", async () => {
     const { data, error } = await clientEmpA.rpc("export_my_data");

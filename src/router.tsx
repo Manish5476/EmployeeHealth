@@ -1,4 +1,4 @@
-import React, { lazy, Suspense } from "react";
+import React from "react";
 import {
   createHashHistory,
   createRootRoute,
@@ -19,14 +19,8 @@ import { AuditLogsPage } from "@/pages/AuditLogsPage";
 import { PrivacyPage } from "@/pages/PrivacyPage";
 import { SettingsPage } from "@/pages/SettingsPage";
 import { SuperAdminPage } from "@/pages/SuperAdminPage";
-
-// Route-level code splitting for Emergency View & ID Card Studio
-const LazyEmergencyView = lazy(() =>
-  import("@/pages/EmergencyViewPage").then((m) => ({ default: m.EmergencyViewPage })),
-);
-const LazyIdCardStudio = lazy(() =>
-  import("@/pages/IdCardStudioPage").then((m) => ({ default: m.IdCardStudioPage })),
-);
+import { EmergencyViewPage } from "@/pages/EmergencyViewPage";
+import { IdCardStudioPage } from "@/pages/IdCardStudioPage";
 
 const rootRoute = createRootRoute({
   component: () => (
@@ -81,13 +75,7 @@ const permissionsRoute = createRoute({
 const cardsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/cards",
-  component: () => (
-    <Suspense
-      fallback={<div className="p-8 text-center text-slate-400">Loading ID Card Studio...</div>}
-    >
-      <LazyIdCardStudio />
-    </Suspense>
-  ),
+  component: IdCardStudioPage,
 });
 
 const hospitalRoute = createRoute({
@@ -123,17 +111,7 @@ const adminAccessRoute = createRoute({
 const emergencyRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/e/$token",
-  component: () => (
-    <Suspense
-      fallback={
-        <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center p-6 text-sm">
-          Loading Emergency Medical ID...
-        </div>
-      }
-    >
-      <LazyEmergencyView />
-    </Suspense>
-  ),
+  component: EmergencyViewPage,
 });
 
 const routeTree = rootRoute.addChildren([

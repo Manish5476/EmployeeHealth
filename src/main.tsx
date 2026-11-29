@@ -7,6 +7,11 @@ import { ThemeProvider } from "@/lib/theme-context";
 import { router } from "./router";
 import "./styles.css";
 
+// Auto-recover from stale chunks on static hosting (e.g. GitHub Pages deployments)
+window.addEventListener("vite:preloadError", () => {
+  window.location.reload();
+});
+
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {

@@ -166,6 +166,11 @@ export const EmployeeDetailPage: React.FC = () => {
         if (error) throw error;
         setEmployee(data);
 
+        // Preload family dependents for the employee
+        if (data?.id) {
+          loadFamilyMembers(data.id, data.user_id);
+        }
+
         // If the logged in user is viewing their OWN record, unlock health immediately
         if (user?.id && data.user_id === user.id) {
           setHealthUnlocked(true);
@@ -181,15 +186,22 @@ export const EmployeeDetailPage: React.FC = () => {
   }, [id, user?.id]);
 
   // Load Family Members
-  const loadFamilyMembers = useCallback(async (targetUserId: string) => {
+  const loadFamilyMembers = useCallback(async (empId: string, targetUserId?: string | null) => {
     setLoadingFamily(true);
     try {
-      const { data, error } = await supabase
+      let query = supabase
         .from("family_members")
         .select("*")
-        .eq("user_id", targetUserId)
         .is("deleted_at", null)
         .order("created_at", { ascending: false });
+
+      if (targetUserId) {
+        query = query.or(`employee_id.eq.${empId},user_id.eq.${targetUserId}`);
+      } else {
+        query = query.eq("employee_id", empId);
+      }
+
+      const { data, error } = await query;
 
       if (error) throw error;
       setFamilyMembers((data as FamilyMemberRecord[]) || []);
@@ -265,10 +277,10 @@ export const EmployeeDetailPage: React.FC = () => {
 
   // When family tab is activated, load family members
   useEffect(() => {
-    if (activeTab === "family" && employee?.user_id) {
-      loadFamilyMembers(employee.user_id);
+    if (activeTab === "family" && employee?.id) {
+      loadFamilyMembers(employee.id, employee.user_id);
     }
-  }, [activeTab, employee?.user_id, loadFamilyMembers]);
+  }, [activeTab, employee?.id, employee?.user_id, loadFamilyMembers]);
 
   // Handle Administrative Clinical Health Unlock
   const handleUnlockHealth = async () => {
@@ -298,22 +310,29 @@ export const EmployeeDetailPage: React.FC = () => {
   // 1. ADD FAMILY MEMBER
   const handleAddFamilyMember = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!employee?.user_id || !famName.trim()) return;
+    if (!employee?.id) {
+      alert("Employee profile not loaded yet.");
+      return;
+    }
+    if (!famName.trim()) {
+      alert("Please provide the dependent's full legal name.");
+      return;
+    }
 
     setSavingItem(true);
     try {
-      const { error } = await supabase.from("family_members").insert({
-        user_id: employee.user_id,
-        full_name: famName.trim(),
-        relation: famRelation,
-        date_of_birth: famDob || null,
-        gender: famGender,
-        blood_group: famBloodGroup,
-        phone: famPhone.trim() || null,
-        is_dependent: famIsDependent,
+      const { error: rpcErr } = await supabase.rpc("add_family_dependent", {
+        _employee_id: employee.id,
+        _full_name: famName.trim(),
+        _relation: famRelation,
+        _date_of_birth: famDob || null,
+        _gender: famGender,
+        _blood_group: famBloodGroup,
+        _phone: famPhone.trim() || null,
+        _is_dependent: famIsDependent,
       });
 
-      if (error) throw error;
+      if (rpcErr) throw rpcErr;
 
       setShowAddFamilyModal(false);
       setFamName("");
@@ -321,7 +340,7 @@ export const EmployeeDetailPage: React.FC = () => {
       setFamDob("");
       setFeedbackMessage("✅ Family dependent added successfully.");
       setTimeout(() => setFeedbackMessage(null), 3000);
-      loadFamilyMembers(employee.user_id);
+      loadFamilyMembers(employee.id, employee.user_id);
     } catch (err: unknown) {
       alert(`Error adding family member: ${(err as Error).message}`);
     } finally {
@@ -339,7 +358,7 @@ export const EmployeeDetailPage: React.FC = () => {
         .eq("id", familyMemberId);
 
       if (error) throw error;
-      if (employee?.user_id) loadFamilyMembers(employee.user_id);
+      if (employee?.id) loadFamilyMembers(employee.id, employee.user_id);
     } catch (err: unknown) {
       alert(`Error deleting family member: ${(err as Error).message}`);
     }
