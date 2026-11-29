@@ -1079,10 +1079,10 @@ export const IdCardStudioPage: React.FC = () => {
               <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs">
                 <button
                   onClick={() => setDepartmentFilter("all")}
-                  className={`px-2 py-1 rounded-md transition-colors whitespace-nowrap ${
+                  className={`px-2.5 py-1 rounded-lg transition-colors whitespace-nowrap ${
                     departmentFilter === "all"
-                      ? "bg-blue-600 text-white font-medium"
-                      : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400"
+                      ? "bg-[var(--app-accent)] text-white font-medium"
+                      : "bg-[var(--app-surface-2)] text-[var(--app-text-muted)] hover:text-[var(--app-text)]"
                   }`}
                 >
                   All Depts
@@ -1091,10 +1091,10 @@ export const IdCardStudioPage: React.FC = () => {
                   <button
                     key={d}
                     onClick={() => setDepartmentFilter(d)}
-                    className={`px-2 py-1 rounded-md transition-colors whitespace-nowrap ${
+                    className={`px-2.5 py-1 rounded-lg transition-colors whitespace-nowrap ${
                       departmentFilter === d
-                        ? "bg-blue-600 text-white font-medium"
-                        : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400"
+                        ? "bg-[var(--app-accent)] text-white font-medium"
+                        : "bg-[var(--app-surface-2)] text-[var(--app-text-muted)] hover:text-[var(--app-text)]"
                     }`}
                   >
                     {d}
@@ -1149,8 +1149,8 @@ export const IdCardStudioPage: React.FC = () => {
                       key={emp.id}
                       className={`pt-1.5 flex items-center justify-between p-2.5 rounded-xl transition-colors ${
                         isCurrent
-                          ? "bg-blue-50/80 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900"
-                          : "hover:bg-slate-50 dark:hover:bg-slate-800/50"
+                          ? "bg-[var(--app-accent-soft)] border border-[var(--app-accent)]/40"
+                          : "hover:bg-[var(--app-surface-2)]"
                       }`}
                     >
                       {/* Checkbox for bulk actions */}
@@ -1161,7 +1161,7 @@ export const IdCardStudioPage: React.FC = () => {
                           aria-label={`Select ${emp.full_name} for bulk download`}
                         >
                           {isChecked ? (
-                            <CheckSquare className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                            <CheckSquare className="h-4 w-4 text-[var(--app-accent)]" />
                           ) : (
                             <Square className="h-4 w-4 text-slate-300 dark:text-slate-600" />
                           )}
@@ -1180,7 +1180,7 @@ export const IdCardStudioPage: React.FC = () => {
                           <div className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate flex items-center gap-1.5">
                             <span>{emp.full_name}</span>
                             {isCurrent && (
-                              <Badge className="bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-200 text-[9px] px-1.5 py-0 font-normal">
+                              <Badge className="bg-[var(--app-accent)] text-white text-[9px] px-1.5 py-0 font-medium">
                                 Viewing
                               </Badge>
                             )}
@@ -1218,7 +1218,7 @@ export const IdCardStudioPage: React.FC = () => {
             <Button
               onClick={handleIssueToken}
               disabled={!selectedEmp || issuing}
-              className="w-full bg-blue-600 hover:bg-blue-700 text-white min-h-[38px] text-xs font-medium flex items-center justify-center gap-2 rounded-lg"
+              className="w-full bg-[var(--app-accent)] hover:bg-[var(--app-accent-hover)] text-white min-h-[38px] text-xs font-medium flex items-center justify-center gap-2 rounded-xl shadow-xs"
             >
               <RefreshCw className={`h-4 w-4 ${issuing ? "animate-spin" : ""}`} />
               <span>{rawToken ? "Reissue & Invalidate Token" : "Issue New QR Card Token"}</span>
@@ -1465,7 +1465,7 @@ export const IdCardStudioPage: React.FC = () => {
                     {/* Single Go Master Download Button */}
                     <Button
                       onClick={() => handleDownloadCombinedCardPng(selectedEmp)}
-                      className="w-full bg-blue-600 hover:bg-blue-700 text-white min-h-[42px] font-bold text-xs rounded-xl shadow-md flex items-center justify-center gap-2 transition-all hover:shadow-lg"
+                      className="w-full bg-[var(--app-accent)] hover:bg-[var(--app-accent-hover)] text-white min-h-[42px] font-semibold text-xs rounded-xl shadow-xs flex items-center justify-center gap-2 transition-all"
                     >
                       <FileDown className="h-4 w-4" />
                       <span>Download Front & Back (Combined 1-Go PNG)</span>
@@ -1732,7 +1732,7 @@ export const IdCardStudioPage: React.FC = () => {
             <Button
               onClick={handleBulkDownloadZip}
               disabled={bulkExporting || selectedIds.size === 0}
-              className="w-full bg-blue-600 hover:bg-blue-700 text-white min-h-[44px] text-xs font-bold flex items-center justify-center gap-2 rounded-xl shadow-md transition-all hover:shadow-lg"
+              className="w-full bg-[var(--app-accent)] hover:bg-[var(--app-accent-hover)] text-white min-h-[42px] text-xs font-semibold flex items-center justify-center gap-2 rounded-xl shadow-xs transition-all"
             >
               <Archive className="h-4 w-4" />
               <span>Download All ({selectedIds.size}) Cards in 1 ZIP</span>
@@ -1852,19 +1852,36 @@ export const IdCardStudioPage: React.FC = () => {
       {/* PRINT CONTAINER (Only visible in Print Window Dialog) */}
       <style>{`
         @media print {
+          @page {
+            size: A4 portrait;
+            margin: 10mm;
+          }
+          html, body, #root {
+            height: auto !important;
+            overflow: visible !important;
+            background: #ffffff !important;
+            margin: 0 !important;
+            padding: 0 !important;
+          }
+          aside, header, nav {
+            display: none !important;
+          }
           body * {
             visibility: hidden !important;
           }
           #print-deck-container, #print-deck-container * {
             visibility: visible !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+            color-adjust: exact !important;
           }
           #print-deck-container {
-            position: absolute !important;
+            display: block !important;
+            position: fixed !important;
             left: 0 !important;
             top: 0 !important;
             width: 100% !important;
-            background: white !important;
-            color: black !important;
+            background: #ffffff !important;
             margin: 0 !important;
             padding: 0 !important;
           }
@@ -1872,34 +1889,64 @@ export const IdCardStudioPage: React.FC = () => {
             page-break-after: always;
             break-after: page;
           }
+          .a4-page-break:last-child {
+            page-break-after: auto;
+            break-after: auto;
+          }
         }
       `}</style>
 
       <div id="print-deck-container" className="hidden print:block">
         {/* SINGLE BLEED CARD PRINT */}
         {printMode === "single" && selectedEmp && (
-          <div className="p-8 flex flex-col items-center justify-center min-h-screen">
-            <div className="text-xs text-slate-500 font-mono mb-4">
-              CR80 PHYSICAL BLEED PRINT · 85.6mm × 54mm · 3mm PERIMETER CROP MARKS
+          <div className="p-6 flex flex-col items-center justify-start">
+            <div className="text-[11px] text-slate-600 font-mono mb-4 uppercase tracking-wider">
+              CR80 Physical Bleed Print · 85.6mm × 54mm · 3mm Perimeter Crop Marks
             </div>
             <div className="border border-dashed border-slate-400 p-2 rounded">
-              <div className="w-[85.6mm] h-[54mm] bg-slate-950 text-white p-4 rounded-xl flex flex-col justify-between">
+              <div
+                className="w-[85.6mm] h-[54mm] rounded-xl p-4 flex flex-col justify-between shadow-sm"
+                style={{
+                  background: "linear-gradient(135deg, #09152B 0%, #10284E 60%, #173B6D 100%)",
+                  color: "#FFFFFF",
+                }}
+              >
                 <div className="flex justify-between items-center text-xs">
-                  <span className="font-bold">FAMILY HEALTH ID</span>
-                  <span className="font-extrabold bg-rose-600 text-white px-2 py-0.5 rounded">
+                  <span className="font-bold tracking-wider">FAMILY HEALTH ID</span>
+                  <span
+                    className="font-extrabold px-2 py-0.5 rounded text-[11px]"
+                    style={{ backgroundColor: "#E11D48", color: "#FFFFFF" }}
+                  >
                     {selectedEmp.blood_group || "O+"}
                   </span>
                 </div>
-                <div>
-                  <h2 className="text-base font-bold">{selectedEmp.full_name}</h2>
-                  <p className="text-xs text-blue-300">
-                    {selectedEmp.designation} · {selectedEmp.department}
-                  </p>
-                  <p className="text-[10px] font-mono text-slate-400">
-                    ID: {selectedEmp.employee_id}
-                  </p>
+                <div className="flex items-center gap-3 my-auto">
+                  <div
+                    className="w-12 h-14 rounded-lg flex items-center justify-center font-bold text-sm shrink-0"
+                    style={{
+                      backgroundColor: "rgba(255,255,255,0.12)",
+                      border: "1px solid rgba(255,255,255,0.25)",
+                      color: "#FFFFFF",
+                    }}
+                  >
+                    {selectedEmp.full_name.slice(0, 2).toUpperCase()}
+                  </div>
+                  <div className="min-w-0">
+                    <h2 className="text-sm font-bold truncate" style={{ color: "#FFFFFF" }}>
+                      {selectedEmp.full_name}
+                    </h2>
+                    <p className="text-[11px] truncate" style={{ color: "#93C5FD" }}>
+                      {selectedEmp.designation || "Member"} · {selectedEmp.department || "General"}
+                    </p>
+                    <p className="text-[10px] font-mono mt-0.5" style={{ color: "#CBD5E1" }}>
+                      ID: {selectedEmp.employee_id}
+                    </p>
+                  </div>
                 </div>
-                <div className="text-[9px] font-mono flex justify-between border-t border-slate-800 pt-1 text-slate-400">
+                <div
+                  className="text-[9px] font-mono flex justify-between pt-1.5"
+                  style={{ borderTop: "1px solid rgba(255,255,255,0.18)", color: "#CBD5E1" }}
+                >
                   <span>{selectedEmp.card_number || cardNumber}</span>
                   <span>EXP: {validUntil}</span>
                 </div>
@@ -1911,7 +1958,6 @@ export const IdCardStudioPage: React.FC = () => {
         {/* 10-UP A4 MULTI-PAGE PRINT SHEETS */}
         {(printMode === "10up-fronts" || printMode === "10up-backs") &&
           chunkedEmployees.map((pageGroup, pageIdx) => {
-            // For duplex backs, reverse each 2-card row so printing 2-sided aligns front and back!
             const displayGroup =
               printMode === "10up-backs"
                 ? pageGroup.reduce<EmployeeOption[]>((acc, curr, idx, arr) => {
@@ -1925,13 +1971,10 @@ export const IdCardStudioPage: React.FC = () => {
                 : pageGroup;
 
             return (
-              <div
-                key={pageIdx}
-                className="a4-page-break p-4 mx-auto max-w-[210mm] min-h-[297mm] flex flex-col justify-between"
-              >
+              <div key={pageIdx} className="a4-page-break mx-auto max-w-[190mm] flex flex-col">
                 {/* Printable Page Header */}
-                <div className="text-[10px] font-mono text-slate-500 pb-2 border-b border-slate-300 flex justify-between">
-                  <span>
+                <div className="text-[10px] font-mono text-slate-600 pb-2 mb-4 border-b border-slate-300 flex justify-between">
+                  <span className="font-semibold">
                     FAMILY CR80 BATCH PRODUCTION · SHEET {pageIdx + 1} OF{" "}
                     {chunkedEmployees.length}
                   </span>
@@ -1943,57 +1986,103 @@ export const IdCardStudioPage: React.FC = () => {
                 </div>
 
                 {/* 2-Column × 5-Row Grid Fitting A4 (85.6mm × 54mm) */}
-                <div className="grid grid-cols-2 gap-x-4 gap-y-3 my-auto justify-items-center">
+                <div className="grid grid-cols-2 gap-x-5 gap-y-4 justify-items-center">
                   {displayGroup.map((emp) => (
                     <div
                       key={emp.id}
-                      className="w-[85.6mm] h-[54mm] border border-dashed border-slate-300 p-1 rounded-sm relative flex flex-col justify-between"
+                      className="w-[85.6mm] h-[54mm] border border-dashed border-slate-400 p-1 rounded-sm relative"
                     >
                       {printMode === "10up-fronts" ? (
-                        /* Front side mini card */
-                        <div className="w-full h-full bg-slate-900 text-white rounded-lg p-3 flex flex-col justify-between">
+                        <div
+                          className="w-full h-full rounded-lg p-3 flex flex-col justify-between"
+                          style={{
+                            background:
+                              "linear-gradient(135deg, #09152B 0%, #10284E 60%, #173B6D 100%)",
+                            color: "#FFFFFF",
+                          }}
+                        >
                           <div className="flex justify-between items-center text-[10px]">
-                            <span className="font-extrabold tracking-wider">
-                              FAMILY HEALTH ID
-                            </span>
-                            <span className="bg-rose-600 text-white font-bold px-1.5 py-0.5 rounded text-[9px]">
+                            <span className="font-extrabold tracking-wider">FAMILY HEALTH ID</span>
+                            <span
+                              className="font-bold px-1.5 py-0.5 rounded text-[9px]"
+                              style={{ backgroundColor: "#E11D48", color: "#FFFFFF" }}
+                            >
                               {emp.blood_group || "O+"}
                             </span>
                           </div>
-                          <div>
-                            <div className="text-xs font-black truncate">{emp.full_name}</div>
-                            <div className="text-[10px] text-blue-300 truncate">
-                              {emp.designation} · {emp.department}
+                          <div className="flex items-center gap-2.5 my-auto">
+                            <div
+                              className="w-10 h-12 rounded-md flex items-center justify-center font-bold text-xs shrink-0"
+                              style={{
+                                backgroundColor: "rgba(255,255,255,0.12)",
+                                border: "1px solid rgba(255,255,255,0.25)",
+                                color: "#FFFFFF",
+                              }}
+                            >
+                              {emp.full_name.slice(0, 2).toUpperCase()}
                             </div>
-                            <div className="text-[9px] font-mono text-slate-400">
-                              EMP: {emp.employee_id}
+                            <div className="min-w-0">
+                              <div className="text-xs font-black truncate" style={{ color: "#FFFFFF" }}>
+                                {emp.full_name}
+                              </div>
+                              <div className="text-[10px] truncate" style={{ color: "#93C5FD" }}>
+                                {emp.designation || "Member"} · {emp.department || "General"}
+                              </div>
+                              <div className="text-[9px] font-mono" style={{ color: "#CBD5E1" }}>
+                                EMP: {emp.employee_id}
+                              </div>
                             </div>
                           </div>
-                          <div className="text-[8px] font-mono text-slate-400 border-t border-slate-800 pt-1 flex justify-between">
+                          <div
+                            className="text-[8px] font-mono pt-1 flex justify-between"
+                            style={{
+                              borderTop: "1px solid rgba(255,255,255,0.18)",
+                              color: "#CBD5E1",
+                            }}
+                          >
                             <span>{emp.card_number || "CR80-ACTIVE"}</span>
                             <span>EXP: 2028-12-31</span>
                           </div>
                         </div>
                       ) : (
-                        /* Back side mini card */
-                        <div className="w-full h-full bg-slate-900 text-white rounded-lg p-2.5 flex flex-col justify-between">
-                          <div className="text-[9px] font-bold text-rose-400 uppercase tracking-wider">
+                        <div
+                          className="w-full h-full rounded-lg p-2.5 flex flex-col justify-between"
+                          style={{
+                            background:
+                              "linear-gradient(135deg, #09152B 0%, #10284E 60%, #173B6D 100%)",
+                            color: "#FFFFFF",
+                          }}
+                        >
+                          <div
+                            className="text-[9px] font-bold uppercase tracking-wider"
+                            style={{ color: "#FDA4AF" }}
+                          >
                             Emergency Medical Scan
                           </div>
-                          <div className="flex items-center gap-2 my-auto">
-                            <div className="bg-white p-1 rounded">
-                              <QRCodeSVG value={getEmployeeQrUrl(emp)} size={48} level="Q" />
+                          <div className="flex items-center gap-2.5 my-auto">
+                            <div className="p-1 rounded" style={{ backgroundColor: "#FFFFFF" }}>
+                              <QRCodeSVG value={getEmployeeQrUrl(emp)} size={50} level="Q" />
                             </div>
                             <div className="text-[9px] space-y-0.5">
-                              <div className="font-bold text-white">Scan for Medical Record</div>
-                              <div className="text-slate-400 text-[8px]">
+                              <div className="font-bold" style={{ color: "#FFFFFF" }}>
+                                Scan for Medical Record
+                              </div>
+                              <div className="text-[8px]" style={{ color: "#CBD5E1" }}>
                                 Helpline: 1800-123-456
                               </div>
-                              <div className="text-blue-300 text-[8px]">DPDP Act Compliant</div>
+                              <div className="text-[8px]" style={{ color: "#93C5FD" }}>
+                                DPDP Act Compliant
+                              </div>
                             </div>
                           </div>
-                          <div className="text-[8px] text-slate-500 border-t border-slate-800 pt-0.5 flex justify-between">
-                            <span>Return to HR Operations</span>
+                          <div
+                            className="text-[8px] pt-0.5 flex justify-between"
+                            style={{
+                              borderTop: "1px solid rgba(255,255,255,0.18)",
+                              color: "#CBD5E1",
+                            }}
+                          >
+                            <span>Return to Family Portal</span>
                             <span>{emp.employee_id}</span>
                           </div>
                         </div>
@@ -2003,9 +2092,9 @@ export const IdCardStudioPage: React.FC = () => {
                 </div>
 
                 {/* Printable Page Footer */}
-                <div className="text-[9px] font-mono text-slate-400 pt-2 border-t border-slate-300 flex justify-between">
-                  <span>Confidential Healthcare Record Identity Production</span>
-                  <span>ISO/IEC 7810 Compliant Crop System</span>
+                <div className="text-[9px] font-mono text-slate-500 pt-3 mt-4 border-t border-slate-300 flex justify-between">
+                  <span>Family Health & Emergency Identity Production</span>
+                  <span>ISO/IEC 7810 CR80 Compliant Crop System</span>
                 </div>
               </div>
             );
