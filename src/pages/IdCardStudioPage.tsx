@@ -28,7 +28,9 @@ import {
   ExternalLink,
   Copy,
   Check,
+  Archive,
 } from "lucide-react";
+import { SimpleZipBuilder } from "@/lib/zip-builder";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
 import { Button } from "@/components/ui/button";
@@ -117,6 +119,9 @@ export const IdCardStudioPage: React.FC = () => {
     empName: string;
   } | null>(null);
   const [bulkSideChoice, setBulkSideChoice] = useState<"both" | "front" | "back">("both");
+  const [bulkZipFormat, setBulkZipFormat] = useState<"combined" | "separate" | "fronts" | "backs">(
+    "combined",
+  );
   const [showBulkModal, setShowBulkModal] = useState(false);
 
   // Print Mode State
@@ -600,119 +605,140 @@ export const IdCardStudioPage: React.FC = () => {
     }
   };
 
+  // Convert Canvas PNG to Uint8Array for zero-dependency ZIP archive building
+  const canvasToUint8Array = (canvas: HTMLCanvasElement): Uint8Array => {
+    const dataUrl = canvas.toDataURL("image/png");
+    const base64 = dataUrl.split(",")[1];
+    const binaryStr = atob(base64);
+    const len = binaryStr.length;
+    const bytes = new Uint8Array(len);
+    for (let i = 0; i < len; i++) {
+      bytes[i] = binaryStr.charCodeAt(i);
+    }
+    return bytes;
+  };
+
+  // Reusable Combined Master Canvas Generator (Side-by-Side Front and Back with Cutting Guide)
+  const drawCombinedCardToCanvas = async (
+    emp: EmployeeOption,
+    dpi: 300 | 600,
+    theme: "navy" | "slate" | "white",
+  ): Promise<HTMLCanvasElement> => {
+    const scale = dpi === 600 ? 2 : 1;
+    const cardW = 1012 * scale;
+    const cardH = 638 * scale;
+    const margin = 40 * scale;
+    const headerH = 90 * scale;
+    const footerH = 60 * scale;
+
+    // Draw individual front and back cards
+    const frontCanvas = await drawCardToCanvas(
+      "front",
+      emp,
+      emp.card_number || `CR80-${emp.employee_id}`,
+      emp.valid_until || "2028-12-31",
+      dpi,
+      theme,
+    );
+    const backCanvas = await drawCardToCanvas(
+      "back",
+      emp,
+      emp.card_number || `CR80-${emp.employee_id}`,
+      emp.valid_until || "2028-12-31",
+      dpi,
+      theme,
+    );
+
+    const combinedW = cardW * 2 + margin * 3;
+    const combinedH = cardH + headerH + footerH + margin * 2;
+
+    const master = document.createElement("canvas");
+    master.width = combinedW;
+    master.height = combinedH;
+    const ctx = master.getContext("2d");
+    if (!ctx) throw new Error("Could not acquire master canvas context");
+
+    // Master background
+    ctx.fillStyle = theme === "white" ? "#F8FAFC" : "#0B1120";
+    ctx.fillRect(0, 0, combinedW, combinedH);
+
+    // Top Master Header
+    ctx.fillStyle = theme === "white" ? "#0F172A" : "#FFFFFF";
+    ctx.font = `bold ${24 * scale}px sans-serif`;
+    ctx.fillText(
+      "MEDICARD CR80 COMPLETE ID CARD · PHYSICAL SPECIFICATION (85.60 × 53.98 MM)",
+      margin,
+      45 * scale,
+    );
+
+    ctx.fillStyle = theme === "white" ? "#2563EB" : "#38BDF8";
+    ctx.font = `bold ${16 * scale}px sans-serif`;
+    ctx.fillText(
+      `EMPLOYEE: ${emp.full_name}   ·   ID: ${emp.employee_id}   ·   BLOOD TYPE: ${emp.blood_group || "O+"}   ·   DEPT: ${emp.department}`,
+      margin,
+      75 * scale,
+    );
+
+    // Draw Front Card (Left)
+    const frontX = margin;
+    const cardY = headerH + margin;
+    ctx.drawImage(frontCanvas, frontX, cardY, cardW, cardH);
+
+    // Label below Front Card
+    ctx.fillStyle = theme === "white" ? "#64748B" : "#94A3B8";
+    ctx.font = `bold ${14 * scale}px monospace`;
+    ctx.fillText(
+      "▲ CR80 FRONT SIDE (EMV MICROCHIP & VERIFIED SEAL)",
+      frontX,
+      cardY + cardH + 28 * scale,
+    );
+
+    // Center Cutting Dotted Line & Scissor Mark
+    const cutX = margin * 2 + cardW - margin * 0.5;
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.6)";
+    ctx.lineWidth = 2 * scale;
+    ctx.setLineDash([8 * scale, 6 * scale]);
+    ctx.beginPath();
+    ctx.moveTo(cutX, headerH);
+    ctx.lineTo(cutX, cardY + cardH + 35 * scale);
+    ctx.stroke();
+    ctx.setLineDash([]); // reset line dash
+
+    ctx.fillStyle = theme === "white" ? "#64748B" : "#94A3B8";
+    ctx.font = `bold ${12 * scale}px monospace`;
+    ctx.fillText("✁ CUT OR FOLD HERE", cutX - 60 * scale, headerH - 8 * scale);
+
+    // Draw Back Card (Right)
+    const backX = margin * 2 + cardW;
+    ctx.drawImage(backCanvas, backX, cardY, cardW, cardH);
+
+    // Label below Back Card
+    ctx.fillText(
+      "▲ CR80 BACK SIDE (UNIQUE EMERGENCY QR EMBEDDED)",
+      backX,
+      cardY + cardH + 28 * scale,
+    );
+
+    // Bottom Master Footer
+    const qrLink = getEmployeeQrUrl(emp);
+    const footerY = combinedH - 24 * scale;
+    ctx.fillStyle = theme === "white" ? "#475569" : "#CBD5E1";
+    ctx.font = `${13 * scale}px monospace`;
+    ctx.fillText(`EMBEDDED EMERGENCY QR REDIRECT: ${qrLink}`, margin, footerY);
+    ctx.fillText(
+      "DPDP ACT 2023 COMPLIANT · READY FOR DUPLEX PRINT / LAMINATION",
+      combinedW - 550 * scale,
+      footerY,
+    );
+
+    return master;
+  };
+
   // Combined Single-Image PNG Export (Both Front & Back on 1 high-res image with cutting guidelines)
   const handleDownloadCombinedCardPng = async (emp: EmployeeOption | null) => {
     if (!emp) return;
     try {
-      const scale = dpiOption === 600 ? 2 : 1;
-      const cardW = 1012 * scale;
-      const cardH = 638 * scale;
-      const margin = 40 * scale;
-      const headerH = 90 * scale;
-      const footerH = 60 * scale;
-
-      // Draw individual front and back cards
-      const frontCanvas = await drawCardToCanvas(
-        "front",
-        emp,
-        emp.card_number || `CR80-${emp.employee_id}`,
-        emp.valid_until || "2028-12-31",
-        dpiOption,
-        cardTheme,
-      );
-      const backCanvas = await drawCardToCanvas(
-        "back",
-        emp,
-        emp.card_number || `CR80-${emp.employee_id}`,
-        emp.valid_until || "2028-12-31",
-        dpiOption,
-        cardTheme,
-      );
-
-      // Create master combined canvas (Side-by-Side: Front on Left, Back on Right)
-      const combinedW = cardW * 2 + margin * 3;
-      const combinedH = cardH + headerH + footerH + margin * 2;
-
-      const master = document.createElement("canvas");
-      master.width = combinedW;
-      master.height = combinedH;
-      const ctx = master.getContext("2d");
-      if (!ctx) return;
-
-      // Master background
-      ctx.fillStyle = cardTheme === "white" ? "#F8FAFC" : "#0B1120";
-      ctx.fillRect(0, 0, combinedW, combinedH);
-
-      // Top Master Header
-      ctx.fillStyle = cardTheme === "white" ? "#0F172A" : "#FFFFFF";
-      ctx.font = `bold ${24 * scale}px sans-serif`;
-      ctx.fillText(
-        "MEDICARD CR80 COMPLETE ID CARD · PHYSICAL SPECIFICATION (85.60 × 53.98 MM)",
-        margin,
-        45 * scale,
-      );
-
-      ctx.fillStyle = cardTheme === "white" ? "#2563EB" : "#38BDF8";
-      ctx.font = `bold ${16 * scale}px sans-serif`;
-      ctx.fillText(
-        `EMPLOYEE: ${emp.full_name}   ·   ID: ${emp.employee_id}   ·   BLOOD TYPE: ${emp.blood_group || "O+"}   ·   DEPT: ${emp.department}`,
-        margin,
-        75 * scale,
-      );
-
-      // Draw Front Card (Left)
-      const frontX = margin;
-      const cardY = headerH + margin;
-      ctx.drawImage(frontCanvas, frontX, cardY, cardW, cardH);
-
-      // Label below Front Card
-      ctx.fillStyle = cardTheme === "white" ? "#64748B" : "#94A3B8";
-      ctx.font = `bold ${14 * scale}px monospace`;
-      ctx.fillText(
-        "▲ CR80 FRONT SIDE (EMV MICROCHIP & VERIFIED SEAL)",
-        frontX,
-        cardY + cardH + 28 * scale,
-      );
-
-      // Center Cutting Dotted Line & Scissor Mark
-      const cutX = margin * 2 + cardW - margin * 0.5;
-      ctx.strokeStyle = "rgba(148, 163, 184, 0.6)";
-      ctx.lineWidth = 2 * scale;
-      ctx.setLineDash([8 * scale, 6 * scale]);
-      ctx.beginPath();
-      ctx.moveTo(cutX, headerH);
-      ctx.lineTo(cutX, cardY + cardH + 35 * scale);
-      ctx.stroke();
-      ctx.setLineDash([]); // reset line dash
-
-      ctx.fillStyle = cardTheme === "white" ? "#64748B" : "#94A3B8";
-      ctx.font = `bold ${12 * scale}px monospace`;
-      ctx.fillText("✁ CUT OR FOLD HERE", cutX - 60 * scale, headerH - 8 * scale);
-
-      // Draw Back Card (Right)
-      const backX = margin * 2 + cardW;
-      ctx.drawImage(backCanvas, backX, cardY, cardW, cardH);
-
-      // Label below Back Card
-      ctx.fillText(
-        "▲ CR80 BACK SIDE (UNIQUE EMERGENCY QR EMBEDDED)",
-        backX,
-        cardY + cardH + 28 * scale,
-      );
-
-      // Bottom Master Footer
-      const qrLink = getEmployeeQrUrl(emp);
-      const footerY = combinedH - 24 * scale;
-      ctx.fillStyle = cardTheme === "white" ? "#475569" : "#CBD5E1";
-      ctx.font = `${13 * scale}px monospace`;
-      ctx.fillText(`EMBEDDED EMERGENCY QR REDIRECT: ${qrLink}`, margin, footerY);
-      ctx.fillText(
-        "DPDP ACT 2023 COMPLIANT · READY FOR DUPLEX PRINT / LAMINATION",
-        combinedW - 550 * scale,
-        footerY,
-      );
-
-      // Download Combined Master PNG
+      const master = await drawCombinedCardToCanvas(emp, dpiOption, cardTheme);
       const link = document.createElement("a");
       link.download = `IDCard_${emp.employee_id || "EMP"}_Complete_Front_and_Back_${dpiOption}DPI.png`;
       link.href = master.toDataURL("image/png");
@@ -734,6 +760,109 @@ export const IdCardStudioPage: React.FC = () => {
       setStatusMessage(`Downloaded both front and back files for ${emp.full_name}!`);
     } catch (e) {
       console.error("Download both failed:", e);
+    }
+  };
+
+  // Bulk ZIP Package Export (Packages all selected employee cards into 1 single ZIP file with 1 save prompt)
+  const handleBulkDownloadZip = async () => {
+    if (selectedEmployeesList.length === 0) {
+      alert("Please select at least one employee for bulk export.");
+      return;
+    }
+
+    setBulkExporting(true);
+    setShowBulkModal(true);
+
+    try {
+      const zip = new SimpleZipBuilder();
+      const total = selectedEmployeesList.length;
+      let count = 0;
+
+      for (const emp of selectedEmployeesList) {
+        count++;
+        const safeName = (emp.full_name || "Employee").replace(/[^a-zA-Z0-9_-]/g, "_");
+        const empId = emp.employee_id || "EMP";
+
+        setBulkProgress({
+          current: count,
+          total: total,
+          empName: `${emp.full_name} (${empId})`,
+        });
+
+        if (bulkZipFormat === "combined") {
+          const masterCanvas = await drawCombinedCardToCanvas(emp, dpiOption, cardTheme);
+          zip.addFile(`${empId}_${safeName}_Complete_Card.png`, canvasToUint8Array(masterCanvas));
+        } else if (bulkZipFormat === "separate") {
+          const front = await drawCardToCanvas(
+            "front",
+            emp,
+            emp.card_number || `CR80-${emp.employee_id}`,
+            emp.valid_until || "2028-12-31",
+            dpiOption,
+            cardTheme,
+          );
+          zip.addFile(`${empId}_${safeName}_Front.png`, canvasToUint8Array(front));
+
+          const back = await drawCardToCanvas(
+            "back",
+            emp,
+            emp.card_number || `CR80-${emp.employee_id}`,
+            emp.valid_until || "2028-12-31",
+            dpiOption,
+            cardTheme,
+          );
+          zip.addFile(`${empId}_${safeName}_Back.png`, canvasToUint8Array(back));
+        } else if (bulkZipFormat === "fronts") {
+          const front = await drawCardToCanvas(
+            "front",
+            emp,
+            emp.card_number || `CR80-${emp.employee_id}`,
+            emp.valid_until || "2028-12-31",
+            dpiOption,
+            cardTheme,
+          );
+          zip.addFile(`${empId}_${safeName}_Front.png`, canvasToUint8Array(front));
+        } else if (bulkZipFormat === "backs") {
+          const back = await drawCardToCanvas(
+            "back",
+            emp,
+            emp.card_number || `CR80-${emp.employee_id}`,
+            emp.valid_until || "2028-12-31",
+            dpiOption,
+            cardTheme,
+          );
+          zip.addFile(`${empId}_${safeName}_Back.png`, canvasToUint8Array(back));
+        }
+
+        // Brief yield for browser UI responsiveness
+        await new Promise((r) => setTimeout(r, 20));
+      }
+
+      setBulkProgress({
+        current: total,
+        total: total,
+        empName: "Compiling ZIP archive...",
+      });
+
+      const zipBlob = zip.buildBlob();
+      const link = document.createElement("a");
+      link.download = `MediCard_ID_Cards_${selectedEmployeesList.length}_Employees_${dpiOption}DPI.zip`;
+      link.href = URL.createObjectURL(zipBlob);
+      link.click();
+      URL.revokeObjectURL(link.href);
+
+      setStatusMessage(
+        `✅ Successfully packaged and downloaded all ${selectedEmployeesList.length} employee ID cards into a single ZIP file!`,
+      );
+    } catch (err) {
+      console.error("Bulk ZIP export error:", err);
+      alert("Failed to build ZIP archive. Please check console.");
+    } finally {
+      setBulkExporting(false);
+      setTimeout(() => {
+        setShowBulkModal(false);
+        setBulkProgress(null);
+      }, 1200);
     }
   };
 
@@ -1514,62 +1643,93 @@ export const IdCardStudioPage: React.FC = () => {
             mobileTab !== "bulk" ? "hidden md:block" : "block"
           }`}
         >
-          {/* Bulk PNG Download Card */}
+          {/* Bulk ZIP Package Download Card */}
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm space-y-3">
-            <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-              <Download className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-              Bulk PNG Download
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Generates high-resolution PNG images for all {selectedIds.size} selected employee
-              cards.
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                <Archive className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                Bulk ZIP Download
+              </h2>
+              <Badge className="bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-200 text-[10px]">
+                1 Save Click
+              </Badge>
+            </div>
+            <p className="text-xs text-slate-500 dark:text-slate-400 leading-snug">
+              Packages all {selectedIds.size} selected cards into a single `.zip` file with embedded
+              QR codes so your browser only asks to save once!
             </p>
 
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 block">
-                Export Sides:
+                ZIP Package Layout:
               </label>
-              <div className="flex flex-row gap-1 bg-slate-50 dark:bg-slate-800 p-1 rounded-lg text-xs">
+              <div className="grid grid-cols-2 gap-1 bg-slate-50 dark:bg-slate-800 p-1 rounded-lg text-xs">
                 <button
-                  onClick={() => setBulkSideChoice("both")}
-                  className={`flex-1 py-1 rounded font-medium transition-colors ${
-                    bulkSideChoice === "both"
+                  onClick={() => setBulkZipFormat("combined")}
+                  className={`py-1.5 px-2 rounded font-medium transition-colors text-[11px] text-center ${
+                    bulkZipFormat === "combined"
                       ? "bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-2xs font-bold"
                       : "text-slate-500"
                   }`}
+                  title="Each employee gets 1 combined high-res PNG with both Front and Back sides"
                 >
-                  Both
+                  Combined (1 PNG / Emp)
                 </button>
                 <button
-                  onClick={() => setBulkSideChoice("front")}
-                  className={`flex-1 py-1 rounded font-medium transition-colors ${
-                    bulkSideChoice === "front"
+                  onClick={() => setBulkZipFormat("separate")}
+                  className={`py-1.5 px-2 rounded font-medium transition-colors text-[11px] text-center ${
+                    bulkZipFormat === "separate"
                       ? "bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-2xs font-bold"
                       : "text-slate-500"
                   }`}
+                  title="Each employee gets separate Front.png and Back.png files"
                 >
-                  Fronts
+                  Both (2 PNGs / Emp)
                 </button>
                 <button
-                  onClick={() => setBulkSideChoice("back")}
-                  className={`flex-1 py-1 rounded font-medium transition-colors ${
-                    bulkSideChoice === "back"
+                  onClick={() => setBulkZipFormat("fronts")}
+                  className={`py-1.5 px-2 rounded font-medium transition-colors text-[11px] text-center ${
+                    bulkZipFormat === "fronts"
                       ? "bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-2xs font-bold"
                       : "text-slate-500"
                   }`}
                 >
-                  Backs
+                  Fronts Only
+                </button>
+                <button
+                  onClick={() => setBulkZipFormat("backs")}
+                  className={`py-1.5 px-2 rounded font-medium transition-colors text-[11px] text-center ${
+                    bulkZipFormat === "backs"
+                      ? "bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-2xs font-bold"
+                      : "text-slate-500"
+                  }`}
+                >
+                  Backs Only
                 </button>
               </div>
             </div>
 
+            {/* Primary Action: Download 1 ZIP File */}
             <Button
+              onClick={handleBulkDownloadZip}
+              disabled={bulkExporting || selectedIds.size === 0}
+              className="w-full bg-blue-600 hover:bg-blue-700 text-white min-h-[44px] text-xs font-bold flex items-center justify-center gap-2 rounded-xl shadow-md transition-all hover:shadow-lg"
+            >
+              <Archive className="h-4 w-4" />
+              <span>Download All ({selectedIds.size}) Cards in 1 ZIP</span>
+            </Button>
+
+            {/* Secondary Action: Sequential Individual Downloads */}
+            <Button
+              variant="outline"
+              size="sm"
               onClick={handleBulkExportPng}
               disabled={bulkExporting || selectedIds.size === 0}
-              className="w-full bg-blue-600 hover:bg-blue-700 text-white min-h-[40px] text-xs font-semibold flex items-center justify-center gap-2 rounded-lg shadow-sm"
+              className="w-full text-[11px] min-h-[34px] flex items-center justify-center gap-1.5 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+              title="Download separate files sequentially"
             >
-              <FileDown className="h-4 w-4" />
-              <span>Download {selectedIds.size} Cards (PNG)</span>
+              <Download className="h-3.5 w-3.5" />
+              <span>Download as Individual PNG Files</span>
             </Button>
           </div>
 
