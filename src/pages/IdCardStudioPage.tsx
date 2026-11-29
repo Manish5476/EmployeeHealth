@@ -986,10 +986,10 @@ export const IdCardStudioPage: React.FC = () => {
           </Button>
 
           <Button
-            onClick={() => handleTriggerPrint("10up-fronts")}
+            onClick={() => handleTriggerPrint("10up-both")}
             className="bg-[var(--app-accent)] hover:bg-[var(--app-accent-hover)] text-white text-xs h-9 flex items-center gap-1.5 rounded-xl shadow-xs font-medium"
           >
-            <Layers className="h-3.5 w-3.5" /> 10-Up A4 Sheet
+            <Layers className="h-3.5 w-3.5" /> Print Front + Back Sheet
           </Button>
         </div>
       </div>
@@ -1765,10 +1765,22 @@ export const IdCardStudioPage: React.FC = () => {
 
             <div className="space-y-2">
               <Button
+                onClick={() => handleTriggerPrint("10up-both")}
+                disabled={selectedIds.size === 0}
+                className="w-full bg-[var(--app-accent)] hover:bg-[var(--app-accent-hover)] text-white text-xs min-h-[38px] flex items-center justify-between font-semibold rounded-xl shadow-xs"
+              >
+                <span>Front + Back (Side-by-Side Row)</span>
+                <Badge className="bg-white/20 text-white border-0 text-[10px]">
+                  {Math.max(1, Math.ceil(selectedEmployeesList.length / 4))} Page
+                  {Math.ceil(selectedEmployeesList.length / 4) > 1 ? "s" : ""}
+                </Badge>
+              </Button>
+
+              <Button
                 variant="outline"
                 onClick={() => handleTriggerPrint("10up-fronts")}
                 disabled={selectedIds.size === 0}
-                className="w-full text-xs min-h-[38px] flex items-center justify-between font-medium rounded-lg"
+                className="w-full text-xs min-h-[38px] flex items-center justify-between font-medium rounded-xl"
               >
                 <span>Print Fronts Sheet</span>
                 <Badge variant="secondary" className="text-[10px]">
@@ -1780,7 +1792,7 @@ export const IdCardStudioPage: React.FC = () => {
                 variant="outline"
                 onClick={() => handleTriggerPrint("10up-backs")}
                 disabled={selectedIds.size === 0}
-                className="w-full text-xs min-h-[38px] flex items-center justify-between font-medium rounded-lg"
+                className="w-full text-xs min-h-[38px] flex items-center justify-between font-medium rounded-xl"
               >
                 <span>Print Backs (Duplex Aligned)</span>
                 <Badge variant="secondary" className="text-[10px]">
@@ -1954,6 +1966,136 @@ export const IdCardStudioPage: React.FC = () => {
             </div>
           </div>
         )}
+
+        {/* FRONT + BACK SIDE-BY-SIDE ROW SHEET (1 Row = Front + Back per Member) */}
+        {printMode === "10up-both" &&
+          Array.from(
+            { length: Math.ceil(selectedEmployeesList.length / 4) },
+            (_, pageIdx) => selectedEmployeesList.slice(pageIdx * 4, (pageIdx + 1) * 4),
+          ).map((pageGroup, pageIdx, allPages) => (
+            <div key={pageIdx} className="a4-page-break mx-auto max-w-[190mm] flex flex-col">
+              <div className="text-[10px] font-mono text-slate-600 pb-2 mb-4 border-b border-slate-300 flex justify-between">
+                <span className="font-semibold">
+                  FAMILY CR80 PRODUCTION · SHEET {pageIdx + 1} OF {allPages.length}
+                </span>
+                <span>FRONT &amp; BACK (SIDE-BY-SIDE ROW)</span>
+              </div>
+
+              <div className="space-y-4">
+                {pageGroup.map((emp) => (
+                  <div
+                    key={emp.id}
+                    className="grid grid-cols-2 gap-x-5 justify-items-center items-center"
+                  >
+                    {/* Left: Front Side */}
+                    <div className="w-[85.6mm] h-[54mm] border border-dashed border-slate-400 p-1 rounded-sm">
+                      <div
+                        className="w-full h-full rounded-lg p-3 flex flex-col justify-between"
+                        style={{
+                          background:
+                            "linear-gradient(135deg, #09152B 0%, #10284E 60%, #173B6D 100%)",
+                          color: "#FFFFFF",
+                        }}
+                      >
+                        <div className="flex justify-between items-center text-[10px]">
+                          <span className="font-extrabold tracking-wider">FAMILY HEALTH ID</span>
+                          <span
+                            className="font-bold px-1.5 py-0.5 rounded text-[9px]"
+                            style={{ backgroundColor: "#E11D48", color: "#FFFFFF" }}
+                          >
+                            {emp.blood_group || "O+"}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2.5 my-auto">
+                          <div
+                            className="w-10 h-12 rounded-md flex items-center justify-center font-bold text-xs shrink-0"
+                            style={{
+                              backgroundColor: "rgba(255,255,255,0.12)",
+                              border: "1px solid rgba(255,255,255,0.25)",
+                              color: "#FFFFFF",
+                            }}
+                          >
+                            {emp.full_name.slice(0, 2).toUpperCase()}
+                          </div>
+                          <div className="min-w-0">
+                            <div className="text-xs font-black truncate" style={{ color: "#FFFFFF" }}>
+                              {emp.full_name}
+                            </div>
+                            <div className="text-[10px] truncate" style={{ color: "#93C5FD" }}>
+                              {emp.designation || "Member"} · {emp.department || "General"}
+                            </div>
+                            <div className="text-[9px] font-mono" style={{ color: "#CBD5E1" }}>
+                              EMP: {emp.employee_id}
+                            </div>
+                          </div>
+                        </div>
+                        <div
+                          className="text-[8px] font-mono pt-1 flex justify-between"
+                          style={{
+                            borderTop: "1px solid rgba(255,255,255,0.18)",
+                            color: "#CBD5E1",
+                          }}
+                        >
+                          <span>{emp.card_number || "CR80-ACTIVE"}</span>
+                          <span>EXP: 2028-12-31</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Right: Back Side */}
+                    <div className="w-[85.6mm] h-[54mm] border border-dashed border-slate-400 p-1 rounded-sm">
+                      <div
+                        className="w-full h-full rounded-lg p-2.5 flex flex-col justify-between"
+                        style={{
+                          background:
+                            "linear-gradient(135deg, #09152B 0%, #10284E 60%, #173B6D 100%)",
+                          color: "#FFFFFF",
+                        }}
+                      >
+                        <div
+                          className="text-[9px] font-bold uppercase tracking-wider"
+                          style={{ color: "#FDA4AF" }}
+                        >
+                          Emergency Medical Scan
+                        </div>
+                        <div className="flex items-center gap-2.5 my-auto">
+                          <div className="p-1 rounded shrink-0" style={{ backgroundColor: "#FFFFFF" }}>
+                            <QRCodeSVG value={getEmployeeQrUrl(emp)} size={50} level="Q" />
+                          </div>
+                          <div className="text-[9px] space-y-0.5 min-w-0">
+                            <div className="font-bold truncate" style={{ color: "#FFFFFF" }}>
+                              {emp.full_name}
+                            </div>
+                            <div className="text-[8px]" style={{ color: "#CBD5E1" }}>
+                              Helpline: 1800-123-456
+                            </div>
+                            <div className="text-[8px]" style={{ color: "#93C5FD" }}>
+                              DPDP Act Compliant
+                            </div>
+                          </div>
+                        </div>
+                        <div
+                          className="text-[8px] pt-0.5 flex justify-between"
+                          style={{
+                            borderTop: "1px solid rgba(255,255,255,0.18)",
+                            color: "#CBD5E1",
+                          }}
+                        >
+                          <span>Return to Family Portal</span>
+                          <span>{emp.employee_id}</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="text-[9px] font-mono text-slate-500 pt-3 mt-4 border-t border-slate-300 flex justify-between">
+                <span>Family Health &amp; Emergency Identity Production</span>
+                <span>ISO/IEC 7810 CR80 Side-by-Side Row Layout</span>
+              </div>
+            </div>
+          ))}
 
         {/* 10-UP A4 MULTI-PAGE PRINT SHEETS */}
         {(printMode === "10up-fronts" || printMode === "10up-backs") &&
