@@ -3,16 +3,21 @@ import { Link } from "@tanstack/react-router";
 import {
   Users,
   Search,
-  Filter,
   UserPlus,
   Upload,
-  CreditCard,
   ChevronRight,
-  ShieldCheck,
-  Building,
+  FileSpreadsheet,
+  Download,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
+import {
+  convertGridToEmployees,
+  downloadEmployeeImportTemplate,
+  parseDelimitedRows,
+  parseEmployeeImportFile,
+  type ParsedEmployeeImportRow,
+} from "@/lib/excel-import";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -45,9 +50,11 @@ export const EmployeesPage: React.FC = () => {
   const [designation, setDesignation] = useState("");
   const [saving, setSaving] = useState(false);
 
-  // CSV content
+  // Excel / CSV content
   const [csvText, setCsvText] = useState("");
   const [csvStatus, setCsvStatus] = useState<string | null>(null);
+  const [parsedImportRows, setParsedImportRows] = useState<ParsedEmployeeImportRow[]>([]);
+  const [importFileName, setImportFileName] = useState<string | null>(null);
 
   const fetchEmployees = async () => {
     setLoading(true);
@@ -117,10 +124,56 @@ export const EmployeesPage: React.FC = () => {
     }
   };
 
+  const handleImportFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setCsvStatus("Parsing spreadsheet...");
+    try {
+      const result = await parseEmployeeImportFile(file);
+      setImportFileName(file.name);
+      setParsedImportRows(result.rows);
+      setCsvText("");
+      setCsvStatus(
+        `✅ Parsed ${result.rows.length} member${result.rows.length === 1 ? "" : "s"} from ${file.name}${
+          result.skippedCount > 0 ? ` (${result.skippedCount} incomplete rows skipped)` : ""
+        }.`,
+      );
+    } catch (err: unknown) {
+      setParsedImportRows([]);
+      setImportFileName(null);
+      setCsvStatus(`❌ ${(err as Error).message}`);
+    } finally {
+      e.target.value = "";
+    }
+  };
+
+  const handleCsvTextChanged = (val: string) => {
+    setCsvText(val);
+    setImportFileName(null);
+    if (!val.trim()) {
+      setParsedImportRows([]);
+      setCsvStatus(null);
+      return;
+    }
+    try {
+      const grid = parseDelimitedRows(val);
+      const res = convertGridToEmployees(grid);
+      setParsedImportRows(res.rows);
+      setCsvStatus(
+        res.rows.length > 0
+          ? `✅ Detected ${res.rows.length} valid row${res.rows.length === 1 ? "" : "s"}.`
+          : null,
+      );
+    } catch (err: unknown) {
+      setParsedImportRows([]);
+      setCsvStatus(`⚠️ ${(err as Error).message}`);
+    }
+  };
+
   const handleCsvImport = async () => {
-    if (!csvText.trim()) return;
+    if (parsedImportRows.length === 0) return;
     setSaving(true);
-    setCsvStatus("Importing CSV records...");
+    setCsvStatus(`Importing ${parsedImportRows.length} member records...`);
 
     try {
       let targetOrgId = organizationId;
@@ -129,31 +182,32 @@ export const EmployeesPage: React.FC = () => {
         targetOrgId = orgs?.id;
       }
 
-      const lines = csvText.trim().split("\n");
-      const rows = lines.map((l) => l.split(",").map((c) => c.trim()));
-
-      // Expect format: full_name, email, employee_id, department, designation
-      const payload = rows.slice(1).map((r) => ({
+      const payload = parsedImportRows.map((r) => ({
         organization_id: targetOrgId!,
-        full_name: r[0] || "Unknown",
-        email: r[1] || `emp_${Date.now()}@org.internal`,
-        employee_id: r[2] || `EMP-${Math.floor(Math.random() * 9000 + 1000)}`,
-        department: r[3] || "General",
-        designation: r[4] || "Staff",
+        full_name: r.full_name,
+        email: r.email,
+        employee_id: r.employee_id,
+        department: r.department,
+        designation: r.designation,
+        phone: r.phone,
+        location: r.location,
+        is_active: true,
       }));
 
       const { error } = await supabase.from("employees").insert(payload);
       if (error) throw error;
 
-      setCsvStatus(`✅ Successfully imported ${payload.length} employee records.`);
+      setCsvStatus(`✅ Successfully imported ${payload.length} member records.`);
       setCsvText("");
+      setParsedImportRows([]);
+      setImportFileName(null);
       setTimeout(() => {
         setShowCsvModal(false);
         setCsvStatus(null);
         fetchEmployees();
-      }, 1500);
+      }, 1400);
     } catch (err: unknown) {
-      setCsvStatus(`❌ CSV Import error: ${(err as Error).message}`);
+      setCsvStatus(`❌ Import error: ${(err as Error).message}`);
     } finally {
       setSaving(false);
     }
@@ -196,7 +250,7 @@ export const EmployeesPage: React.FC = () => {
               onClick={() => setShowCsvModal(true)}
               className="text-xs min-h-[38px] flex items-center gap-1.5 border-[var(--app-border)] bg-[var(--app-surface)] text-[var(--app-text)] hover:bg-[var(--app-surface-2)] font-medium rounded-xl"
             >
-              <Upload className="h-3.5 w-3.5 text-[var(--app-text-muted)]" /> CSV Import
+              <Upload className="h-3.5 w-3.5 text-[var(--app-text-muted)]" /> Excel / CSV Import
             </Button>
             <Button
               onClick={() => setShowAddModal(true)}
@@ -399,41 +453,124 @@ export const EmployeesPage: React.FC = () => {
         </div>
       )}
 
-      {/* CSV Import Modal */}
+      {/* Excel / CSV Import Modal */}
       {showCsvModal && (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl max-w-lg w-full p-6 shadow-xl border border-slate-200 space-y-4">
-            <h2 className="text-lg font-semibold text-slate-900">Bulk CSV Employee Import</h2>
-            <p className="text-xs text-slate-500">
-              Paste CSV rows with header:{" "}
-              <code className="bg-slate-100 p-1 font-mono text-[11px] rounded">
-                full_name, email, employee_id, department, designation
-              </code>
-            </p>
-            <textarea
-              rows={6}
-              value={csvText}
-              onChange={(e) => setCsvText(e.target.value)}
-              placeholder="full_name, email, employee_id, department, designation&#10;Alice Smith, alice@org.in, EMP-101, Nursing, Senior Nurse&#10;Bob Kumar, bob@org.in, EMP-102, Pharmacy, Pharmacist"
-              className="w-full p-3 font-mono text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none"
-            />
-            {csvStatus && <div className="text-xs font-medium text-slate-800">{csvStatus}</div>}
-
-            <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-3">
+          <div className="bg-[var(--app-surface)] rounded-2xl max-w-2xl w-full p-6 shadow-2xl border border-[var(--app-border)] space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="font-display text-lg font-bold text-[var(--app-text)] flex items-center gap-2">
+                  <FileSpreadsheet className="h-5 w-5 text-[var(--app-accent)]" />
+                  Bulk Excel (.xlsx) &amp; CSV Import
+                </h2>
+                <p className="text-xs text-[var(--app-text-muted)] mt-0.5">
+                  Upload an Excel Workbook (`.xlsx`) or `.csv` file. Columns auto-map to the Family
+                  schema (`full_name`, `email`, `employee_id`, `department`, `designation`,
+                  `phone`, `location`).
+                </p>
+              </div>
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => setShowCsvModal(false)}
-                className="text-xs h-10 px-4 rounded-lg border-slate-200 text-slate-700 hover:bg-slate-50"
+                size="sm"
+                onClick={downloadEmployeeImportTemplate}
+                className="text-xs h-8 px-3 rounded-lg shrink-0 flex items-center gap-1.5"
+              >
+                <Download className="h-3.5 w-3.5" /> Template
+              </Button>
+            </div>
+
+            {/* File Picker */}
+            <label className="flex flex-col items-center justify-center gap-1.5 p-4 border-2 border-dashed border-[var(--app-border)] rounded-xl bg-[var(--app-surface-2)]/50 hover:border-[var(--app-accent)] transition-colors cursor-pointer text-center">
+              <Upload className="h-5 w-5 text-[var(--app-accent)]" />
+              <span className="text-xs font-semibold text-[var(--app-text)]">
+                {importFileName
+                  ? `Selected: ${importFileName}`
+                  : "Click to upload Excel (.xlsx) or CSV (.csv)"}
+              </span>
+              <span className="text-[11px] text-[var(--app-text-muted)]">
+                Supports standard Excel Workbooks (.xlsx), CSV, and TSV
+              </span>
+              <input
+                type="file"
+                accept=".xlsx,.csv,.tsv"
+                onChange={handleImportFileSelected}
+                className="hidden"
+              />
+            </label>
+
+            {/* Or Paste CSV */}
+            <div className="space-y-1">
+              <label className="text-[11px] font-semibold text-[var(--app-text-muted)] block">
+                Or paste CSV / Excel rows directly:
+              </label>
+              <textarea
+                rows={4}
+                value={csvText}
+                onChange={(e) => handleCsvTextChanged(e.target.value)}
+                placeholder="full_name, email, employee_id, department, designation, phone, location&#10;Alice Smith, alice@org.in, EMP-101, Cardiology, Senior Doctor, +91 9876543210, Mumbai"
+                className="w-full p-3 font-mono text-xs border border-[var(--app-border)] bg-[var(--app-surface)] rounded-xl focus:ring-2 focus:ring-[var(--app-accent)] focus:outline-none"
+              />
+            </div>
+
+            {csvStatus && (
+              <div className="text-xs font-medium text-[var(--app-text)] bg-[var(--app-surface-2)] px-3 py-2 rounded-lg border border-[var(--app-border)]">
+                {csvStatus}
+              </div>
+            )}
+
+            {/* Parsed Rows Preview */}
+            {parsedImportRows.length > 0 && (
+              <div className="border border-[var(--app-border)] rounded-xl overflow-hidden">
+                <div className="max-h-40 overflow-y-auto themed-scrollbar">
+                  <table className="w-full text-left text-[11px] border-collapse">
+                    <thead className="sticky top-0 bg-[var(--app-surface-2)] border-b border-[var(--app-border)] text-[var(--app-text-muted)] uppercase">
+                      <tr>
+                        <th className="py-1.5 px-2.5">Name</th>
+                        <th className="py-1.5 px-2.5">Email</th>
+                        <th className="py-1.5 px-2.5">Code</th>
+                        <th className="py-1.5 px-2.5">Dept</th>
+                        <th className="py-1.5 px-2.5">Designation</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--app-border)]">
+                      {parsedImportRows.slice(0, 20).map((row, idx) => (
+                        <tr key={idx}>
+                          <td className="py-1.5 px-2.5 font-medium">{row.full_name}</td>
+                          <td className="py-1.5 px-2.5 font-mono">{row.email}</td>
+                          <td className="py-1.5 px-2.5 font-mono">{row.employee_id}</td>
+                          <td className="py-1.5 px-2.5">{row.department}</td>
+                          <td className="py-1.5 px-2.5">{row.designation}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-2 border-t border-[var(--app-border)] pt-3">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setShowCsvModal(false);
+                  setParsedImportRows([]);
+                  setImportFileName(null);
+                  setCsvStatus(null);
+                }}
+                className="text-xs h-10 px-4 rounded-xl"
               >
                 Close
               </Button>
               <Button
                 onClick={handleCsvImport}
-                disabled={saving || !csvText.trim()}
-                className="bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs h-10 px-4 rounded-lg shadow-xs"
+                disabled={saving || parsedImportRows.length === 0}
+                className="bg-[var(--app-accent)] hover:bg-[var(--app-accent-hover)] text-white font-medium text-xs h-10 px-4 rounded-xl shadow-xs"
               >
-                {saving ? "Importing..." : "Process Import"}
+                {saving
+                  ? "Importing..."
+                  : `Import ${parsedImportRows.length || ""} Member${parsedImportRows.length === 1 ? "" : "s"}`}
               </Button>
             </div>
           </div>
