@@ -175,8 +175,10 @@ export const EmployeesPage: React.FC = () => {
       {/* Top Banner & Actions */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
         <div>
-          <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
-            <Users className="h-8 w-8 text-teal-600" />
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2.5">
+            <div className="h-8 w-8 rounded-lg bg-blue-50 flex items-center justify-center text-blue-600">
+              <Users className="h-4 w-4" />
+            </div>
             Employee Directory
           </h1>
           <p className="text-slate-500 text-sm mt-1">
@@ -189,36 +191,36 @@ export const EmployeesPage: React.FC = () => {
             <Button
               variant="outline"
               onClick={() => setShowCsvModal(true)}
-              className="text-xs min-h-[44px] flex items-center gap-1.5"
+              className="text-xs min-h-[38px] flex items-center gap-1.5 border-slate-200 text-slate-700 hover:bg-slate-50 font-medium"
             >
-              <Upload className="h-4 w-4" /> CSV Import
+              <Upload className="h-3.5 w-3.5 text-slate-500" /> CSV Import
             </Button>
             <Button
               onClick={() => setShowAddModal(true)}
-              className="bg-teal-700 hover:bg-teal-800 text-white text-xs min-h-[44px] flex items-center gap-1.5 font-bold"
+              className="bg-blue-600 hover:bg-blue-700 text-white text-xs min-h-[38px] flex items-center gap-1.5 font-medium shadow-xs"
             >
-              <UserPlus className="h-4 w-4" /> Add Employee
+              <UserPlus className="h-3.5 w-3.5" /> Add Employee
             </Button>
           </div>
         )}
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div className="sm:col-span-2 relative">
-          <Search className="h-4 w-4 absolute left-3 top-3.5 text-slate-400" />
+          <Search className="h-4 w-4 absolute left-3 top-3 text-slate-400" />
           <Input
             placeholder="Search employees by name, email, or employee ID..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="pl-9 min-h-[44px]"
+            className="pl-9 h-10 border-slate-200 rounded-lg text-sm"
           />
         </div>
         <div>
           <select
             value={departmentFilter}
             onChange={(e) => setDepartmentFilter(e.target.value)}
-            className="w-full h-11 px-3 border border-slate-300 rounded-md bg-white text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-500"
+            className="w-full h-10 px-3 border border-slate-200 rounded-lg bg-white text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
           >
             <option value="all">All Departments ({employees.length})</option>
             {departments.map((d) => (
@@ -231,16 +233,16 @@ export const EmployeesPage: React.FC = () => {
       </div>
 
       {/* Desktop Table View */}
-      <div className="hidden md:block bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div className="hidden md:block bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
         <table className="w-full text-left border-collapse">
           <thead>
-            <tr className="bg-slate-50 border-b border-slate-200 text-xs font-bold uppercase tracking-wider text-slate-600">
-              <th className="py-3.5 px-4">Employee</th>
-              <th className="py-3.5 px-4">Employee Code</th>
-              <th className="py-3.5 px-4">Department</th>
-              <th className="py-3.5 px-4">Designation</th>
-              <th className="py-3.5 px-4">Status</th>
-              <th className="py-3.5 px-4 text-right">Actions</th>
+            <tr className="bg-slate-50/80 border-b border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+              <th className="py-3 px-4">Employee</th>
+              <th className="py-3 px-4">Employee Code</th>
+              <th className="py-3 px-4">Department</th>
+              <th className="py-3 px-4">Designation</th>
+              <th className="py-3 px-4">Status</th>
+              <th className="py-3 px-4 text-right">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 text-sm">
@@ -258,31 +260,29 @@ export const EmployeesPage: React.FC = () => {
               </tr>
             ) : (
               filtered.map((emp) => (
-                <tr key={emp.id} className="hover:bg-slate-50/80 transition-colors">
-                  <td className="py-3.5 px-4 font-semibold text-slate-900">
+                <tr key={emp.id} className="hover:bg-slate-50/70 transition-colors">
+                  <td className="py-3 px-4 font-semibold text-slate-900">
                     <div>{emp.full_name}</div>
                     <div className="text-xs font-normal text-slate-500">{emp.email}</div>
                   </td>
-                  <td className="py-3.5 px-4 font-mono text-xs text-slate-600">
-                    {emp.employee_id}
-                  </td>
-                  <td className="py-3.5 px-4 text-slate-700">{emp.department}</td>
-                  <td className="py-3.5 px-4 text-slate-700">{emp.designation}</td>
-                  <td className="py-3.5 px-4">
+                  <td className="py-3 px-4 font-mono text-xs text-slate-600">{emp.employee_id}</td>
+                  <td className="py-3 px-4 text-slate-700">{emp.department}</td>
+                  <td className="py-3 px-4 text-slate-700">{emp.designation}</td>
+                  <td className="py-3 px-4">
                     <Badge
                       variant="outline"
-                      className="bg-emerald-50 text-emerald-700 border-emerald-200"
+                      className="bg-emerald-50 text-emerald-700 border-emerald-200 text-[11px] font-medium"
                     >
                       Active
                     </Badge>
                   </td>
-                  <td className="py-3.5 px-4 text-right">
+                  <td className="py-3 px-4 text-right">
                     <Link
                       to={`/employees/${emp.id}`}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-teal-700 hover:text-teal-900 px-3 py-1.5 rounded-lg border border-teal-200 hover:bg-teal-50 min-h-[36px]"
+                      className="inline-flex items-center gap-1 text-xs font-medium text-slate-700 hover:text-blue-700 px-2.5 py-1.5 rounded-lg border border-slate-200 hover:border-blue-200 hover:bg-blue-50/50 min-h-[32px] transition-colors"
                     >
                       View Details
-                      <ChevronRight className="h-3.5 w-3.5" />
+                      <ChevronRight className="h-3 w-3 text-slate-400" />
                     </Link>
                   </td>
                 </tr>
@@ -372,14 +372,19 @@ export const EmployeesPage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="pt-3 flex items-center justify-end gap-2">
-                <Button type="button" variant="outline" onClick={() => setShowAddModal(false)}>
+              <div className="pt-3 flex items-center justify-end gap-2 border-t border-slate-100">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setShowAddModal(false)}
+                  className="text-xs h-10 px-4 rounded-lg border-slate-200 text-slate-700 hover:bg-slate-50"
+                >
                   Cancel
                 </Button>
                 <Button
                   type="submit"
                   disabled={saving}
-                  className="bg-teal-700 hover:bg-teal-800 text-white font-bold"
+                  className="bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs h-10 px-4 rounded-lg shadow-xs"
                 >
                   {saving ? "Saving..." : "Create Employee"}
                 </Button>
@@ -391,12 +396,12 @@ export const EmployeesPage: React.FC = () => {
 
       {/* CSV Import Modal */}
       {showCsvModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
-            <h2 className="text-xl font-bold text-slate-900">Bulk CSV Employee Import</h2>
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl max-w-lg w-full p-6 shadow-xl border border-slate-200 space-y-4">
+            <h2 className="text-lg font-semibold text-slate-900">Bulk CSV Employee Import</h2>
             <p className="text-xs text-slate-500">
               Paste CSV rows with header:{" "}
-              <code className="bg-slate-100 p-1 font-mono text-[11px]">
+              <code className="bg-slate-100 p-1 font-mono text-[11px] rounded">
                 full_name, email, employee_id, department, designation
               </code>
             </p>
@@ -405,18 +410,23 @@ export const EmployeesPage: React.FC = () => {
               value={csvText}
               onChange={(e) => setCsvText(e.target.value)}
               placeholder="full_name, email, employee_id, department, designation&#10;Alice Smith, alice@org.in, EMP-101, Nursing, Senior Nurse&#10;Bob Kumar, bob@org.in, EMP-102, Pharmacy, Pharmacist"
-              className="w-full p-3 font-mono text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:outline-none"
+              className="w-full p-3 font-mono text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none"
             />
-            {csvStatus && <div className="text-xs font-medium text-teal-800">{csvStatus}</div>}
+            {csvStatus && <div className="text-xs font-medium text-slate-800">{csvStatus}</div>}
 
-            <div className="flex items-center justify-end gap-2">
-              <Button type="button" variant="outline" onClick={() => setShowCsvModal(false)}>
+            <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-3">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setShowCsvModal(false)}
+                className="text-xs h-10 px-4 rounded-lg border-slate-200 text-slate-700 hover:bg-slate-50"
+              >
                 Close
               </Button>
               <Button
                 onClick={handleCsvImport}
                 disabled={saving || !csvText.trim()}
-                className="bg-teal-700 hover:bg-teal-800 text-white font-bold"
+                className="bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs h-10 px-4 rounded-lg shadow-xs"
               >
                 {saving ? "Importing..." : "Process Import"}
               </Button>

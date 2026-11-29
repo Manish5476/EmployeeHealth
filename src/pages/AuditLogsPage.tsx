@@ -99,8 +99,10 @@ export const AuditLogsPage: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
         <div>
-          <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
-            <FileText className="h-8 w-8 text-teal-600" />
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2.5">
+            <div className="h-8 w-8 rounded-lg bg-blue-50 flex items-center justify-center text-blue-600">
+              <FileText className="h-4 w-4" />
+            </div>
             Audit Ledger & Access Logs
           </h1>
           <p className="text-slate-500 text-sm mt-1">
@@ -110,33 +112,33 @@ export const AuditLogsPage: React.FC = () => {
 
         <Button
           onClick={exportToCsv}
-          className="bg-teal-700 hover:bg-teal-800 text-white min-h-[44px] flex items-center gap-2 font-bold text-xs"
+          className="bg-blue-600 hover:bg-blue-700 text-white min-h-[38px] flex items-center gap-2 font-medium text-xs rounded-lg shadow-xs"
         >
-          <Download className="h-4 w-4" /> Export CSV Log
+          <Download className="h-3.5 w-3.5" /> Export CSV Log
         </Button>
       </div>
 
       {/* Tabs */}
-      <div className="flex border-b border-slate-200 space-x-4">
+      <div className="flex border-b border-slate-200 space-x-2">
         <button
           onClick={() => setActiveTab("admin")}
-          className={`py-3 px-4 text-sm font-semibold border-b-2 min-h-[44px] flex items-center gap-2 ${
+          className={`py-2.5 px-3.5 text-xs font-medium border-b-2 min-h-[40px] flex items-center gap-2 transition-colors ${
             activeTab === "admin"
-              ? "border-teal-700 text-teal-800"
-              : "border-transparent text-slate-500 hover:text-slate-900"
+              ? "border-blue-600 text-blue-700 font-semibold"
+              : "border-transparent text-slate-500 hover:text-slate-900 hover:border-slate-300"
           }`}
         >
-          <ShieldCheck className="h-4 w-4" /> Admin Health Reads ({adminLogs.length})
+          <ShieldCheck className="h-3.5 w-3.5" /> Admin Health Reads ({adminLogs.length})
         </button>
         <button
           onClick={() => setActiveTab("qr")}
-          className={`py-3 px-4 text-sm font-semibold border-b-2 min-h-[44px] flex items-center gap-2 ${
+          className={`py-2.5 px-3.5 text-xs font-medium border-b-2 min-h-[40px] flex items-center gap-2 transition-colors ${
             activeTab === "qr"
-              ? "border-teal-700 text-teal-800"
-              : "border-transparent text-slate-500 hover:text-slate-900"
+              ? "border-blue-600 text-blue-700 font-semibold"
+              : "border-transparent text-slate-500 hover:text-slate-900 hover:border-slate-300"
           }`}
         >
-          <Activity className="h-4 w-4" /> Public QR Emergency Scans ({qrLogs.length})
+          <Activity className="h-3.5 w-3.5" /> Emergency QR Scans ({qrLogs.length})
         </button>
       </div>
 

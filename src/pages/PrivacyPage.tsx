@@ -265,7 +265,7 @@ export const PrivacyPage: React.FC = () => {
           <Button
             onClick={handleExportData}
             disabled={exporting}
-            className="bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs min-h-[44px] flex items-center gap-1.5"
+            className="bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs min-h-[38px] flex items-center gap-1.5 rounded-lg shadow-xs"
           >
             <Download className="h-4 w-4" />
             <span>{exporting ? "Compiling Archive..." : "Export My Data (JSON)"}</span>

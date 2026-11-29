@@ -83,7 +83,7 @@ export const ClaimProfilePage: React.FC = () => {
           <Button
             onClick={handleClaim}
             disabled={claiming || !user}
-            className="w-full bg-teal-700 hover:bg-teal-800 text-white font-bold min-h-[48px] shadow-sm flex items-center justify-center gap-2"
+            className="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium min-h-[40px] shadow-xs flex items-center justify-center gap-2 rounded-lg text-sm"
           >
             <UserCheck className="h-5 w-5" />
             <span>{claiming ? "Verifying & Linking Profile..." : "Claim Employee Profile"}</span>

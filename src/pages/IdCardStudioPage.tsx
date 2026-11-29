@@ -277,19 +277,23 @@ export const IdCardStudioPage: React.FC = () => {
 
         {/* DPI Toggle & Export Tools */}
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center rounded-lg border border-slate-300 p-1 bg-white text-xs">
+          <div className="flex items-center rounded-lg border border-slate-200 p-0.5 bg-slate-50 text-xs">
             <button
               onClick={() => setDpiOption(300)}
-              className={`px-2.5 py-1 rounded font-medium ${
-                dpiOption === 300 ? "bg-teal-700 text-white" : "text-slate-600 hover:text-slate-900"
+              className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
+                dpiOption === 300
+                  ? "bg-white text-slate-900 shadow-2xs font-semibold"
+                  : "text-slate-600 hover:text-slate-900"
               }`}
             >
               300 DPI
             </button>
             <button
               onClick={() => setDpiOption(600)}
-              className={`px-2.5 py-1 rounded font-medium ${
-                dpiOption === 600 ? "bg-teal-700 text-white" : "text-slate-600 hover:text-slate-900"
+              className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
+                dpiOption === 600
+                  ? "bg-white text-slate-900 shadow-2xs font-semibold"
+                  : "text-slate-600 hover:text-slate-900"
               }`}
             >
               600 DPI
@@ -299,26 +303,27 @@ export const IdCardStudioPage: React.FC = () => {
           <Button
             variant="outline"
             onClick={() => exportCardAsPng("front")}
-            className="text-xs min-h-[44px] flex items-center gap-1.5"
+            className="text-xs min-h-[38px] flex items-center gap-1.5 border-slate-200 text-slate-700 hover:bg-slate-50 font-medium rounded-lg"
           >
-            <Download className="h-4 w-4" /> Export Front PNG
+            <Download className="h-4 w-4 text-slate-400" /> Export Front PNG
           </Button>
           <Button
             variant="outline"
             onClick={() => exportCardAsPng("back")}
-            className="text-xs min-h-[44px] flex items-center gap-1.5"
+            className="text-xs min-h-[38px] flex items-center gap-1.5 border-slate-200 text-slate-700 hover:bg-slate-50 font-medium rounded-lg"
           >
-            <Download className="h-4 w-4" /> Export Back PNG
+            <Download className="h-4 w-4 text-slate-400" /> Export Back PNG
           </Button>
           <Button
+            variant="outline"
             onClick={() => handlePrint("single")}
-            className="bg-slate-900 hover:bg-slate-800 text-white text-xs min-h-[44px] flex items-center gap-1.5"
+            className="border-slate-200 text-slate-700 hover:bg-slate-50 text-xs min-h-[38px] flex items-center gap-1.5 font-medium rounded-lg"
           >
-            <Printer className="h-4 w-4" /> Print Card (Bleed)
+            <Printer className="h-4 w-4 text-slate-400" /> Print Card (Bleed)
           </Button>
           <Button
             onClick={() => handlePrint("10up")}
-            className="bg-teal-700 hover:bg-teal-800 text-white text-xs min-h-[44px] flex items-center gap-1.5"
+            className="bg-blue-600 hover:bg-blue-700 text-white text-xs min-h-[38px] flex items-center gap-1.5 rounded-lg shadow-xs font-medium"
           >
             <Printer className="h-4 w-4" /> 10-Up A4 Sheet
           </Button>
@@ -326,8 +331,8 @@ export const IdCardStudioPage: React.FC = () => {
       </div>
 
       {statusMessage && (
-        <div className="p-4 rounded-xl bg-teal-50 border border-teal-200 text-teal-900 text-sm font-medium flex items-center gap-2">
-          <CheckCircle2 className="h-5 w-5 text-teal-600 flex-shrink-0" />
+        <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-sm font-medium flex items-center gap-2">
+          <CheckCircle2 className="h-5 w-5 text-emerald-600 flex-shrink-0" />
           <span>{statusMessage}</span>
         </div>
       )}
@@ -397,7 +402,7 @@ export const IdCardStudioPage: React.FC = () => {
             <Button
               onClick={handleIssueToken}
               disabled={!selectedEmp || issuing}
-              className="w-full bg-teal-600 hover:bg-teal-700 text-white min-h-[48px] font-bold flex items-center justify-center gap-2 shadow-sm"
+              className="w-full bg-blue-600 hover:bg-blue-700 text-white min-h-[42px] font-medium flex items-center justify-center gap-2 shadow-xs rounded-lg transition-colors text-sm"
             >
               <RefreshCw className={`h-4 w-4 ${issuing ? "animate-spin" : ""}`} />
               <span>{rawToken ? "Reissue & Invalidate Token" : "Issue New QR Card Token"}</span>

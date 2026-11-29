@@ -126,7 +126,7 @@ export const SettingsPage: React.FC = () => {
         <div className="flex justify-end pt-2">
           <Button
             type="submit"
-            className="bg-teal-700 hover:bg-teal-800 text-white font-bold min-h-[44px] flex items-center gap-2"
+            className="bg-blue-600 hover:bg-blue-700 text-white font-medium min-h-[38px] text-xs flex items-center gap-2 rounded-lg shadow-xs"
           >
             <Save className="h-4 w-4" /> Save Organization Settings
           </Button>

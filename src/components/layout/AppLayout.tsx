@@ -101,41 +101,77 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
     switch (role) {
       case "super_admin":
         return (
-          <Badge className="bg-purple-600 text-white hover:bg-purple-700">
+          <Badge
+            variant="outline"
+            className="bg-slate-100 text-slate-800 border-slate-300 font-semibold text-[11px] px-2 py-0.5"
+          >
             Platform Super Admin
           </Badge>
         );
       case "admin":
       case "org_admin":
         return (
-          <Badge className="bg-teal-600 text-white hover:bg-teal-700">Org Administrator</Badge>
+          <Badge
+            variant="outline"
+            className="bg-blue-50 text-blue-700 border-blue-200 font-semibold text-[11px] px-2 py-0.5"
+          >
+            Org Administrator
+          </Badge>
         );
       case "hr":
         return (
-          <Badge className="bg-emerald-600 text-white hover:bg-emerald-700">HR Operations</Badge>
+          <Badge
+            variant="outline"
+            className="bg-emerald-50 text-emerald-700 border-emerald-200 font-semibold text-[11px] px-2 py-0.5"
+          >
+            HR Operations
+          </Badge>
         );
       case "hospital_viewer":
-        return <Badge className="bg-amber-600 text-white hover:bg-amber-700">Hospital Staff</Badge>;
+        return (
+          <Badge
+            variant="outline"
+            className="bg-amber-50 text-amber-800 border-amber-200 font-semibold text-[11px] px-2 py-0.5"
+          >
+            Hospital Staff
+          </Badge>
+        );
       default:
-        return <Badge className="bg-slate-700 text-white hover:bg-slate-800">Employee</Badge>;
+        return (
+          <Badge
+            variant="outline"
+            className="bg-slate-50 text-slate-600 border-slate-200 font-medium text-[11px] px-2 py-0.5"
+          >
+            Employee
+          </Badge>
+        );
     }
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900 font-sans">
+    <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-slate-900 font-sans antialiased">
       {/* Top Clinical Navigation Bar */}
-      <header className="sticky top-0 z-40 bg-teal-950 text-white border-b border-teal-800 shadow-sm">
+      <header className="sticky top-0 z-40 bg-white text-slate-900 border-b border-slate-200 shadow-[0_1px_2px_0_rgba(0,0,0,0.03)]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <Link
               to="/"
-              className="flex items-center gap-2 font-bold text-xl tracking-tight text-white focus:outline-none focus:ring-2 focus:ring-teal-400 rounded-md p-1"
+              className="flex items-center gap-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500 rounded-lg p-1 group"
             >
-              <Activity className="h-6 w-6 text-teal-400" />
-              <span>MediCard</span>
+              <div className="h-9 w-9 rounded-lg bg-blue-600 flex items-center justify-center text-white shadow-xs group-hover:bg-blue-700 transition-colors">
+                <HeartPulse className="h-5 w-5" />
+              </div>
+              <div className="flex flex-col">
+                <span className="font-bold text-lg tracking-tight text-slate-900 leading-none">
+                  MediCard
+                </span>
+                <span className="text-[10px] uppercase font-semibold tracking-wider text-slate-600 leading-tight">
+                  Clinical & ID System
+                </span>
+              </div>
             </Link>
-            <span className="hidden md:inline-block text-xs font-medium px-2 py-0.5 rounded bg-teal-900/80 text-teal-300 border border-teal-700">
-              Health & ID Management
+            <span className="hidden md:inline-block text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200/80">
+              Enterprise Portal
             </span>
           </div>
 
@@ -144,17 +180,17 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
             {user ? (
               <div className="flex items-center gap-2 sm:gap-4">
                 <div className="hidden sm:flex flex-col items-end text-xs">
-                  <span className="font-semibold text-slate-200">{user.email}</span>
+                  <span className="font-medium text-slate-700">{user.email}</span>
                   <div className="mt-0.5">{getRoleBadge()}</div>
                 </div>
                 <Button
                   variant="outline"
                   size="sm"
                   onClick={() => signOut()}
-                  className="bg-transparent border-teal-700 text-teal-100 hover:bg-teal-900 hover:text-white min-h-[44px] min-w-[44px] flex items-center gap-1.5 focus:ring-2 focus:ring-teal-400"
+                  className="bg-white border-slate-200 text-slate-700 hover:bg-slate-100 hover:text-slate-900 min-h-[38px] flex items-center gap-1.5 focus:ring-2 focus:ring-blue-500 shadow-2xs text-xs font-medium"
                   aria-label="Sign out"
                 >
-                  <LogOut className="h-4 w-4" />
+                  <LogOut className="h-3.5 w-3.5 text-slate-500" />
                   <span className="hidden sm:inline">Sign Out</span>
                 </Button>
               </div>
@@ -162,9 +198,9 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
               <div className="flex items-center gap-2">
                 <Link to="/login">
                   <Button
-                    variant="outline"
+                    variant="ghost"
                     size="sm"
-                    className="bg-transparent border-teal-600 text-teal-100 hover:bg-teal-900 min-h-[44px]"
+                    className="text-slate-600 hover:text-slate-900 hover:bg-slate-100 min-h-[38px] text-xs font-medium"
                   >
                     Sign In
                   </Button>
@@ -172,7 +208,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
                 <Link to="/signup">
                   <Button
                     size="sm"
-                    className="bg-teal-500 hover:bg-teal-400 text-teal-950 font-semibold min-h-[44px]"
+                    className="bg-blue-600 hover:bg-blue-700 text-white min-h-[38px] text-xs font-medium shadow-xs"
                   >
                     Register
                   </Button>
@@ -183,17 +219,17 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
             {/* Mobile menu toggle */}
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="md:hidden p-2 text-teal-200 hover:text-white focus:outline-none focus:ring-2 focus:ring-teal-400 rounded-md min-h-[44px] min-w-[44px] flex items-center justify-center"
+              className="md:hidden p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 rounded-lg min-h-[44px] min-w-[44px] flex items-center justify-center transition-colors"
               aria-label="Toggle navigation menu"
             >
-              {mobileMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
+              {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
           </div>
         </div>
 
         {/* Sub-header Navigation on Desktop */}
         {user && (
-          <nav className="hidden md:flex border-t border-teal-900/60 bg-teal-900/40 px-4 sm:px-6 lg:px-8">
+          <nav className="hidden md:flex border-t border-slate-100 bg-slate-50/80 px-4 sm:px-6 lg:px-8">
             <div className="max-w-7xl mx-auto flex gap-1 py-1.5 overflow-x-auto w-full">
               {filteredNav.map((item) => {
                 const Icon = item.icon;
@@ -204,13 +240,13 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
                   <Link
                     key={item.href}
                     to={item.href}
-                    className={`flex items-center gap-2 px-3.5 py-2 text-sm font-medium rounded-md transition-colors min-h-[44px] focus:outline-none focus:ring-2 focus:ring-teal-400 ${
+                    className={`flex items-center gap-2 px-3 py-1.5 text-xs font-medium rounded-lg transition-all min-h-[36px] focus:outline-none focus:ring-2 focus:ring-blue-500 ${
                       active
-                        ? "bg-teal-800 text-white shadow-sm font-semibold"
-                        : "text-teal-200 hover:bg-teal-900 hover:text-white"
+                        ? "bg-white text-blue-700 shadow-2xs font-semibold border border-slate-200"
+                        : "text-slate-600 hover:text-slate-900 hover:bg-slate-200/60"
                     }`}
                   >
-                    <Icon className="h-4 w-4" />
+                    <Icon className={`h-4 w-4 ${active ? "text-blue-600" : "text-slate-400"}`} />
                     <span>{item.label}</span>
                   </Link>
                 );
@@ -221,9 +257,9 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
 
         {/* Mobile Navigation Drawer */}
         {mobileMenuOpen && user && (
-          <div className="md:hidden border-t border-teal-800 bg-teal-950 px-4 pt-2 pb-4 space-y-1">
-            <div className="py-2 mb-2 border-b border-teal-900 flex items-center justify-between">
-              <span className="text-xs text-teal-300 font-mono truncate max-w-[200px]">
+          <div className="md:hidden border-t border-slate-200 bg-white px-4 pt-3 pb-5 space-y-1 shadow-lg">
+            <div className="py-2 mb-2 border-b border-slate-100 flex items-center justify-between">
+              <span className="text-xs text-slate-600 font-mono truncate max-w-[200px]">
                 {user.email}
               </span>
               <div>{getRoleBadge()}</div>
@@ -236,13 +272,13 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
                   key={item.href}
                   to={item.href}
                   onClick={() => setMobileMenuOpen(false)}
-                  className={`flex items-center gap-3 px-3 py-3 rounded-md text-base font-medium min-h-[44px] ${
+                  className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium min-h-[44px] transition-colors ${
                     active
-                      ? "bg-teal-800 text-white"
-                      : "text-teal-200 hover:bg-teal-900 hover:text-white"
+                      ? "bg-blue-50 text-blue-700 font-semibold"
+                      : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
                   }`}
                 >
-                  <Icon className="h-5 w-5" />
+                  <Icon className={`h-4 w-4 ${active ? "text-blue-600" : "text-slate-400"}`} />
                   <span>{item.label}</span>
                 </Link>
               );

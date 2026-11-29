@@ -203,8 +203,10 @@ export const PermissionsPage: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
         <div>
-          <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
-            <KeyRound className="h-8 w-8 text-teal-600" />
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2.5">
+            <div className="h-8 w-8 rounded-lg bg-blue-50 flex items-center justify-center text-blue-600">
+              <KeyRound className="h-4 w-4" />
+            </div>
             Permissions Matrix & Visibility Ceiling
           </h1>
           <p className="text-slate-500 text-sm mt-1">
@@ -216,40 +218,40 @@ export const PermissionsPage: React.FC = () => {
         <Button
           onClick={handleSaveGrants}
           disabled={saving}
-          className="bg-teal-700 hover:bg-teal-800 text-white min-h-[44px] flex items-center gap-2 font-bold"
+          className="bg-blue-600 hover:bg-blue-700 text-white min-h-[38px] flex items-center gap-2 font-medium text-xs rounded-lg shadow-xs"
         >
-          <Save className="h-4 w-4" />
+          <Save className="h-3.5 w-3.5" />
           <span>{saving ? "Saving Changes..." : "Save Matrix Settings"}</span>
         </Button>
       </div>
 
       {saveMessage && (
-        <div className="p-4 rounded-xl bg-teal-50 border border-teal-200 text-teal-900 text-sm font-medium">
+        <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-sm font-medium">
           {saveMessage}
         </div>
       )}
 
       {/* Tabs */}
-      <div className="flex border-b border-slate-200 space-x-4">
+      <div className="flex border-b border-slate-200 space-x-2">
         <button
           onClick={() => setActiveTab("grants")}
-          className={`py-3 px-4 text-sm font-semibold border-b-2 min-h-[44px] flex items-center gap-2 ${
+          className={`py-2.5 px-3.5 text-xs font-medium border-b-2 min-h-[40px] flex items-center gap-2 transition-colors ${
             activeTab === "grants"
-              ? "border-teal-700 text-teal-800"
-              : "border-transparent text-slate-500 hover:text-slate-900"
+              ? "border-blue-600 text-blue-700 font-semibold"
+              : "border-transparent text-slate-500 hover:text-slate-900 hover:border-slate-300"
           }`}
         >
-          <User className="h-4 w-4" /> Section Edit Grants
+          <User className="h-3.5 w-3.5" /> Section Edit Grants
         </button>
         <button
           onClick={() => setActiveTab("visibility")}
-          className={`py-3 px-4 text-sm font-semibold border-b-2 min-h-[44px] flex items-center gap-2 ${
+          className={`py-2.5 px-3.5 text-xs font-medium border-b-2 min-h-[40px] flex items-center gap-2 transition-colors ${
             activeTab === "visibility"
-              ? "border-teal-700 text-teal-800"
-              : "border-transparent text-slate-500 hover:text-slate-900"
+              ? "border-blue-600 text-blue-700 font-semibold"
+              : "border-transparent text-slate-500 hover:text-slate-900 hover:border-slate-300"
           }`}
         >
-          <ShieldCheck className="h-4 w-4" /> Public QR Visibility Ceiling
+          <ShieldCheck className="h-3.5 w-3.5" /> Public QR Visibility Ceiling
         </button>
       </div>
 

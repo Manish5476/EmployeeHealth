@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Activity, Lock, Mail, ShieldCheck, ArrowRight, AlertCircle, Building } from "lucide-react";
+import { HeartPulse, Lock, Mail, ShieldCheck, ArrowRight, AlertCircle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -43,12 +43,12 @@ export const SignupPage: React.FC = () => {
 
   return (
     <div className="min-h-[80vh] flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-md w-full bg-white rounded-3xl border border-slate-200 p-8 shadow-xl space-y-6">
-        <div className="text-center space-y-2">
-          <div className="inline-flex p-3 rounded-2xl bg-teal-50 text-teal-600 mb-2">
-            <Activity className="h-8 w-8" />
+      <div className="max-w-md w-full bg-white rounded-2xl border border-slate-200 p-8 shadow-xs space-y-6">
+        <div className="text-center space-y-1.5">
+          <div className="inline-flex p-3 rounded-xl bg-blue-50 text-blue-600 mb-2 shadow-2xs">
+            <HeartPulse className="h-7 w-7" />
           </div>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight">
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
             Create MediCard Account
           </h1>
           <p className="text-xs text-slate-500">
@@ -57,24 +57,24 @@ export const SignupPage: React.FC = () => {
         </div>
 
         {error && (
-          <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-800 text-xs flex items-center gap-2">
+          <div className="p-3 bg-rose-50 border border-rose-200 rounded-lg text-rose-800 text-xs flex items-center gap-2">
             <AlertCircle className="h-4 w-4 flex-shrink-0 text-rose-600" />
             <span>{error}</span>
           </div>
         )}
 
         {success ? (
-          <div className="p-6 bg-teal-50 border border-teal-200 rounded-2xl text-teal-900 text-center space-y-3">
-            <ShieldCheck className="h-10 w-10 text-teal-600 mx-auto" />
+          <div className="p-6 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 text-center space-y-3">
+            <ShieldCheck className="h-10 w-10 text-emerald-600 mx-auto" />
             <h3 className="font-bold text-base">Verification Email Sent</h3>
-            <p className="text-xs text-teal-700 leading-relaxed">
+            <p className="text-xs text-slate-600 leading-relaxed">
               We have sent a confirmation link to{" "}
-              <span className="font-mono font-bold">{email}</span>. Please verify your email to
-              complete registration and claim your employee profile.
+              <span className="font-mono font-bold text-slate-900">{email}</span>. Please verify
+              your email to complete registration and claim your employee profile.
             </p>
             <div className="pt-2">
               <Link to="/login">
-                <Button className="w-full bg-teal-700 hover:bg-teal-800 text-white min-h-[44px]">
+                <Button className="w-full bg-blue-600 hover:bg-blue-700 text-white h-10 rounded-lg text-xs font-medium shadow-xs">
                   Proceed to Sign In
                 </Button>
               </Link>
@@ -83,35 +83,35 @@ export const SignupPage: React.FC = () => {
         ) : (
           <form onSubmit={handleSignup} className="space-y-4">
             <div>
-              <label className="text-xs font-bold text-slate-700 block mb-1">
+              <label className="text-xs font-medium text-slate-700 block mb-1">
                 Official Email Address *
               </label>
               <div className="relative">
-                <Mail className="h-4 w-4 absolute left-3 top-3.5 text-slate-400" />
+                <Mail className="h-4 w-4 absolute left-3 top-3 text-slate-400" />
                 <Input
                   type="email"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="name@organization.org"
-                  className="pl-9 min-h-[44px]"
+                  className="pl-9 h-10 border-slate-200 rounded-lg text-sm"
                 />
               </div>
             </div>
 
             <div>
-              <label className="text-xs font-bold text-slate-700 block mb-1">
+              <label className="text-xs font-medium text-slate-700 block mb-1">
                 Create Secure Password *
               </label>
               <div className="relative">
-                <Lock className="h-4 w-4 absolute left-3 top-3.5 text-slate-400" />
+                <Lock className="h-4 w-4 absolute left-3 top-3 text-slate-400" />
                 <Input
                   type="password"
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="At least 8 characters"
-                  className="pl-9 min-h-[44px]"
+                  className="pl-9 h-10 border-slate-200 rounded-lg text-sm"
                 />
               </div>
             </div>
@@ -124,9 +124,9 @@ export const SignupPage: React.FC = () => {
                   required
                   checked={dpdpConsent}
                   onChange={(e) => setDpdpConsent(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 text-teal-600 rounded cursor-pointer flex-shrink-0"
+                  className="mt-0.5 h-4 w-4 text-blue-600 rounded cursor-pointer flex-shrink-0"
                 />
-                <span className="text-slate-700 leading-relaxed">
+                <span className="text-slate-600 leading-relaxed text-[11px]">
                   I consent to the collection and processing of my emergency medical indicators
                   (blood group, allergies, emergency contacts) strictly for workplace safety and
                   acute medical response under DPDP Act 2023.
@@ -137,7 +137,7 @@ export const SignupPage: React.FC = () => {
             <Button
               type="submit"
               disabled={loading || !dpdpConsent}
-              className="w-full bg-teal-700 hover:bg-teal-800 text-white font-bold min-h-[48px] shadow-sm flex items-center justify-center gap-2"
+              className="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium h-10 rounded-lg shadow-xs flex items-center justify-center gap-2 text-sm transition-colors"
             >
               <span>{loading ? "Registering..." : "Create Account & Consent"}</span>
               <ArrowRight className="h-4 w-4" />
@@ -147,7 +147,7 @@ export const SignupPage: React.FC = () => {
 
         <div className="text-center text-xs text-slate-500 pt-2 border-t border-slate-100">
           Already registered?{" "}
-          <Link to="/login" className="font-bold text-teal-700 hover:text-teal-900 underline">
+          <Link to="/login" className="font-semibold text-blue-600 hover:text-blue-800">
             Sign In here
           </Link>
         </div>

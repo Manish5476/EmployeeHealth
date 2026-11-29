@@ -534,16 +534,25 @@ export const EmployeeDetailPage: React.FC = () => {
       )}
 
       {/* Hero Header Card */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm flex flex-col sm:flex-row items-center sm:items-start gap-6">
-        <div className="w-20 h-20 rounded-2xl bg-teal-900 text-teal-100 flex items-center justify-center font-bold text-2xl shadow-md">
+      <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-2xs flex flex-col sm:flex-row items-center sm:items-start gap-5">
+        <div className="w-16 h-16 rounded-xl bg-slate-100 border border-slate-200 text-slate-700 flex items-center justify-center font-bold text-xl shadow-2xs">
           {employee.full_name?.slice(0, 2).toUpperCase()}
         </div>
         <div className="flex-1 text-center sm:text-left space-y-1">
           <div className="flex items-center gap-2 justify-center sm:justify-start">
-            <h1 className="text-2xl font-extrabold text-slate-900">{employee.full_name}</h1>
-            {isSelf && <Badge className="bg-teal-700 text-white text-xs">My Profile</Badge>}
+            <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
+              {employee.full_name}
+            </h1>
+            {isSelf && (
+              <Badge
+                variant="outline"
+                className="bg-blue-50 text-blue-700 border-blue-200 text-[11px] font-semibold"
+              >
+                My Profile
+              </Badge>
+            )}
           </div>
-          <p className="text-teal-600 font-medium text-sm">
+          <p className="text-slate-600 font-medium text-sm">
             {employee.designation} • {employee.department}
           </p>
           <p className="text-slate-500 text-xs font-mono">{employee.email}</p>
@@ -552,7 +561,7 @@ export const EmployeeDetailPage: React.FC = () => {
           <Link to="/cards">
             <Button
               size="sm"
-              className="bg-teal-700 hover:bg-teal-800 text-white min-h-[44px] flex items-center gap-2"
+              className="bg-blue-600 hover:bg-blue-700 text-white min-h-[38px] flex items-center gap-2 font-medium shadow-xs text-xs rounded-lg"
             >
               <CreditCard className="h-4 w-4" /> Issue / Reissue ID Card
             </Button>
@@ -564,43 +573,43 @@ export const EmployeeDetailPage: React.FC = () => {
       <div className="flex border-b border-slate-200 space-x-2 overflow-x-auto">
         <button
           onClick={() => setActiveTab("profile")}
-          className={`py-3 px-4 text-sm font-semibold border-b-2 min-h-[44px] flex items-center gap-2 ${
+          className={`py-2.5 px-3.5 text-xs font-medium border-b-2 min-h-[40px] flex items-center gap-2 transition-colors ${
             activeTab === "profile"
-              ? "border-teal-700 text-teal-800"
-              : "border-transparent text-slate-500 hover:text-slate-900"
+              ? "border-blue-600 text-blue-700 font-semibold"
+              : "border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300"
           }`}
         >
-          <User className="h-4 w-4" /> Profile Details
+          <User className="h-3.5 w-3.5" /> Profile Details
         </button>
         <button
           onClick={() => setActiveTab("health")}
-          className={`py-3 px-4 text-sm font-semibold border-b-2 min-h-[44px] flex items-center gap-2 ${
+          className={`py-2.5 px-3.5 text-xs font-medium border-b-2 min-h-[40px] flex items-center gap-2 transition-colors ${
             activeTab === "health"
-              ? "border-teal-700 text-teal-800"
-              : "border-transparent text-slate-500 hover:text-slate-900"
+              ? "border-blue-600 text-blue-700 font-semibold"
+              : "border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300"
           }`}
         >
-          <HeartPulse className="h-4 w-4 text-rose-500" /> Health & Emergency Profile
+          <HeartPulse className="h-3.5 w-3.5 text-rose-500" /> Health & Emergency Profile
         </button>
         <button
           onClick={() => setActiveTab("family")}
-          className={`py-3 px-4 text-sm font-semibold border-b-2 min-h-[44px] flex items-center gap-2 ${
+          className={`py-2.5 px-3.5 text-xs font-medium border-b-2 min-h-[40px] flex items-center gap-2 transition-colors ${
             activeTab === "family"
-              ? "border-teal-700 text-teal-800"
-              : "border-transparent text-slate-500 hover:text-slate-900"
+              ? "border-blue-600 text-blue-700 font-semibold"
+              : "border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300"
           }`}
         >
-          <Users className="h-4 w-4 text-teal-600" /> Family Dependents ({familyMembers.length})
+          <Users className="h-3.5 w-3.5" /> Family Dependents ({familyMembers.length})
         </button>
         <button
           onClick={() => setActiveTab("history")}
-          className={`py-3 px-4 text-sm font-semibold border-b-2 min-h-[44px] flex items-center gap-2 ${
+          className={`py-2.5 px-3.5 text-xs font-medium border-b-2 min-h-[40px] flex items-center gap-2 transition-colors ${
             activeTab === "history"
-              ? "border-teal-700 text-teal-800"
-              : "border-transparent text-slate-500 hover:text-slate-900"
+              ? "border-blue-600 text-blue-700 font-semibold"
+              : "border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300"
           }`}
         >
-          <History className="h-4 w-4" /> Audit History
+          <History className="h-3.5 w-3.5" /> Audit History
         </button>
       </div>
 
@@ -671,7 +680,7 @@ export const EmployeeDetailPage: React.FC = () => {
               <Button
                 onClick={handleUnlockHealth}
                 disabled={loggingAccess}
-                className="w-full bg-rose-700 hover:bg-rose-800 text-white min-h-[44px] font-bold"
+                className="w-full bg-slate-900 hover:bg-slate-800 text-white min-h-[40px] font-medium rounded-lg shadow-xs"
               >
                 {loggingAccess ? "Auditing & Unlocking..." : "Log Clinical Access & View Records"}
               </Button>
@@ -679,9 +688,9 @@ export const EmployeeDetailPage: React.FC = () => {
           ) : (
             <div className="space-y-6">
               {/* Blood Group Header Card */}
-              <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm flex items-center justify-between">
+              <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs flex items-center justify-between">
                 <div>
-                  <h3 className="text-base font-bold text-slate-900">
+                  <h3 className="text-base font-semibold text-slate-900">
                     Primary Medical Identifiers
                   </h3>
                   <p className="text-xs text-slate-500">Core emergency triage information</p>
@@ -691,7 +700,10 @@ export const EmployeeDetailPage: React.FC = () => {
                     <span className="text-[10px] text-slate-400 uppercase font-bold block">
                       Blood Type
                     </span>
-                    <Badge className="bg-rose-600 text-white text-base font-black px-3 py-1">
+                    <Badge
+                      variant="outline"
+                      className="bg-rose-50 text-rose-700 border-rose-200 text-sm font-bold px-2.5 py-0.5 rounded-md"
+                    >
                       {healthData.profile?.blood_group || "O+"}
                     </Badge>
                   </div>
@@ -700,7 +712,7 @@ export const EmployeeDetailPage: React.FC = () => {
                       size="sm"
                       variant="outline"
                       onClick={() => setShowBloodGroupModal(true)}
-                      className="text-xs"
+                      className="text-xs h-8 border-slate-200 text-slate-700 hover:bg-slate-50"
                     >
                       Change
                     </Button>
@@ -709,17 +721,22 @@ export const EmployeeDetailPage: React.FC = () => {
               </div>
 
               {/* Allergies Section */}
-              <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
-                <div className="flex items-center justify-between border-b pb-3">
+              <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs space-y-4">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                   <div className="flex items-center gap-2">
-                    <AlertTriangle className="h-5 w-5 text-rose-600" />
-                    <h3 className="font-bold text-slate-900">Allergies & Severe Reactions</h3>
+                    <div className="h-7 w-7 rounded-md bg-rose-50 flex items-center justify-center text-rose-600">
+                      <AlertTriangle className="h-4 w-4" />
+                    </div>
+                    <h3 className="font-semibold text-slate-900 text-sm">
+                      Allergies & Severe Reactions
+                    </h3>
                   </div>
                   {canEditAny && (
                     <Button
                       size="sm"
+                      variant="outline"
                       onClick={() => setShowAddAllergyModal(true)}
-                      className="bg-rose-700 hover:bg-rose-800 text-white text-xs min-h-[36px]"
+                      className="border-slate-200 text-slate-700 hover:bg-slate-50 text-xs h-8"
                     >
                       <Plus className="h-3.5 w-3.5 mr-1" /> Add Allergy
                     </Button>
@@ -733,15 +750,20 @@ export const EmployeeDetailPage: React.FC = () => {
                     {healthData.allergies.map((alg) => (
                       <div
                         key={alg.id}
-                        className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs space-y-1"
+                        className="p-3 bg-slate-50/80 border border-slate-200/80 rounded-lg text-xs space-y-1"
                       >
                         <div className="flex items-center justify-between">
-                          <span className="font-bold text-rose-950 text-sm">{alg.allergen}</span>
-                          <Badge className="bg-rose-700 text-white text-[10px] uppercase">
+                          <span className="font-semibold text-slate-900 text-sm">
+                            {alg.allergen}
+                          </span>
+                          <Badge
+                            variant="outline"
+                            className="bg-rose-50 text-rose-700 border-rose-200 text-[10px] uppercase font-semibold"
+                          >
                             {alg.severity || "moderate"}
                           </Badge>
                         </div>
-                        {alg.reaction && <p className="text-rose-800">Reaction: {alg.reaction}</p>}
+                        {alg.reaction && <p className="text-slate-600">Reaction: {alg.reaction}</p>}
                       </div>
                     ))}
                   </div>
@@ -749,17 +771,22 @@ export const EmployeeDetailPage: React.FC = () => {
               </div>
 
               {/* Conditions Section */}
-              <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
-                <div className="flex items-center justify-between border-b pb-3">
+              <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs space-y-4">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                   <div className="flex items-center gap-2">
-                    <HeartPulse className="h-5 w-5 text-amber-600" />
-                    <h3 className="font-bold text-slate-900">Diagnosed Medical Conditions</h3>
+                    <div className="h-7 w-7 rounded-md bg-amber-50 flex items-center justify-center text-amber-600">
+                      <HeartPulse className="h-4 w-4" />
+                    </div>
+                    <h3 className="font-semibold text-slate-900 text-sm">
+                      Diagnosed Medical Conditions
+                    </h3>
                   </div>
                   {canEditAny && (
                     <Button
                       size="sm"
+                      variant="outline"
                       onClick={() => setShowAddConditionModal(true)}
-                      className="bg-amber-600 hover:bg-amber-700 text-white text-xs min-h-[36px]"
+                      className="border-slate-200 text-slate-700 hover:bg-slate-50 text-xs h-8"
                     >
                       <Plus className="h-3.5 w-3.5 mr-1" /> Add Condition
                     </Button>
@@ -773,19 +800,19 @@ export const EmployeeDetailPage: React.FC = () => {
                     {healthData.conditions.map((cond) => (
                       <div
                         key={cond.id}
-                        className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs space-y-1"
+                        className="p-3 bg-slate-50/80 border border-slate-200/80 rounded-lg text-xs space-y-1"
                       >
                         <div className="flex items-center justify-between">
-                          <span className="font-bold text-amber-950 text-sm">
+                          <span className="font-semibold text-slate-900 text-sm">
                             {cond.condition_name}
                           </span>
                           {cond.diagnosis_date && (
-                            <span className="text-[11px] text-amber-800 font-mono flex items-center gap-1">
+                            <span className="text-[11px] text-slate-500 font-mono flex items-center gap-1">
                               <Calendar className="h-3 w-3" /> {cond.diagnosis_date}
                             </span>
                           )}
                         </div>
-                        {cond.notes && <p className="text-amber-900">{cond.notes}</p>}
+                        {cond.notes && <p className="text-slate-600">{cond.notes}</p>}
                       </div>
                     ))}
                   </div>
@@ -793,17 +820,22 @@ export const EmployeeDetailPage: React.FC = () => {
               </div>
 
               {/* Medications Section */}
-              <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
-                <div className="flex items-center justify-between border-b pb-3">
+              <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs space-y-4">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                   <div className="flex items-center gap-2">
-                    <Pill className="h-5 w-5 text-teal-600" />
-                    <h3 className="font-bold text-slate-900">Current Regular Medications</h3>
+                    <div className="h-7 w-7 rounded-md bg-blue-50 flex items-center justify-center text-blue-600">
+                      <Pill className="h-4 w-4" />
+                    </div>
+                    <h3 className="font-semibold text-slate-900 text-sm">
+                      Current Regular Medications
+                    </h3>
                   </div>
                   {canEditAny && (
                     <Button
                       size="sm"
+                      variant="outline"
                       onClick={() => setShowAddMedicationModal(true)}
-                      className="bg-teal-700 hover:bg-teal-800 text-white text-xs min-h-[36px]"
+                      className="border-slate-200 text-slate-700 hover:bg-slate-50 text-xs h-8"
                     >
                       <Plus className="h-3.5 w-3.5 mr-1" /> Add Medication
                     </Button>
@@ -817,9 +849,9 @@ export const EmployeeDetailPage: React.FC = () => {
                     {healthData.medications.map((med) => (
                       <div
                         key={med.id}
-                        className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs"
+                        className="p-3 bg-slate-50/80 border border-slate-200/80 rounded-lg text-xs"
                       >
-                        <span className="font-bold text-slate-900 text-sm">{med.name}</span>
+                        <span className="font-semibold text-slate-900 text-sm">{med.name}</span>
                         <div className="text-slate-600 mt-0.5">
                           {med.dose ? `Dose: ${med.dose}` : ""}{" "}
                           {med.frequency ? `• ${med.frequency}` : ""}
@@ -831,17 +863,20 @@ export const EmployeeDetailPage: React.FC = () => {
               </div>
 
               {/* Emergency Contacts Section */}
-              <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
-                <div className="flex items-center justify-between border-b pb-3">
+              <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs space-y-4">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                   <div className="flex items-center gap-2">
-                    <PhoneCall className="h-5 w-5 text-emerald-600" />
-                    <h3 className="font-bold text-slate-900">Emergency Contacts</h3>
+                    <div className="h-7 w-7 rounded-md bg-emerald-50 flex items-center justify-center text-emerald-600">
+                      <PhoneCall className="h-4 w-4" />
+                    </div>
+                    <h3 className="font-semibold text-slate-900 text-sm">Emergency Contacts</h3>
                   </div>
                   {canEditAny && (
                     <Button
                       size="sm"
+                      variant="outline"
                       onClick={() => setShowAddContactModal(true)}
-                      className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs min-h-[36px]"
+                      className="border-slate-200 text-slate-700 hover:bg-slate-50 text-xs h-8"
                     >
                       <Plus className="h-3.5 w-3.5 mr-1" /> Add Contact
                     </Button>
@@ -855,20 +890,22 @@ export const EmployeeDetailPage: React.FC = () => {
                     {healthData.contacts.map((contact) => (
                       <div
                         key={contact.id}
-                        className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs flex items-center justify-between"
+                        className="p-3 bg-slate-50/80 border border-slate-200/80 rounded-lg text-xs flex items-center justify-between"
                       >
                         <div>
-                          <span className="font-bold text-emerald-950 text-sm">{contact.name}</span>
-                          <span className="text-emerald-700 ml-2">
+                          <span className="font-semibold text-slate-900 text-sm">
+                            {contact.name}
+                          </span>
+                          <span className="text-slate-500 ml-2">
                             ({contact.relation || "Contact"})
                           </span>
-                          <div className="font-mono text-emerald-800 font-bold mt-0.5">
+                          <div className="font-mono text-slate-700 font-medium mt-0.5">
                             {contact.phone}
                           </div>
                         </div>
                         <a
                           href={`tel:${contact.phone}`}
-                          className="bg-emerald-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold"
+                          className="bg-slate-900 hover:bg-slate-800 text-white px-3 py-1.5 rounded-lg text-xs font-medium transition-colors"
                         >
                           Call
                         </a>
@@ -884,11 +921,13 @@ export const EmployeeDetailPage: React.FC = () => {
 
       {/* Tab 3: Family Dependents */}
       {activeTab === "family" && (
-        <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-6">
-          <div className="flex items-center justify-between border-b pb-4">
+        <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-2xs space-y-6">
+          <div className="flex items-center justify-between border-b border-slate-100 pb-4">
             <div>
-              <h3 className="text-lg font-bold text-slate-900">Family Members & Dependents</h3>
-              <p className="text-xs text-slate-500">
+              <h3 className="text-base font-semibold text-slate-900">
+                Family Members & Dependents
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
                 Registered family beneficiaries covered under employee emergency and health
                 policies.
               </p>
@@ -896,7 +935,7 @@ export const EmployeeDetailPage: React.FC = () => {
             {canEditAny && (
               <Button
                 onClick={() => setShowAddFamilyModal(true)}
-                className="bg-teal-700 hover:bg-teal-800 text-white min-h-[44px] flex items-center gap-1.5 font-bold text-xs"
+                className="bg-blue-600 hover:bg-blue-700 text-white min-h-[38px] flex items-center gap-1.5 font-medium text-xs rounded-lg shadow-xs"
               >
                 <Plus className="h-4 w-4" /> Add Family Dependent
               </Button>
@@ -908,9 +947,9 @@ export const EmployeeDetailPage: React.FC = () => {
               Loading family dependents...
             </div>
           ) : familyMembers.length === 0 ? (
-            <div className="p-8 text-center space-y-3 border border-dashed rounded-2xl">
+            <div className="p-8 text-center space-y-3 border border-dashed border-slate-200 rounded-xl">
               <Users className="h-10 w-10 text-slate-300 mx-auto" />
-              <div className="text-sm font-bold text-slate-700">
+              <div className="text-sm font-semibold text-slate-700">
                 No Family Dependents Registered
               </div>
               <p className="text-xs text-slate-500 max-w-sm mx-auto">
@@ -921,7 +960,7 @@ export const EmployeeDetailPage: React.FC = () => {
                 <Button
                   size="sm"
                   onClick={() => setShowAddFamilyModal(true)}
-                  className="bg-teal-700 text-white text-xs font-bold"
+                  className="bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium rounded-lg shadow-xs"
                 >
                   <Plus className="h-3.5 w-3.5 mr-1" /> Add First Dependent
                 </Button>
@@ -932,18 +971,21 @@ export const EmployeeDetailPage: React.FC = () => {
               {familyMembers.map((fam) => (
                 <div
                   key={fam.id}
-                  className="bg-slate-50 border border-slate-200 rounded-2xl p-4 flex flex-col justify-between space-y-3"
+                  className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col justify-between space-y-3 shadow-2xs hover:border-slate-300 transition-colors"
                 >
                   <div className="flex items-start justify-between">
                     <div>
-                      <h4 className="font-bold text-slate-900 text-base">{fam.full_name}</h4>
-                      <Badge className="bg-teal-100 text-teal-800 uppercase text-[10px] font-extrabold mt-1">
+                      <h4 className="font-semibold text-slate-900 text-base">{fam.full_name}</h4>
+                      <Badge
+                        variant="outline"
+                        className="bg-slate-100 text-slate-700 border-slate-200 uppercase text-[10px] font-semibold mt-1"
+                      >
                         {fam.relation}
                       </Badge>
                       {fam.is_dependent && (
                         <Badge
                           variant="outline"
-                          className="ml-1 text-[10px] text-emerald-700 border-emerald-300"
+                          className="ml-1 text-[10px] text-emerald-700 border-emerald-200 bg-emerald-50"
                         >
                           Dependent
                         </Badge>
@@ -952,7 +994,7 @@ export const EmployeeDetailPage: React.FC = () => {
                     {canEditAny && (
                       <button
                         onClick={() => handleDeleteFamilyMember(fam.id)}
-                        className="text-slate-400 hover:text-rose-600 p-1"
+                        className="text-slate-400 hover:text-rose-600 p-1 transition-colors"
                         title="Remove dependent"
                       >
                         <Trash2 className="h-4 w-4" />
@@ -960,12 +1002,12 @@ export const EmployeeDetailPage: React.FC = () => {
                     )}
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2 text-xs text-slate-600 border-t border-slate-200 pt-2 font-mono">
+                  <div className="grid grid-cols-2 gap-2 text-xs text-slate-600 border-t border-slate-100 pt-2 font-mono">
                     <div>
                       <span className="text-[10px] text-slate-400 uppercase font-semibold block">
                         Blood Group
                       </span>
-                      <span className="font-bold text-rose-700">
+                      <span className="font-bold text-slate-800">
                         {fam.blood_group || "Unknown"}
                       </span>
                     </div>
@@ -1126,18 +1168,19 @@ export const EmployeeDetailPage: React.FC = () => {
                 </label>
               </div>
 
-              <div className="pt-3 flex justify-end gap-2 border-t">
+              <div className="pt-3 flex justify-end gap-2 border-t border-slate-100">
                 <Button
                   type="button"
                   variant="outline"
                   onClick={() => setShowAddFamilyModal(false)}
+                  className="text-xs h-10 px-4 rounded-lg border-slate-200 text-slate-700 hover:bg-slate-50"
                 >
                   Cancel
                 </Button>
                 <Button
                   type="submit"
                   disabled={savingItem}
-                  className="bg-teal-700 text-white font-bold"
+                  className="bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs h-10 px-4 rounded-lg shadow-xs"
                 >
                   {savingItem ? "Saving..." : "Add Dependent"}
                 </Button>
@@ -1149,28 +1192,29 @@ export const EmployeeDetailPage: React.FC = () => {
 
       {/* 2. ADD ALLERGY MODAL */}
       {showAddAllergyModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
-            <h3 className="font-bold text-lg text-slate-900">Add Allergy / Contraindication</h3>
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl max-w-md w-full p-6 shadow-xl border border-slate-200 space-y-4">
+            <h3 className="font-semibold text-lg text-slate-900">Add Allergy / Contraindication</h3>
             <form onSubmit={handleAddAllergy} className="space-y-3 text-xs">
               <div>
-                <label className="font-bold text-slate-700 block mb-1">Allergen Name *</label>
+                <label className="font-medium text-slate-700 block mb-1">Allergen Name *</label>
                 <Input
                   required
                   value={algName}
                   onChange={(e) => setAlgName(e.target.value)}
                   placeholder="e.g. Penicillin, Peanuts, Latex"
+                  className="h-10 border-slate-200 rounded-lg text-xs"
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">Allergy Kind</label>
+                  <label className="font-medium text-slate-700 block mb-1">Allergy Kind</label>
                   <select
                     value={algKind}
                     onChange={(e) =>
                       setAlgKind(e.target.value as "drug" | "food" | "environmental" | "other")
                     }
-                    className="w-full h-10 px-2 border rounded-md"
+                    className="w-full h-10 px-2.5 border border-slate-200 rounded-lg text-xs bg-white text-slate-700"
                   >
                     <option value="drug">Drug</option>
                     <option value="food">Food</option>
@@ -1179,11 +1223,11 @@ export const EmployeeDetailPage: React.FC = () => {
                   </select>
                 </div>
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">Severity</label>
+                  <label className="font-medium text-slate-700 block mb-1">Severity</label>
                   <select
                     value={algSeverity}
                     onChange={(e) => setAlgSeverity(e.target.value)}
-                    className="w-full h-10 px-2 border rounded-md"
+                    className="w-full h-10 px-2.5 border border-slate-200 rounded-lg text-xs bg-white text-slate-700"
                   >
                     <option value="mild">Mild</option>
                     <option value="moderate">Moderate</option>
@@ -1192,25 +1236,29 @@ export const EmployeeDetailPage: React.FC = () => {
                 </div>
               </div>
               <div>
-                <label className="font-bold text-slate-700 block mb-1">Reaction Description</label>
+                <label className="font-medium text-slate-700 block mb-1">
+                  Reaction Description
+                </label>
                 <Input
                   value={algReaction}
                   onChange={(e) => setAlgReaction(e.target.value)}
                   placeholder="e.g. Skin rash, breathing difficulty"
+                  className="h-10 border-slate-200 rounded-lg text-xs"
                 />
               </div>
-              <div className="pt-3 flex justify-end gap-2 border-t">
+              <div className="pt-3 flex justify-end gap-2 border-t border-slate-100">
                 <Button
                   type="button"
                   variant="outline"
                   onClick={() => setShowAddAllergyModal(false)}
+                  className="text-xs h-10 px-4 rounded-lg border-slate-200 text-slate-700 hover:bg-slate-50"
                 >
                   Cancel
                 </Button>
                 <Button
                   type="submit"
                   disabled={savingItem}
-                  className="bg-rose-700 text-white font-bold"
+                  className="bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs h-10 px-4 rounded-lg shadow-xs"
                 >
                   {savingItem ? "Saving..." : "Save Allergy"}
                 </Button>
@@ -1222,45 +1270,55 @@ export const EmployeeDetailPage: React.FC = () => {
 
       {/* 3. ADD CONDITION MODAL */}
       {showAddConditionModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
-            <h3 className="font-bold text-lg text-slate-900">Add Diagnosed Medical Condition</h3>
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl max-w-md w-full p-6 shadow-xl border border-slate-200 space-y-4">
+            <h3 className="font-semibold text-lg text-slate-900">
+              Add Diagnosed Medical Condition
+            </h3>
             <form onSubmit={handleAddCondition} className="space-y-3 text-xs">
               <div>
-                <label className="font-bold text-slate-700 block mb-1">Condition Name *</label>
+                <label className="font-medium text-slate-700 block mb-1">Condition Name *</label>
                 <Input
                   required
                   value={condName}
                   onChange={(e) => setCondName(e.target.value)}
                   placeholder="e.g. Type 1 Diabetes, Asthma, Hypertension"
+                  className="h-10 border-slate-200 rounded-lg text-xs"
                 />
               </div>
               <div>
-                <label className="font-bold text-slate-700 block mb-1">Diagnosis Date</label>
-                <Input type="date" value={condDate} onChange={(e) => setCondDate(e.target.value)} />
+                <label className="font-medium text-slate-700 block mb-1">Diagnosis Date</label>
+                <Input
+                  type="date"
+                  value={condDate}
+                  onChange={(e) => setCondDate(e.target.value)}
+                  className="h-10 border-slate-200 rounded-lg text-xs"
+                />
               </div>
               <div>
-                <label className="font-bold text-slate-700 block mb-1">
+                <label className="font-medium text-slate-700 block mb-1">
                   Clinical Notes / Emergency Instructions
                 </label>
                 <Input
                   value={condNotes}
                   onChange={(e) => setCondNotes(e.target.value)}
                   placeholder="e.g. Carry inhaler; insulin dependent"
+                  className="h-10 border-slate-200 rounded-lg text-xs"
                 />
               </div>
-              <div className="pt-3 flex justify-end gap-2 border-t">
+              <div className="pt-3 flex justify-end gap-2 border-t border-slate-100">
                 <Button
                   type="button"
                   variant="outline"
                   onClick={() => setShowAddConditionModal(false)}
+                  className="text-xs h-10 px-4 rounded-lg border-slate-200 text-slate-700 hover:bg-slate-50"
                 >
                   Cancel
                 </Button>
                 <Button
                   type="submit"
                   disabled={savingItem}
-                  className="bg-amber-600 text-white font-bold"
+                  className="bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs h-10 px-4 rounded-lg shadow-xs"
                 >
                   {savingItem ? "Saving..." : "Save Condition"}
                 </Button>
@@ -1272,49 +1330,53 @@ export const EmployeeDetailPage: React.FC = () => {
 
       {/* 4. ADD MEDICATION MODAL */}
       {showAddMedicationModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
-            <h3 className="font-bold text-lg text-slate-900">Add Current Medication</h3>
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl max-w-md w-full p-6 shadow-xl border border-slate-200 space-y-4">
+            <h3 className="font-semibold text-lg text-slate-900">Add Current Medication</h3>
             <form onSubmit={handleAddMedication} className="space-y-3 text-xs">
               <div>
-                <label className="font-bold text-slate-700 block mb-1">Medication Name *</label>
+                <label className="font-medium text-slate-700 block mb-1">Medication Name *</label>
                 <Input
                   required
                   value={medName}
                   onChange={(e) => setMedName(e.target.value)}
                   placeholder="e.g. Metformin, Salbutamol"
+                  className="h-10 border-slate-200 rounded-lg text-xs"
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">Dosage</label>
+                  <label className="font-medium text-slate-700 block mb-1">Dosage</label>
                   <Input
                     value={medDose}
                     onChange={(e) => setMedDose(e.target.value)}
                     placeholder="e.g. 500mg"
+                    className="h-10 border-slate-200 rounded-lg text-xs"
                   />
                 </div>
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">Frequency</label>
+                  <label className="font-medium text-slate-700 block mb-1">Frequency</label>
                   <Input
                     value={medFreq}
                     onChange={(e) => setMedFreq(e.target.value)}
                     placeholder="e.g. Twice daily"
+                    className="h-10 border-slate-200 rounded-lg text-xs"
                   />
                 </div>
               </div>
-              <div className="pt-3 flex justify-end gap-2 border-t">
+              <div className="pt-3 flex justify-end gap-2 border-t border-slate-100">
                 <Button
                   type="button"
                   variant="outline"
                   onClick={() => setShowAddMedicationModal(false)}
+                  className="text-xs h-10 px-4 rounded-lg border-slate-200 text-slate-700 hover:bg-slate-50"
                 >
                   Cancel
                 </Button>
                 <Button
                   type="submit"
                   disabled={savingItem}
-                  className="bg-teal-700 text-white font-bold"
+                  className="bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs h-10 px-4 rounded-lg shadow-xs"
                 >
                   {savingItem ? "Saving..." : "Save Medication"}
                 </Button>
@@ -1326,29 +1388,31 @@ export const EmployeeDetailPage: React.FC = () => {
 
       {/* 5. ADD EMERGENCY CONTACT MODAL */}
       {showAddContactModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
-            <h3 className="font-bold text-lg text-slate-900">Add Emergency Contact</h3>
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl max-w-md w-full p-6 shadow-xl border border-slate-200 space-y-4">
+            <h3 className="font-semibold text-lg text-slate-900">Add Emergency Contact</h3>
             <form onSubmit={handleAddContact} className="space-y-3 text-xs">
               <div>
-                <label className="font-bold text-slate-700 block mb-1">Contact Full Name *</label>
+                <label className="font-medium text-slate-700 block mb-1">Contact Full Name *</label>
                 <Input
                   required
                   value={contactName}
                   onChange={(e) => setContactName(e.target.value)}
                   placeholder="e.g. John Doe"
+                  className="h-10 border-slate-200 rounded-lg text-xs"
                 />
               </div>
               <div>
-                <label className="font-bold text-slate-700 block mb-1">Relationship</label>
+                <label className="font-medium text-slate-700 block mb-1">Relationship</label>
                 <Input
                   value={contactRelation}
                   onChange={(e) => setContactRelation(e.target.value)}
                   placeholder="e.g. Spouse, Brother"
+                  className="h-10 border-slate-200 rounded-lg text-xs"
                 />
               </div>
               <div>
-                <label className="font-bold text-slate-700 block mb-1">
+                <label className="font-medium text-slate-700 block mb-1">
                   Primary Phone Number *
                 </label>
                 <Input
@@ -1356,20 +1420,22 @@ export const EmployeeDetailPage: React.FC = () => {
                   value={contactPhone}
                   onChange={(e) => setContactPhone(e.target.value)}
                   placeholder="+91 98765 43210"
+                  className="h-10 border-slate-200 rounded-lg text-xs"
                 />
               </div>
-              <div className="pt-3 flex justify-end gap-2 border-t">
+              <div className="pt-3 flex justify-end gap-2 border-t border-slate-100">
                 <Button
                   type="button"
                   variant="outline"
                   onClick={() => setShowAddContactModal(false)}
+                  className="text-xs h-10 px-4 rounded-lg border-slate-200 text-slate-700 hover:bg-slate-50"
                 >
                   Cancel
                 </Button>
                 <Button
                   type="submit"
                   disabled={savingItem}
-                  className="bg-emerald-700 text-white font-bold"
+                  className="bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs h-10 px-4 rounded-lg shadow-xs"
                 >
                   {savingItem ? "Saving..." : "Save Contact"}
                 </Button>
@@ -1381,16 +1447,18 @@ export const EmployeeDetailPage: React.FC = () => {
 
       {/* 6. CHANGE BLOOD GROUP MODAL */}
       {showBloodGroupModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl space-y-4">
-            <h3 className="font-bold text-lg text-slate-900">Update Blood Group</h3>
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl max-w-sm w-full p-6 shadow-xl border border-slate-200 space-y-4">
+            <h3 className="font-semibold text-lg text-slate-900">Update Blood Group</h3>
             <form onSubmit={handleUpdateBloodGroup} className="space-y-3 text-xs">
               <div>
-                <label className="font-bold text-slate-700 block mb-1">Select Blood Group *</label>
+                <label className="font-medium text-slate-700 block mb-1">
+                  Select Blood Group *
+                </label>
                 <select
                   value={newBloodGroup}
                   onChange={(e) => setNewBloodGroup(e.target.value)}
-                  className="w-full h-11 px-3 border rounded-md font-bold text-base"
+                  className="w-full h-10 px-3 border border-slate-200 rounded-lg font-semibold text-sm bg-white text-slate-800"
                 >
                   <option value="O+">O+</option>
                   <option value="O-">O-</option>
@@ -1402,18 +1470,19 @@ export const EmployeeDetailPage: React.FC = () => {
                   <option value="AB-">AB-</option>
                 </select>
               </div>
-              <div className="pt-3 flex justify-end gap-2 border-t">
+              <div className="pt-3 flex justify-end gap-2 border-t border-slate-100">
                 <Button
                   type="button"
                   variant="outline"
                   onClick={() => setShowBloodGroupModal(false)}
+                  className="text-xs h-10 px-4 rounded-lg border-slate-200 text-slate-700 hover:bg-slate-50"
                 >
                   Cancel
                 </Button>
                 <Button
                   type="submit"
                   disabled={savingItem}
-                  className="bg-rose-700 text-white font-bold"
+                  className="bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs h-10 px-4 rounded-lg shadow-xs"
                 >
                   {savingItem ? "Updating..." : "Update Blood Group"}
                 </Button>
