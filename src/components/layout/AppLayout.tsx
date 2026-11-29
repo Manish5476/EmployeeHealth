@@ -85,7 +85,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
       label: "Directory",
       href: "/employees",
       icon: Users,
-      roles: ["super_admin", "admin", "org_admin", "hr", "employee"],
+      roles: ["super_admin", "admin", "org_admin", "hr"],
     },
     {
       label: "ID Card Studio",
@@ -206,7 +206,13 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
   // Mobile Bottom Navigation Tabs (Native iOS / Android Feel)
   const mobileBottomTabs = [
     { label: "Home", href: "/", icon: LayoutDashboard },
-    { label: "Directory", href: "/employees", icon: Users },
+    role === "employee"
+      ? {
+          label: "My Profile",
+          href: employeeId ? `/employees/${employeeId}` : "/claim",
+          icon: HeartPulse,
+        }
+      : { label: "Directory", href: "/employees", icon: Users },
     {
       label: "My Card",
       href: employeeId ? `/employees/${employeeId}` : "/cards",

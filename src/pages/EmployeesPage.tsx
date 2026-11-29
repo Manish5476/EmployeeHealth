@@ -29,7 +29,7 @@ interface EmployeeRow {
 }
 
 export const EmployeesPage: React.FC = () => {
-  const { organizationId, role, loading: authLoading } = useAuth();
+  const { user, organizationId, role, loading: authLoading } = useAuth();
   const [employees, setEmployees] = useState<EmployeeRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -58,7 +58,9 @@ export const EmployeesPage: React.FC = () => {
         .is("deleted_at", null)
         .order("created_at", { ascending: false });
 
-      if (organizationId) {
+      if (role === "employee" && user?.id) {
+        query = query.eq("user_id", user.id);
+      } else if (organizationId) {
         query = query.eq("organization_id", organizationId);
       }
 

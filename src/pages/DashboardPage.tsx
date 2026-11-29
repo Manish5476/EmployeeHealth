@@ -13,7 +13,7 @@ import { useAuth } from "@/lib/auth-context";
 import { Button } from "@/components/ui/button";
 
 export const DashboardPage: React.FC = () => {
-  const { organizationId, loading: authLoading } = useAuth();
+  const { organizationId, role, employeeId, loading: authLoading } = useAuth();
   const [stats, setStats] = useState({
     totalEmployees: 0,
     issuedCards: 0,
@@ -83,23 +83,47 @@ export const DashboardPage: React.FC = () => {
           </p>
         </div>
         <div className="flex sm:flex-col gap-2.5 shrink-0 w-full sm:w-auto">
-          <Link to="/employees" className="flex-1 sm:flex-initial">
-            <Button
-              size="sm"
-              className="bg-[var(--app-accent)] hover:bg-[var(--app-accent-hover)] text-white font-medium shadow-xs text-xs min-h-[40px] w-full rounded-xl px-4"
-            >
-              <Users className="h-4 w-4 mr-1.5" /> Manage Directory
-            </Button>
-          </Link>
-          <Link to="/cards" className="flex-1 sm:flex-initial">
-            <Button
-              size="sm"
-              variant="outline"
-              className="border-[var(--app-border)] bg-[var(--app-surface)] text-[var(--app-text)] hover:bg-[var(--app-surface-2)] font-medium text-xs min-h-[40px] w-full rounded-xl px-4"
-            >
-              <CreditCard className="h-4 w-4 mr-1.5 text-[var(--app-accent)]" /> Card Studio
-            </Button>
-          </Link>
+          {role === "employee" ? (
+            <>
+              <Link to={employeeId ? `/employees/${employeeId}` : "/claim"} className="flex-1 sm:flex-initial">
+                <Button
+                  size="sm"
+                  className="bg-[var(--app-accent)] hover:bg-[var(--app-accent-hover)] text-white font-medium shadow-xs text-xs min-h-[40px] w-full rounded-xl px-4"
+                >
+                  <Users className="h-4 w-4 mr-1.5" /> My Health ID &amp; Family
+                </Button>
+              </Link>
+              <Link to="/privacy" className="flex-1 sm:flex-initial">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="border-[var(--app-border)] bg-[var(--app-surface)] text-[var(--app-text)] hover:bg-[var(--app-surface-2)] font-medium text-xs min-h-[40px] w-full rounded-xl px-4"
+                >
+                  <ShieldCheck className="h-4 w-4 mr-1.5 text-[var(--app-accent)]" /> Privacy &amp; Consent
+                </Button>
+              </Link>
+            </>
+          ) : (
+            <>
+              <Link to="/employees" className="flex-1 sm:flex-initial">
+                <Button
+                  size="sm"
+                  className="bg-[var(--app-accent)] hover:bg-[var(--app-accent-hover)] text-white font-medium shadow-xs text-xs min-h-[40px] w-full rounded-xl px-4"
+                >
+                  <Users className="h-4 w-4 mr-1.5" /> Manage Directory
+                </Button>
+              </Link>
+              <Link to="/cards" className="flex-1 sm:flex-initial">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="border-[var(--app-border)] bg-[var(--app-surface)] text-[var(--app-text)] hover:bg-[var(--app-surface-2)] font-medium text-xs min-h-[40px] w-full rounded-xl px-4"
+                >
+                  <CreditCard className="h-4 w-4 mr-1.5 text-[var(--app-accent)]" /> Card Studio
+                </Button>
+              </Link>
+            </>
+          )}
         </div>
       </div>
 
@@ -166,7 +190,8 @@ export const DashboardPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Quick Action Cards */}
+      {/* Quick Action Cards (Admins & HR only) */}
+      {role !== "employee" && (
       <div className="space-y-3 pt-1">
         <h2 className="font-display text-lg font-bold text-[var(--app-text)]">Operations & Tools</h2>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -243,6 +268,7 @@ export const DashboardPage: React.FC = () => {
           </Link>
         </div>
       </div>
+      )}
     </div>
   );
 };
