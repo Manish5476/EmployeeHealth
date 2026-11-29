@@ -150,7 +150,7 @@ export const hashHistory = createHashHistory();
 export const router = createRouter({
   routeTree,
   history: hashHistory,
-  basepath: process.env.VITE_BASE || undefined,
+  basepath: import.meta.env.VITE_BASE || undefined,
 });
 
 declare module "@tanstack/react-router" {
