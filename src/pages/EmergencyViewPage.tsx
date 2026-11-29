@@ -40,153 +40,7 @@ interface EmergencyPayload {
   };
 }
 
-const SAMPLE_EMERGENCY_DATA: Record<string, EmergencyPayload> = {
-  "sample-1": {
-    status: "active",
-    employee: {
-      full_name: "Dr. Sarah Jenkins",
-      employee_id: "EMP-4029",
-      department: "Cardiology",
-      designation: "Chief Medical Officer",
-    },
-    medical: {
-      blood_group: "O+",
-      allergies: [
-        { allergen: "Penicillin", severity: "High" },
-        { allergen: "Latex", severity: "Moderate" },
-      ],
-      conditions: [{ condition_name: "Mild Asthma", notes: "Carries emergency albuterol inhaler" }],
-      current_medications: [
-        { name: "Albuterol HFA", dose: "90 mcg", frequency: "As needed for bronchospasm" },
-        { name: "Multivitamin", dose: "1 tab", frequency: "Daily" },
-      ],
-      emergency_contacts: [
-        { name: "David Jenkins", relation: "Spouse", phone: "+91-98765-43210", priority_order: 1 },
-        {
-          name: "Hospital Emergency Desk",
-          relation: "Hospital",
-          phone: "1800-123-456",
-          priority_order: 2,
-        },
-      ],
-    },
-  },
-  "EMP-4029": {
-    status: "active",
-    employee: {
-      full_name: "Dr. Sarah Jenkins",
-      employee_id: "EMP-4029",
-      department: "Cardiology",
-      designation: "Chief Medical Officer",
-    },
-    medical: {
-      blood_group: "O+",
-      allergies: [
-        { allergen: "Penicillin", severity: "High" },
-        { allergen: "Latex", severity: "Moderate" },
-      ],
-      conditions: [{ condition_name: "Mild Asthma", notes: "Carries emergency albuterol inhaler" }],
-      current_medications: [
-        { name: "Albuterol HFA", dose: "90 mcg", frequency: "As needed for bronchospasm" },
-      ],
-      emergency_contacts: [
-        { name: "David Jenkins", relation: "Spouse", phone: "+91-98765-43210", priority_order: 1 },
-        {
-          name: "Hospital Emergency Desk",
-          relation: "Hospital",
-          phone: "1800-123-456",
-          priority_order: 2,
-        },
-      ],
-    },
-  },
-  "sample-2": {
-    status: "active",
-    employee: {
-      full_name: "Marcus Vance",
-      employee_id: "EMP-1084",
-      department: "Critical Care",
-      designation: "Senior Paramedic",
-    },
-    medical: {
-      blood_group: "B-",
-      allergies: [
-        { allergen: "Sulfa Drugs", severity: "Severe" },
-        { allergen: "Peanuts", severity: "Anaphylactic" },
-      ],
-      conditions: [],
-      current_medications: [],
-      emergency_contacts: [
-        { name: "Claire Vance", relation: "Sister", phone: "+91-98111-22334", priority_order: 1 },
-      ],
-    },
-  },
-  "EMP-1084": {
-    status: "active",
-    employee: {
-      full_name: "Marcus Vance",
-      employee_id: "EMP-1084",
-      department: "Critical Care",
-      designation: "Senior Paramedic",
-    },
-    medical: {
-      blood_group: "B-",
-      allergies: [
-        { allergen: "Sulfa Drugs", severity: "Severe" },
-        { allergen: "Peanuts", severity: "Anaphylactic" },
-      ],
-      conditions: [],
-      current_medications: [],
-      emergency_contacts: [
-        { name: "Claire Vance", relation: "Sister", phone: "+91-98111-22334", priority_order: 1 },
-      ],
-    },
-  },
-  "sample-3": {
-    status: "active",
-    employee: {
-      full_name: "Elena Rostova",
-      employee_id: "EMP-2910",
-      department: "Radiology",
-      designation: "Lead Diagnostic Specialist",
-    },
-    medical: {
-      blood_group: "AB+",
-      allergies: [{ allergen: "Iodinated Contrast", severity: "Severe" }],
-      conditions: [
-        { condition_name: "Type 1 Diabetes", notes: "Continuous glucose monitor active" },
-      ],
-      current_medications: [
-        { name: "Insulin Glargine", dose: "20 units", frequency: "SubQ at bedtime" },
-      ],
-      emergency_contacts: [
-        { name: "Alex Rostova", relation: "Brother", phone: "+91-97777-88899", priority_order: 1 },
-      ],
-    },
-  },
-  "EMP-2910": {
-    status: "active",
-    employee: {
-      full_name: "Elena Rostova",
-      employee_id: "EMP-2910",
-      department: "Radiology",
-      designation: "Lead Diagnostic Specialist",
-    },
-    medical: {
-      blood_group: "AB+",
-      allergies: [{ allergen: "Iodinated Contrast", severity: "Severe" }],
-      conditions: [
-        { condition_name: "Type 1 Diabetes", notes: "Continuous glucose monitor active" },
-      ],
-      current_medications: [
-        { name: "Insulin Glargine", dose: "20 units", frequency: "SubQ at bedtime" },
-      ],
-      emergency_contacts: [
-        { name: "Alex Rostova", relation: "Brother", phone: "+91-97777-88899", priority_order: 1 },
-      ],
-    },
-  },
-};
+// No hardcoded sample data — all profiles resolve live from Supabase via resolve_emergency_token RPC
 
 export const EmergencyViewPage: React.FC = () => {
   const { token } = useParams({ strict: false }) as { token?: string };
@@ -207,14 +61,8 @@ export const EmergencyViewPage: React.FC = () => {
 
         const cleanToken = token.replace(/^EMERGENCY-TOKEN-/, "").trim();
 
-        // 1. Check instant sample dictionary
-        if (SAMPLE_EMERGENCY_DATA[token] || SAMPLE_EMERGENCY_DATA[cleanToken]) {
-          setData(SAMPLE_EMERGENCY_DATA[token] || SAMPLE_EMERGENCY_DATA[cleanToken]);
-          setLoading(false);
-          return;
-        }
-
-        // 2. Attempt Cryptographic or Employee Code Resolution via Supabase RPC
+        // 1. Resolve via Supabase RPC — handles cryptographic 128-bit tokens AND employee_id codes
+        //    The RPC is SECURITY DEFINER so it bypasses RLS and checks DPDP consent internally.
         const { data: res, error: rpcErr } = await supabase.rpc("resolve_emergency_token", {
           _token: token,
         });
@@ -225,6 +73,7 @@ export const EmergencyViewPage: React.FC = () => {
           return;
         }
 
+        // 2. If original token had EMERGENCY-TOKEN- prefix, retry with stripped version
         if (cleanToken !== token) {
           const { data: cleanRes } = await supabase.rpc("resolve_emergency_token", {
             _token: cleanToken,
@@ -236,71 +85,14 @@ export const EmergencyViewPage: React.FC = () => {
           }
         }
 
-        // 3. Fallback: Authenticated or direct lookup by employee ID/code
-        const { data: empRecord } = await supabase
-          .from("employees")
-          .select("id, full_name, employee_id, department, designation, user_id")
-          .or(`employee_id.eq.${cleanToken},id.eq.${cleanToken}`)
-          .maybeSingle();
-
-        if (empRecord) {
-          let bloodGroup = "O+";
-          let emergencyContacts = [
-            {
-              name: "HR Operations Desk",
-              relation: "Corporate Health",
-              phone: "1800-123-456",
-              priority_order: 1,
-            },
-          ];
-
-          if (empRecord.user_id) {
-            const { data: med } = await supabase
-              .from("medical_profiles")
-              .select("blood_group")
-              .eq("owner_user_id", empRecord.user_id)
-              .maybeSingle();
-
-            if (med?.blood_group) bloodGroup = med.blood_group;
-
-            const { data: contactList } = await supabase
-              .from("emergency_contacts")
-              .select("name, relation, phone, priority_order")
-              .eq("owner_user_id", empRecord.user_id)
-              .is("deleted_at", null)
-              .order("priority_order", { ascending: true });
-
-            if (contactList && contactList.length > 0) {
-              emergencyContacts = contactList.map((c) => ({
-                name: c.name,
-                relation: c.relation || "Emergency Contact",
-                phone: c.phone,
-                priority_order: c.priority_order || 1,
-              }));
-            }
-          }
-
-          setData({
-            status: "active",
-            employee: {
-              full_name: empRecord.full_name,
-              employee_id: empRecord.employee_id,
-              department: empRecord.department,
-              designation: empRecord.designation,
-            },
-            medical: {
-              blood_group: bloodGroup,
-              allergies: [],
-              conditions: [],
-              current_medications: [],
-              emergency_contacts: emergencyContacts,
-            },
-          });
+        // 3. If rate-limited, surface that explicitly
+        if ((res as EmergencyPayload)?.status === "rate_limited") {
+          setData(res as EmergencyPayload);
           setLoading(false);
           return;
         }
 
-        // 4. If nothing resolved, set unavailable
+        // 4. Nothing resolved — unavailable
         setData({
           status: "unavailable",
           message: "Emergency profile is unavailable or inactive.",

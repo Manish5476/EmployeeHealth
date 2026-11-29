@@ -1108,73 +1108,77 @@ export const IdCardStudioPage: React.FC = () => {
               {!loading && filteredEmployees.length === 0 && (
                 <div className="py-8 text-center space-y-2">
                   <User className="h-10 w-10 text-slate-300 dark:text-slate-600 mx-auto" />
-                  <p className="text-sm font-medium text-slate-500 dark:text-slate-400">No employees found</p>
+                  <p className="text-sm font-medium text-slate-500 dark:text-slate-400">
+                    No employees found
+                  </p>
                   <p className="text-xs text-slate-400 dark:text-slate-500 leading-snug">
-                    Go to <strong>Employees</strong> → <strong>Add Employee</strong> to create staff records first.
+                    Go to <strong>Employees</strong> → <strong>Add Employee</strong> to create staff
+                    records first.
                   </p>
                 </div>
               )}
-              {!loading && filteredEmployees.map((emp) => {
-                const isCurrent = selectedEmp?.id === emp.id;
-                const isChecked = selectedIds.has(emp.id);
+              {!loading &&
+                filteredEmployees.map((emp) => {
+                  const isCurrent = selectedEmp?.id === emp.id;
+                  const isChecked = selectedIds.has(emp.id);
 
-                return (
-                  <div
-                    key={emp.id}
-                    className={`pt-1.5 flex items-center justify-between p-2.5 rounded-xl transition-colors ${
-                      isCurrent
-                        ? "bg-blue-50/80 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900"
-                        : "hover:bg-slate-50 dark:hover:bg-slate-800/50"
-                    }`}
-                  >
-                    {/* Checkbox for bulk actions */}
-                    <div className="flex items-center gap-2.5 flex-1 min-w-0">
-                      <button
-                        onClick={() => handleToggleSelect(emp.id)}
-                        className="text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 flex-shrink-0"
-                        aria-label={`Select ${emp.full_name} for bulk download`}
-                      >
-                        {isChecked ? (
-                          <CheckSquare className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-                        ) : (
-                          <Square className="h-4 w-4 text-slate-300 dark:text-slate-600" />
-                        )}
-                      </button>
-
-                      {/* Clickable name to preview individually */}
-                      <button
-                        onClick={() => {
-                          setSelectedEmp(emp);
-                          setRawToken(null);
-                          setIsFlipped(false);
-                          if (mobileTab === "directory") setMobileTab("preview");
-                        }}
-                        className="text-left flex-1 min-w-0"
-                      >
-                        <div className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate flex items-center gap-1.5">
-                          <span>{emp.full_name}</span>
-                          {isCurrent && (
-                            <Badge className="bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-200 text-[9px] px-1.5 py-0 font-normal">
-                              Viewing
-                            </Badge>
-                          )}
-                        </div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono truncate">
-                          {emp.employee_id} · {emp.department}
-                        </div>
-                      </button>
-                    </div>
-
-                    {/* Blood Group Pill */}
-                    <Badge
-                      variant="outline"
-                      className="text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-900 text-[10px] ml-2 flex-shrink-0"
+                  return (
+                    <div
+                      key={emp.id}
+                      className={`pt-1.5 flex items-center justify-between p-2.5 rounded-xl transition-colors ${
+                        isCurrent
+                          ? "bg-blue-50/80 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900"
+                          : "hover:bg-slate-50 dark:hover:bg-slate-800/50"
+                      }`}
                     >
-                      {emp.blood_group || "O+"}
-                    </Badge>
-                  </div>
-                );
-              })}
+                      {/* Checkbox for bulk actions */}
+                      <div className="flex items-center gap-2.5 flex-1 min-w-0">
+                        <button
+                          onClick={() => handleToggleSelect(emp.id)}
+                          className="text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 flex-shrink-0"
+                          aria-label={`Select ${emp.full_name} for bulk download`}
+                        >
+                          {isChecked ? (
+                            <CheckSquare className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                          ) : (
+                            <Square className="h-4 w-4 text-slate-300 dark:text-slate-600" />
+                          )}
+                        </button>
+
+                        {/* Clickable name to preview individually */}
+                        <button
+                          onClick={() => {
+                            setSelectedEmp(emp);
+                            setRawToken(null);
+                            setIsFlipped(false);
+                            if (mobileTab === "directory") setMobileTab("preview");
+                          }}
+                          className="text-left flex-1 min-w-0"
+                        >
+                          <div className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate flex items-center gap-1.5">
+                            <span>{emp.full_name}</span>
+                            {isCurrent && (
+                              <Badge className="bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-200 text-[9px] px-1.5 py-0 font-normal">
+                                Viewing
+                              </Badge>
+                            )}
+                          </div>
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono truncate">
+                            {emp.employee_id} · {emp.department}
+                          </div>
+                        </button>
+                      </div>
+
+                      {/* Blood Group Pill */}
+                      <Badge
+                        variant="outline"
+                        className="text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-900 text-[10px] ml-2 flex-shrink-0"
+                      >
+                        {emp.blood_group || "O+"}
+                      </Badge>
+                    </div>
+                  );
+                })}
             </div>
           </div>
 
@@ -1220,409 +1224,414 @@ export const IdCardStudioPage: React.FC = () => {
           {!selectedEmp && !loading && (
             <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-10 shadow-sm flex flex-col items-center justify-center text-center space-y-3">
               <CreditCard className="h-12 w-12 text-slate-200 dark:text-slate-700" />
-              <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">No Employee Selected</p>
+              <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">
+                No Employee Selected
+              </p>
               <p className="text-xs text-slate-400 leading-snug max-w-xs">
-                Add employees from the <strong>Employees</strong> page, then come back here to generate and download their ID cards.
+                Add employees from the <strong>Employees</strong> page, then come back here to
+                generate and download their ID cards.
               </p>
             </div>
           )}
-          {selectedEmp && (<>
-          {/* Card Style Controls Bar */}
-          <div className="flex items-center justify-between bg-white dark:bg-slate-900 p-3 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm text-xs">
-            <div className="flex items-center gap-1.5">
-              <span className="text-slate-500 dark:text-slate-400 font-medium">Theme:</span>
-              <button
-                onClick={() => setCardTheme("navy")}
-                className={`px-2 py-1 rounded-md font-medium transition-colors ${
-                  cardTheme === "navy"
-                    ? "bg-slate-900 text-white"
-                    : "text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
-                }`}
-              >
-                Navy
-              </button>
-              <button
-                onClick={() => setCardTheme("slate")}
-                className={`px-2 py-1 rounded-md font-medium transition-colors ${
-                  cardTheme === "slate"
-                    ? "bg-slate-700 text-white"
-                    : "text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
-                }`}
-              >
-                Slate
-              </button>
-              <button
-                onClick={() => setCardTheme("white")}
-                className={`px-2 py-1 rounded-md font-medium transition-colors ${
-                  cardTheme === "white"
-                    ? "bg-slate-200 text-slate-900"
-                    : "text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
-                }`}
-              >
-                White
-              </button>
-            </div>
-
-            {/* Flip / Dual View Switcher */}
-            <div className="flex items-center gap-1">
-              <button
-                onClick={() => setViewMode(viewMode === "flip" ? "dual" : "flip")}
-                className="text-blue-600 dark:text-blue-400 font-medium hover:underline flex items-center gap-1"
-              >
-                {viewMode === "flip" ? "Side-by-Side View" : "3D Flip View"}
-              </button>
-            </div>
-          </div>
-
-          {/* 3D INTERACTIVE CARD CONTAINER */}
-          {viewMode === "flip" ? (
-            <div className="flex flex-col items-center space-y-4">
-              <div
-                className="relative w-full max-w-[440px] aspect-[85.6/54] cursor-pointer select-none group"
-                style={{ perspective: "1200px" }}
-                onClick={() => setIsFlipped(!isFlipped)}
-                title="Click card to flip in 3D"
-              >
-                <div
-                  className="w-full h-full relative"
-                  style={{
-                    transformStyle: "preserve-3d",
-                    WebkitTransformStyle: "preserve-3d",
-                    transition: "transform 0.6s cubic-bezier(0.4, 0, 0.2, 1)",
-                    transform: isFlipped ? "rotateY(180deg)" : "rotateY(0deg)",
-                  }}
-                >
-                  {/* FRONT SIDE (3D) */}
-                  <div
-                    style={{
-                      backfaceVisibility: "hidden",
-                      WebkitBackfaceVisibility: "hidden",
-                      transform: "rotateY(0deg)",
-                    }}
-                    className={`absolute inset-0 w-full h-full rounded-2xl overflow-hidden shadow-xl border-2 flex flex-col justify-between p-4 sm:p-5 transition-all ${
-                      cardTheme === "navy"
-                        ? "bg-gradient-to-br from-slate-950 via-[#0B1E3F] to-slate-900 text-white border-blue-500/40"
-                        : cardTheme === "slate"
-                          ? "bg-gradient-to-br from-slate-900 to-slate-800 text-white border-slate-700"
-                          : "bg-white text-slate-900 border-slate-300 shadow-md"
-                    }`}
-                  >
-                    {/* Header */}
-                    <div className="flex items-center justify-between border-b pb-2 border-white/10 dark:border-white/10">
-                      <div className="flex items-center gap-2">
-                        <HeartPulse className="h-5 w-5 text-blue-400" />
-                        <div>
-                          <span className="font-extrabold text-xs sm:text-sm tracking-wider uppercase block">
-                            MediCard Health ID
-                          </span>
-                          <span className="text-[9px] text-blue-300 block font-mono">
-                            ISO/IEC 7810 ID-1
-                          </span>
-                        </div>
-                      </div>
-                      <Badge className="bg-rose-600 text-white font-extrabold text-xs px-2.5 py-0.5 shadow-sm">
-                        {selectedEmp?.blood_group || "O+"}
-                      </Badge>
-                    </div>
-
-                    {/* Middle Section: Chip, NFC & Photo */}
-                    <div className="flex items-center gap-3 sm:gap-4 my-auto">
-                      {/* Photo Placeholder */}
-                      <div
-                        className={`w-16 sm:w-20 aspect-[3/4] rounded-xl flex flex-col items-center justify-center relative overflow-hidden shadow-inner flex-shrink-0 ${
-                          cardTheme === "white"
-                            ? "bg-slate-100 border border-slate-300 text-slate-500"
-                            : "bg-slate-800/80 border border-white/20 text-slate-400"
-                        }`}
-                      >
-                        <User className="h-8 w-8 text-blue-400" />
-                        <span className="text-[9px] mt-1 font-mono uppercase">PHOTO</span>
-                        <div className="absolute bottom-1 right-1 h-3 w-3 rounded-full bg-emerald-500 border border-white" />
-                      </div>
-
-                      {/* Identity Details */}
-                      <div className="space-y-1 overflow-hidden flex-1">
-                        {/* EMV Microchip graphic */}
-                        <div className="flex items-center gap-2 mb-1">
-                          <div className="w-8 h-6 rounded bg-gradient-to-br from-amber-200 via-amber-400 to-amber-600 border border-amber-600/50 shadow-2xs relative">
-                            <div className="absolute inset-x-0 top-1/2 h-px bg-amber-800/40" />
-                            <div className="absolute inset-y-0 left-1/2 w-px bg-amber-800/40" />
-                          </div>
-                          <Radio className="h-4 w-4 text-blue-400 rotate-90" />
-                          <span className="text-[9px] font-mono opacity-60">CHIP SECURE</span>
-                        </div>
-
-                        <h3 className="font-extrabold text-sm sm:text-base truncate leading-tight">
-                          {selectedEmp?.full_name || "Employee Name"}
-                        </h3>
-                        <p className="text-xs text-blue-300 truncate font-medium">
-                          {selectedEmp?.designation || "Staff"} ·{" "}
-                          {selectedEmp?.department || "General"}
-                        </p>
-                        <p className="text-[10px] font-mono opacity-70 truncate">
-                          ID: {selectedEmp?.employee_id || "EMP-0000"}
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Footer Row */}
-                    <div className="pt-2 border-t border-white/10 flex items-center justify-between text-[10px] font-mono opacity-80">
-                      <span>{cardNumber}</span>
-                      <span>EXP: {validUntil}</span>
-                    </div>
-                  </div>
-
-                  {/* BACK SIDE (3D) */}
-                  <div
-                    style={{
-                      backfaceVisibility: "hidden",
-                      WebkitBackfaceVisibility: "hidden",
-                      transform: "rotateY(180deg)",
-                    }}
-                    className={`absolute inset-0 w-full h-full rounded-2xl overflow-hidden shadow-xl border-2 flex flex-col justify-between p-4 sm:p-5 transition-all ${
-                      cardTheme === "navy"
-                        ? "bg-slate-950 text-slate-100 border-blue-500/40"
-                        : cardTheme === "slate"
-                          ? "bg-slate-900 text-slate-100 border-slate-700"
-                          : "bg-slate-50 text-slate-900 border-slate-300 shadow-md"
-                    }`}
-                  >
-                    {/* Magnetic Stripe */}
-                    <div className="bg-slate-950 -mx-5 -mt-5 h-7 border-b border-slate-800 flex items-center px-4">
-                      <span className="text-[8px] text-slate-500 font-mono tracking-widest">
-                        MAGNETIC ENCODED EMERGENCY TRACK
-                      </span>
-                    </div>
-
-                    {/* QR Code and Medical Scan Notice */}
-                    <div className="flex items-center gap-3 sm:gap-4 my-auto">
-                      {/* High Resolution QR Code */}
-                      <div className="bg-white p-1.5 rounded-xl shadow-md flex-shrink-0 flex items-center justify-center border border-slate-200">
-                        <QRCodeSVG
-                          value={activeQrTargetUrl}
-                          size={88}
-                          level="Q"
-                          includeMargin={false}
-                        />
-                      </div>
-
-                      <div className="space-y-1 text-xs">
-                        <div className="flex items-center gap-1.5 text-rose-500 font-bold uppercase tracking-wider text-[11px]">
-                          <HeartPulse className="h-3.5 w-3.5" />
-                          <span>Emergency Medical Dossier</span>
-                        </div>
-                        <p className="text-[10px] opacity-80 leading-snug">
-                          Scan with any smartphone camera for acute blood type, emergency contacts &
-                          critical alerts.
-                        </p>
-                        <p className="text-[10px] font-mono text-blue-400 font-semibold pt-0.5">
-                          Helpline: 1800-123-456 (24/7)
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Back Footer */}
-                    <div className="pt-2 border-t border-slate-800 flex items-center justify-between text-[9px] opacity-70">
-                      <span>If found, return to HR Operations</span>
-                      <span className="font-mono">DPDP Act 2023 · Fragment Protected</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* 1-Go Download Actions & Card Flip */}
-              <div className="w-full max-w-[440px] space-y-2.5 pt-1">
-                {/* Single Go Master Download Button */}
-                <Button
-                  onClick={() => handleDownloadCombinedCardPng(selectedEmp)}
-                  className="w-full bg-blue-600 hover:bg-blue-700 text-white min-h-[42px] font-bold text-xs rounded-xl shadow-md flex items-center justify-center gap-2 transition-all hover:shadow-lg"
-                >
-                  <FileDown className="h-4 w-4" />
-                  <span>Download Front & Back (Combined 1-Go PNG)</span>
-                </Button>
-
-                {/* Sub-actions Row */}
-                <div className="grid grid-cols-3 gap-1.5">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => handleDownloadBothFiles(selectedEmp)}
-                    className="text-xs flex items-center justify-center gap-1 min-h-[36px] rounded-lg font-medium"
-                    title="Download both front.png and back.png files in one click"
-                  >
-                    <Download className="h-3.5 w-3.5 text-blue-600" />
-                    <span>Both (2 PNGs)</span>
-                  </Button>
-
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => handleSingleExportPng(isFlipped ? "back" : "front")}
-                    className="text-xs flex items-center justify-center gap-1 min-h-[36px] rounded-lg font-medium"
-                  >
-                    <Download className="h-3.5 w-3.5" />
-                    <span>{isFlipped ? "Back" : "Front"} Only</span>
-                  </Button>
-
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setIsFlipped(!isFlipped)}
-                    className="text-xs flex items-center justify-center gap-1 min-h-[36px] rounded-lg font-medium"
-                  >
-                    <RotateCcw className="h-3.5 w-3.5 text-slate-500" />
-                    <span>Flip 3D</span>
-                  </Button>
-                </div>
-              </div>
-
-              {/* Unique Public QR Redirect Link Card */}
-              <div className="w-full max-w-[440px] p-3.5 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-2 text-xs">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-1.5 font-bold text-slate-900 dark:text-slate-100">
-                    <HeartPulse className="h-4 w-4 text-rose-500" />
-                    <span>Unique Public QR Emergency Link</span>
-                  </div>
-                  <Badge
-                    variant="outline"
-                    className="text-[10px] text-emerald-600 border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40"
-                  >
-                    Live & Verified
-                  </Badge>
-                </div>
-
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
-                  This exact link is encoded into the QR code on the back of{" "}
-                  {selectedEmp?.full_name}&apos;s card. Scanning with any smartphone redirects here
-                  to showcase verified emergency medical data.
-                </p>
-
-                <div className="p-2 bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-700 font-mono text-[11px] text-blue-600 dark:text-blue-400 break-all select-all flex items-center justify-between gap-2">
-                  <span className="truncate">{activeQrTargetUrl}</span>
-                </div>
-
-                <div className="flex items-center gap-2 pt-0.5">
-                  <a
-                    href={activeQrTargetUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="flex-1 inline-flex items-center justify-center gap-1.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 font-semibold py-2 px-3 rounded-lg transition-colors text-xs shadow-2xs"
-                  >
-                    <span>Test Public Emergency Page</span>
-                    <ExternalLink className="h-3.5 w-3.5 text-blue-500" />
-                  </a>
+          {selectedEmp && (
+            <>
+              {/* Card Style Controls Bar */}
+              <div className="flex items-center justify-between bg-white dark:bg-slate-900 p-3 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm text-xs">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-slate-500 dark:text-slate-400 font-medium">Theme:</span>
                   <button
-                    onClick={() => {
-                      if (activeQrTargetUrl) {
-                        navigator.clipboard.writeText(activeQrTargetUrl);
-                        setCopiedLink(true);
-                        setTimeout(() => setCopiedLink(false), 2000);
-                      }
-                    }}
-                    className="px-3 py-2 bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 font-medium rounded-lg text-xs transition-colors flex items-center gap-1"
+                    onClick={() => setCardTheme("navy")}
+                    className={`px-2 py-1 rounded-md font-medium transition-colors ${
+                      cardTheme === "navy"
+                        ? "bg-slate-900 text-white"
+                        : "text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+                    }`}
                   >
-                    {copiedLink ? (
-                      <Check className="h-3.5 w-3.5 text-emerald-600" />
-                    ) : (
-                      <Copy className="h-3.5 w-3.5" />
-                    )}
-                    <span>{copiedLink ? "Copied" : "Copy"}</span>
+                    Navy
+                  </button>
+                  <button
+                    onClick={() => setCardTheme("slate")}
+                    className={`px-2 py-1 rounded-md font-medium transition-colors ${
+                      cardTheme === "slate"
+                        ? "bg-slate-700 text-white"
+                        : "text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+                    }`}
+                  >
+                    Slate
+                  </button>
+                  <button
+                    onClick={() => setCardTheme("white")}
+                    className={`px-2 py-1 rounded-md font-medium transition-colors ${
+                      cardTheme === "white"
+                        ? "bg-slate-200 text-slate-900"
+                        : "text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+                    }`}
+                  >
+                    White
+                  </button>
+                </div>
+
+                {/* Flip / Dual View Switcher */}
+                <div className="flex items-center gap-1">
+                  <button
+                    onClick={() => setViewMode(viewMode === "flip" ? "dual" : "flip")}
+                    className="text-blue-600 dark:text-blue-400 font-medium hover:underline flex items-center gap-1"
+                  >
+                    {viewMode === "flip" ? "Side-by-Side View" : "3D Flip View"}
                   </button>
                 </div>
               </div>
 
-              <span className="text-[11px] text-slate-400 text-center">
-                Tip: Click or tap the card directly to flip between Front and Back in 3D.
-              </span>
-            </div>
-          ) : (
-            /* SIDE-BY-SIDE DUAL VIEW */
-            <div className="space-y-4">
-              <div className="space-y-2">
-                <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-                  Front Side Preview
-                </span>
-                <div
-                  className={`w-full aspect-[85.6/54] rounded-2xl p-4 sm:p-5 flex flex-col justify-between border-2 shadow-md ${
-                    cardTheme === "navy"
-                      ? "bg-slate-950 text-white border-blue-500/40"
-                      : cardTheme === "slate"
-                        ? "bg-slate-900 text-white border-slate-700"
-                        : "bg-white text-slate-900 border-slate-300"
-                  }`}
-                >
-                  <div className="flex items-center justify-between pb-2 border-b border-white/10">
-                    <div className="flex items-center gap-2">
-                      <HeartPulse className="h-5 w-5 text-blue-400" />
-                      <span className="font-extrabold text-xs uppercase tracking-wider">
-                        MediCard Health ID
-                      </span>
-                    </div>
-                    <Badge className="bg-rose-600 text-white font-extrabold text-xs px-2 py-0.5">
-                      {selectedEmp?.blood_group || "O+"}
-                    </Badge>
-                  </div>
-                  <div className="flex items-center gap-3 my-auto">
-                    <div className="w-16 aspect-[3/4] rounded-xl bg-slate-800 border border-white/20 flex flex-col items-center justify-center text-slate-400">
-                      <User className="h-6 w-6 text-blue-400" />
-                      <span className="text-[8px] mt-1 font-mono">PHOTO</span>
-                    </div>
-                    <div className="space-y-0.5 overflow-hidden">
-                      <h4 className="font-bold text-sm truncate">{selectedEmp?.full_name}</h4>
-                      <p className="text-xs text-blue-300 truncate">
-                        {selectedEmp?.designation} · {selectedEmp?.department}
-                      </p>
-                      <p className="text-[10px] font-mono opacity-70">
-                        ID: {selectedEmp?.employee_id}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="pt-2 border-t border-white/10 flex justify-between text-[10px] font-mono opacity-70">
-                    <span>{cardNumber}</span>
-                    <span>EXP: {validUntil}</span>
-                  </div>
-                </div>
-              </div>
+              {/* 3D INTERACTIVE CARD CONTAINER */}
+              {viewMode === "flip" ? (
+                <div className="flex flex-col items-center space-y-4">
+                  <div
+                    className="relative w-full max-w-[440px] aspect-[85.6/54] cursor-pointer select-none group"
+                    style={{ perspective: "1200px" }}
+                    onClick={() => setIsFlipped(!isFlipped)}
+                    title="Click card to flip in 3D"
+                  >
+                    <div
+                      className="w-full h-full relative"
+                      style={{
+                        transformStyle: "preserve-3d",
+                        WebkitTransformStyle: "preserve-3d",
+                        transition: "transform 0.6s cubic-bezier(0.4, 0, 0.2, 1)",
+                        transform: isFlipped ? "rotateY(180deg)" : "rotateY(0deg)",
+                      }}
+                    >
+                      {/* FRONT SIDE (3D) */}
+                      <div
+                        style={{
+                          backfaceVisibility: "hidden",
+                          WebkitBackfaceVisibility: "hidden",
+                          transform: "rotateY(0deg)",
+                        }}
+                        className={`absolute inset-0 w-full h-full rounded-2xl overflow-hidden shadow-xl border-2 flex flex-col justify-between p-4 sm:p-5 transition-all ${
+                          cardTheme === "navy"
+                            ? "bg-gradient-to-br from-slate-950 via-[#0B1E3F] to-slate-900 text-white border-blue-500/40"
+                            : cardTheme === "slate"
+                              ? "bg-gradient-to-br from-slate-900 to-slate-800 text-white border-slate-700"
+                              : "bg-white text-slate-900 border-slate-300 shadow-md"
+                        }`}
+                      >
+                        {/* Header */}
+                        <div className="flex items-center justify-between border-b pb-2 border-white/10 dark:border-white/10">
+                          <div className="flex items-center gap-2">
+                            <HeartPulse className="h-5 w-5 text-blue-400" />
+                            <div>
+                              <span className="font-extrabold text-xs sm:text-sm tracking-wider uppercase block">
+                                MediCard Health ID
+                              </span>
+                              <span className="text-[9px] text-blue-300 block font-mono">
+                                ISO/IEC 7810 ID-1
+                              </span>
+                            </div>
+                          </div>
+                          <Badge className="bg-rose-600 text-white font-extrabold text-xs px-2.5 py-0.5 shadow-sm">
+                            {selectedEmp?.blood_group || "O+"}
+                          </Badge>
+                        </div>
 
-              <div className="space-y-2">
-                <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-                  Back Side (QR Code & Emergency Scan)
-                </span>
-                <div
-                  className={`w-full aspect-[85.6/54] rounded-2xl p-4 sm:p-5 flex flex-col justify-between border-2 shadow-md ${
-                    cardTheme === "navy"
-                      ? "bg-slate-950 text-white border-blue-500/40"
-                      : cardTheme === "slate"
-                        ? "bg-slate-900 text-white border-slate-700"
-                        : "bg-white text-slate-900 border-slate-300"
-                  }`}
-                >
-                  <div className="flex items-center justify-between pb-1.5 border-b border-white/10">
-                    <span className="text-xs font-bold text-rose-400 uppercase">
-                      Emergency Protocol
+                        {/* Middle Section: Chip, NFC & Photo */}
+                        <div className="flex items-center gap-3 sm:gap-4 my-auto">
+                          {/* Photo Placeholder */}
+                          <div
+                            className={`w-16 sm:w-20 aspect-[3/4] rounded-xl flex flex-col items-center justify-center relative overflow-hidden shadow-inner flex-shrink-0 ${
+                              cardTheme === "white"
+                                ? "bg-slate-100 border border-slate-300 text-slate-500"
+                                : "bg-slate-800/80 border border-white/20 text-slate-400"
+                            }`}
+                          >
+                            <User className="h-8 w-8 text-blue-400" />
+                            <span className="text-[9px] mt-1 font-mono uppercase">PHOTO</span>
+                            <div className="absolute bottom-1 right-1 h-3 w-3 rounded-full bg-emerald-500 border border-white" />
+                          </div>
+
+                          {/* Identity Details */}
+                          <div className="space-y-1 overflow-hidden flex-1">
+                            {/* EMV Microchip graphic */}
+                            <div className="flex items-center gap-2 mb-1">
+                              <div className="w-8 h-6 rounded bg-gradient-to-br from-amber-200 via-amber-400 to-amber-600 border border-amber-600/50 shadow-2xs relative">
+                                <div className="absolute inset-x-0 top-1/2 h-px bg-amber-800/40" />
+                                <div className="absolute inset-y-0 left-1/2 w-px bg-amber-800/40" />
+                              </div>
+                              <Radio className="h-4 w-4 text-blue-400 rotate-90" />
+                              <span className="text-[9px] font-mono opacity-60">CHIP SECURE</span>
+                            </div>
+
+                            <h3 className="font-extrabold text-sm sm:text-base truncate leading-tight">
+                              {selectedEmp?.full_name || "Employee Name"}
+                            </h3>
+                            <p className="text-xs text-blue-300 truncate font-medium">
+                              {selectedEmp?.designation || "Staff"} ·{" "}
+                              {selectedEmp?.department || "General"}
+                            </p>
+                            <p className="text-[10px] font-mono opacity-70 truncate">
+                              ID: {selectedEmp?.employee_id || "EMP-0000"}
+                            </p>
+                          </div>
+                        </div>
+
+                        {/* Footer Row */}
+                        <div className="pt-2 border-t border-white/10 flex items-center justify-between text-[10px] font-mono opacity-80">
+                          <span>{cardNumber}</span>
+                          <span>EXP: {validUntil}</span>
+                        </div>
+                      </div>
+
+                      {/* BACK SIDE (3D) */}
+                      <div
+                        style={{
+                          backfaceVisibility: "hidden",
+                          WebkitBackfaceVisibility: "hidden",
+                          transform: "rotateY(180deg)",
+                        }}
+                        className={`absolute inset-0 w-full h-full rounded-2xl overflow-hidden shadow-xl border-2 flex flex-col justify-between p-4 sm:p-5 transition-all ${
+                          cardTheme === "navy"
+                            ? "bg-slate-950 text-slate-100 border-blue-500/40"
+                            : cardTheme === "slate"
+                              ? "bg-slate-900 text-slate-100 border-slate-700"
+                              : "bg-slate-50 text-slate-900 border-slate-300 shadow-md"
+                        }`}
+                      >
+                        {/* Magnetic Stripe */}
+                        <div className="bg-slate-950 -mx-5 -mt-5 h-7 border-b border-slate-800 flex items-center px-4">
+                          <span className="text-[8px] text-slate-500 font-mono tracking-widest">
+                            MAGNETIC ENCODED EMERGENCY TRACK
+                          </span>
+                        </div>
+
+                        {/* QR Code and Medical Scan Notice */}
+                        <div className="flex items-center gap-3 sm:gap-4 my-auto">
+                          {/* High Resolution QR Code */}
+                          <div className="bg-white p-1.5 rounded-xl shadow-md flex-shrink-0 flex items-center justify-center border border-slate-200">
+                            <QRCodeSVG
+                              value={activeQrTargetUrl}
+                              size={88}
+                              level="Q"
+                              includeMargin={false}
+                            />
+                          </div>
+
+                          <div className="space-y-1 text-xs">
+                            <div className="flex items-center gap-1.5 text-rose-500 font-bold uppercase tracking-wider text-[11px]">
+                              <HeartPulse className="h-3.5 w-3.5" />
+                              <span>Emergency Medical Dossier</span>
+                            </div>
+                            <p className="text-[10px] opacity-80 leading-snug">
+                              Scan with any smartphone camera for acute blood type, emergency
+                              contacts & critical alerts.
+                            </p>
+                            <p className="text-[10px] font-mono text-blue-400 font-semibold pt-0.5">
+                              Helpline: 1800-123-456 (24/7)
+                            </p>
+                          </div>
+                        </div>
+
+                        {/* Back Footer */}
+                        <div className="pt-2 border-t border-slate-800 flex items-center justify-between text-[9px] opacity-70">
+                          <span>If found, return to HR Operations</span>
+                          <span className="font-mono">DPDP Act 2023 · Fragment Protected</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* 1-Go Download Actions & Card Flip */}
+                  <div className="w-full max-w-[440px] space-y-2.5 pt-1">
+                    {/* Single Go Master Download Button */}
+                    <Button
+                      onClick={() => handleDownloadCombinedCardPng(selectedEmp)}
+                      className="w-full bg-blue-600 hover:bg-blue-700 text-white min-h-[42px] font-bold text-xs rounded-xl shadow-md flex items-center justify-center gap-2 transition-all hover:shadow-lg"
+                    >
+                      <FileDown className="h-4 w-4" />
+                      <span>Download Front & Back (Combined 1-Go PNG)</span>
+                    </Button>
+
+                    {/* Sub-actions Row */}
+                    <div className="grid grid-cols-3 gap-1.5">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleDownloadBothFiles(selectedEmp)}
+                        className="text-xs flex items-center justify-center gap-1 min-h-[36px] rounded-lg font-medium"
+                        title="Download both front.png and back.png files in one click"
+                      >
+                        <Download className="h-3.5 w-3.5 text-blue-600" />
+                        <span>Both (2 PNGs)</span>
+                      </Button>
+
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleSingleExportPng(isFlipped ? "back" : "front")}
+                        className="text-xs flex items-center justify-center gap-1 min-h-[36px] rounded-lg font-medium"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        <span>{isFlipped ? "Back" : "Front"} Only</span>
+                      </Button>
+
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setIsFlipped(!isFlipped)}
+                        className="text-xs flex items-center justify-center gap-1 min-h-[36px] rounded-lg font-medium"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5 text-slate-500" />
+                        <span>Flip 3D</span>
+                      </Button>
+                    </div>
+                  </div>
+
+                  {/* Unique Public QR Redirect Link Card */}
+                  <div className="w-full max-w-[440px] p-3.5 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-2 text-xs">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-1.5 font-bold text-slate-900 dark:text-slate-100">
+                        <HeartPulse className="h-4 w-4 text-rose-500" />
+                        <span>Unique Public QR Emergency Link</span>
+                      </div>
+                      <Badge
+                        variant="outline"
+                        className="text-[10px] text-emerald-600 border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40"
+                      >
+                        Live & Verified
+                      </Badge>
+                    </div>
+
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
+                      This exact link is encoded into the QR code on the back of{" "}
+                      {selectedEmp?.full_name}&apos;s card. Scanning with any smartphone redirects
+                      here to showcase verified emergency medical data.
+                    </p>
+
+                    <div className="p-2 bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-700 font-mono text-[11px] text-blue-600 dark:text-blue-400 break-all select-all flex items-center justify-between gap-2">
+                      <span className="truncate">{activeQrTargetUrl}</span>
+                    </div>
+
+                    <div className="flex items-center gap-2 pt-0.5">
+                      <a
+                        href={activeQrTargetUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="flex-1 inline-flex items-center justify-center gap-1.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 font-semibold py-2 px-3 rounded-lg transition-colors text-xs shadow-2xs"
+                      >
+                        <span>Test Public Emergency Page</span>
+                        <ExternalLink className="h-3.5 w-3.5 text-blue-500" />
+                      </a>
+                      <button
+                        onClick={() => {
+                          if (activeQrTargetUrl) {
+                            navigator.clipboard.writeText(activeQrTargetUrl);
+                            setCopiedLink(true);
+                            setTimeout(() => setCopiedLink(false), 2000);
+                          }
+                        }}
+                        className="px-3 py-2 bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 font-medium rounded-lg text-xs transition-colors flex items-center gap-1"
+                      >
+                        {copiedLink ? (
+                          <Check className="h-3.5 w-3.5 text-emerald-600" />
+                        ) : (
+                          <Copy className="h-3.5 w-3.5" />
+                        )}
+                        <span>{copiedLink ? "Copied" : "Copy"}</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <span className="text-[11px] text-slate-400 text-center">
+                    Tip: Click or tap the card directly to flip between Front and Back in 3D.
+                  </span>
+                </div>
+              ) : (
+                /* SIDE-BY-SIDE DUAL VIEW */
+                <div className="space-y-4">
+                  <div className="space-y-2">
+                    <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                      Front Side Preview
                     </span>
-                    <span className="text-[9px] font-mono opacity-70">DPDP 2023</span>
-                  </div>
-                  <div className="flex items-center gap-3 my-auto">
-                    <div className="bg-white p-1.5 rounded-lg">
-                      <QRCodeSVG value={activeQrTargetUrl} size={76} level="Q" />
+                    <div
+                      className={`w-full aspect-[85.6/54] rounded-2xl p-4 sm:p-5 flex flex-col justify-between border-2 shadow-md ${
+                        cardTheme === "navy"
+                          ? "bg-slate-950 text-white border-blue-500/40"
+                          : cardTheme === "slate"
+                            ? "bg-slate-900 text-white border-slate-700"
+                            : "bg-white text-slate-900 border-slate-300"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between pb-2 border-b border-white/10">
+                        <div className="flex items-center gap-2">
+                          <HeartPulse className="h-5 w-5 text-blue-400" />
+                          <span className="font-extrabold text-xs uppercase tracking-wider">
+                            MediCard Health ID
+                          </span>
+                        </div>
+                        <Badge className="bg-rose-600 text-white font-extrabold text-xs px-2 py-0.5">
+                          {selectedEmp?.blood_group || "O+"}
+                        </Badge>
+                      </div>
+                      <div className="flex items-center gap-3 my-auto">
+                        <div className="w-16 aspect-[3/4] rounded-xl bg-slate-800 border border-white/20 flex flex-col items-center justify-center text-slate-400">
+                          <User className="h-6 w-6 text-blue-400" />
+                          <span className="text-[8px] mt-1 font-mono">PHOTO</span>
+                        </div>
+                        <div className="space-y-0.5 overflow-hidden">
+                          <h4 className="font-bold text-sm truncate">{selectedEmp?.full_name}</h4>
+                          <p className="text-xs text-blue-300 truncate">
+                            {selectedEmp?.designation} · {selectedEmp?.department}
+                          </p>
+                          <p className="text-[10px] font-mono opacity-70">
+                            ID: {selectedEmp?.employee_id}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="pt-2 border-t border-white/10 flex justify-between text-[10px] font-mono opacity-70">
+                        <span>{cardNumber}</span>
+                        <span>EXP: {validUntil}</span>
+                      </div>
                     </div>
-                    <div className="text-[10px] space-y-1">
-                      <p className="font-semibold">
-                        Scan with phone camera for acute emergency health dossier.
-                      </p>
-                      <p className="text-blue-400 font-mono">Helpline: 1800-123-456</p>
-                    </div>
                   </div>
-                  <div className="pt-1.5 border-t border-white/10 flex justify-between text-[9px] opacity-70">
-                    <span>If found, return to HR Operations</span>
-                    <span>Fragment Protected</span>
+
+                  <div className="space-y-2">
+                    <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                      Back Side (QR Code & Emergency Scan)
+                    </span>
+                    <div
+                      className={`w-full aspect-[85.6/54] rounded-2xl p-4 sm:p-5 flex flex-col justify-between border-2 shadow-md ${
+                        cardTheme === "navy"
+                          ? "bg-slate-950 text-white border-blue-500/40"
+                          : cardTheme === "slate"
+                            ? "bg-slate-900 text-white border-slate-700"
+                            : "bg-white text-slate-900 border-slate-300"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between pb-1.5 border-b border-white/10">
+                        <span className="text-xs font-bold text-rose-400 uppercase">
+                          Emergency Protocol
+                        </span>
+                        <span className="text-[9px] font-mono opacity-70">DPDP 2023</span>
+                      </div>
+                      <div className="flex items-center gap-3 my-auto">
+                        <div className="bg-white p-1.5 rounded-lg">
+                          <QRCodeSVG value={activeQrTargetUrl} size={76} level="Q" />
+                        </div>
+                        <div className="text-[10px] space-y-1">
+                          <p className="font-semibold">
+                            Scan with phone camera for acute emergency health dossier.
+                          </p>
+                          <p className="text-blue-400 font-mono">Helpline: 1800-123-456</p>
+                        </div>
+                      </div>
+                      <div className="pt-1.5 border-t border-white/10 flex justify-between text-[9px] opacity-70">
+                        <span>If found, return to HR Operations</span>
+                        <span>Fragment Protected</span>
+                      </div>
+                    </div>
                   </div>
                 </div>
-              </div>
-            </div>
+              )}
+            </>
           )}
-          </>)}
         </div>
 
         {/* Column 3: Bulk Export Studio & Print Deck Actions (Desktop: col-span-3) */}
