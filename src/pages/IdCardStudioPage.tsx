@@ -1567,34 +1567,34 @@ export const IdCardStudioPage: React.FC = () => {
                 </div>
               ) : (
                 /* SIDE-BY-SIDE DUAL VIEW */
-                <div className="space-y-4">
-                  <div className="space-y-2">
-                    <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                <div className="space-y-4 max-w-[400px] mx-auto">
+                  <div className="space-y-1.5">
+                    <span className="text-[11px] font-bold text-[var(--app-text-muted)] uppercase tracking-wider">
                       Front Side Preview
                     </span>
                     <div
-                      className={`w-full aspect-[85.6/54] rounded-2xl p-4 sm:p-5 flex flex-col justify-between border-2 shadow-md ${
+                      className={`w-full aspect-[85.6/54] rounded-2xl p-4 flex flex-col justify-between border shadow-md ${
                         cardTheme === "navy"
-                          ? "bg-slate-950 text-white border-blue-500/40"
+                          ? "bg-gradient-to-br from-slate-950 via-[#0B1E3F] to-slate-900 text-white border-blue-500/40"
                           : cardTheme === "slate"
                             ? "bg-slate-900 text-white border-slate-700"
                             : "bg-white text-slate-900 border-slate-300"
                       }`}
                     >
-                      <div className="flex items-center justify-between pb-2 border-b border-white/10">
+                      <div className="flex items-center justify-between pb-2 border-b border-current/10">
                         <div className="flex items-center gap-2">
-                          <HeartPulse className="h-5 w-5 text-blue-400" />
+                          <HeartPulse className="h-4 w-4 text-blue-400" />
                           <span className="font-extrabold text-xs uppercase tracking-wider">
                             Family Health ID
                           </span>
                         </div>
-                        <Badge className="bg-rose-600 text-white font-extrabold text-xs px-2 py-0.5">
+                        <Badge className="bg-rose-600 text-white font-extrabold text-[11px] px-2 py-0.5">
                           {selectedEmp?.blood_group || "O+"}
                         </Badge>
                       </div>
                       <div className="flex items-center gap-3 my-auto">
-                        <div className="w-16 aspect-[3/4] rounded-xl bg-slate-800 border border-white/20 flex flex-col items-center justify-center text-slate-400">
-                          <User className="h-6 w-6 text-blue-400" />
+                        <div className="w-14 aspect-[3/4] rounded-xl bg-slate-800/80 border border-white/20 flex flex-col items-center justify-center text-slate-300 shrink-0">
+                          <User className="h-5 w-5 text-blue-400" />
                           <span className="text-[8px] mt-1 font-mono">PHOTO</span>
                         </div>
                         <div className="space-y-0.5 overflow-hidden">
@@ -1602,51 +1602,52 @@ export const IdCardStudioPage: React.FC = () => {
                           <p className="text-xs text-blue-300 truncate">
                             {selectedEmp?.designation} · {selectedEmp?.department}
                           </p>
-                          <p className="text-[10px] font-mono opacity-70">
+                          <p className="text-[10px] font-mono opacity-75">
                             ID: {selectedEmp?.employee_id}
                           </p>
                         </div>
                       </div>
-                      <div className="pt-2 border-t border-white/10 flex justify-between text-[10px] font-mono opacity-70">
+                      <div className="pt-2 border-t border-current/10 flex justify-between text-[10px] font-mono opacity-75">
                         <span>{cardNumber}</span>
                         <span>EXP: {validUntil}</span>
                       </div>
                     </div>
                   </div>
 
-                  <div className="space-y-2">
-                    <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-                      Back Side (QR Code & Emergency Scan)
+                  <div className="space-y-1.5">
+                    <span className="text-[11px] font-bold text-[var(--app-text-muted)] uppercase tracking-wider">
+                      Back Side (QR Code &amp; Emergency Scan)
                     </span>
                     <div
-                      className={`w-full aspect-[85.6/54] rounded-2xl p-4 sm:p-5 flex flex-col justify-between border-2 shadow-md ${
+                      className={`w-full aspect-[85.6/54] rounded-2xl p-4 flex flex-col justify-between border shadow-md ${
                         cardTheme === "navy"
-                          ? "bg-slate-950 text-white border-blue-500/40"
+                          ? "bg-gradient-to-br from-slate-950 via-[#0B1E3F] to-slate-900 text-white border-blue-500/40"
                           : cardTheme === "slate"
                             ? "bg-slate-900 text-white border-slate-700"
                             : "bg-white text-slate-900 border-slate-300"
                       }`}
                     >
-                      <div className="flex items-center justify-between pb-1.5 border-b border-white/10">
-                        <span className="text-xs font-bold text-rose-400 uppercase">
+                      <div className="flex items-center justify-between pb-1.5 border-b border-current/10">
+                        <span className="text-[11px] font-bold text-rose-400 uppercase tracking-wider">
                           Emergency Protocol
                         </span>
-                        <span className="text-[9px] font-mono opacity-70">DPDP 2023</span>
+                        <span className="text-[9px] font-mono opacity-75">DPDP 2023</span>
                       </div>
-                      <div className="flex items-center gap-3 my-auto">
-                        <div className="bg-white p-1.5 rounded-lg">
-                          <QRCodeSVG value={activeQrTargetUrl} size={76} level="Q" />
+                      <div className="flex items-center gap-3.5 my-auto">
+                        <div className="bg-white p-1.5 rounded-lg shrink-0 shadow-xs">
+                          <QRCodeSVG value={activeQrTargetUrl} size={74} level="Q" />
                         </div>
-                        <div className="text-[10px] space-y-1">
-                          <p className="font-semibold">
+                        <div className="text-[10px] space-y-1 min-w-0">
+                          <p className="font-bold text-xs truncate">{selectedEmp?.full_name}</p>
+                          <p className="opacity-85 leading-snug">
                             Scan with phone camera for acute emergency health dossier.
                           </p>
                           <p className="text-blue-400 font-mono">Helpline: 1800-123-456</p>
                         </div>
                       </div>
-                      <div className="pt-1.5 border-t border-white/10 flex justify-between text-[9px] opacity-70">
-                        <span>If found, return to HR Operations</span>
-                        <span>Fragment Protected</span>
+                      <div className="pt-1.5 border-t border-current/10 flex justify-between text-[9px] font-mono opacity-75">
+                        <span>Return to Family Portal</span>
+                        <span>{selectedEmp?.employee_id}</span>
                       </div>
                     </div>
                   </div>
@@ -1682,45 +1683,45 @@ export const IdCardStudioPage: React.FC = () => {
               <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 block">
                 ZIP Package Layout:
               </label>
-              <div className="grid grid-cols-2 gap-1 bg-slate-50 dark:bg-slate-800 p-1 rounded-lg text-xs">
+              <div className="grid grid-cols-2 gap-1 bg-[var(--app-surface-2)] p-1 rounded-xl text-xs">
                 <button
                   onClick={() => setBulkZipFormat("combined")}
-                  className={`py-1.5 px-2 rounded font-medium transition-colors text-[11px] text-center ${
+                  className={`py-1.5 px-2 rounded-lg font-medium transition-colors text-[11px] text-center whitespace-nowrap ${
                     bulkZipFormat === "combined"
-                      ? "bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-2xs font-bold"
-                      : "text-slate-500"
+                      ? "bg-[var(--app-surface)] text-[var(--app-accent)] shadow-2xs font-bold"
+                      : "text-[var(--app-text-muted)]"
                   }`}
                   title="Each employee gets 1 combined high-res PNG with both Front and Back sides"
                 >
-                  Combined (1 PNG / Emp)
+                  Combined (1 PNG)
                 </button>
                 <button
                   onClick={() => setBulkZipFormat("separate")}
-                  className={`py-1.5 px-2 rounded font-medium transition-colors text-[11px] text-center ${
+                  className={`py-1.5 px-2 rounded-lg font-medium transition-colors text-[11px] text-center whitespace-nowrap ${
                     bulkZipFormat === "separate"
-                      ? "bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-2xs font-bold"
-                      : "text-slate-500"
+                      ? "bg-[var(--app-surface)] text-[var(--app-accent)] shadow-2xs font-bold"
+                      : "text-[var(--app-text-muted)]"
                   }`}
                   title="Each employee gets separate Front.png and Back.png files"
                 >
-                  Both (2 PNGs / Emp)
+                  2 Separate PNGs
                 </button>
                 <button
                   onClick={() => setBulkZipFormat("fronts")}
-                  className={`py-1.5 px-2 rounded font-medium transition-colors text-[11px] text-center ${
+                  className={`py-1.5 px-2 rounded-lg font-medium transition-colors text-[11px] text-center whitespace-nowrap ${
                     bulkZipFormat === "fronts"
-                      ? "bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-2xs font-bold"
-                      : "text-slate-500"
+                      ? "bg-[var(--app-surface)] text-[var(--app-accent)] shadow-2xs font-bold"
+                      : "text-[var(--app-text-muted)]"
                   }`}
                 >
                   Fronts Only
                 </button>
                 <button
                   onClick={() => setBulkZipFormat("backs")}
-                  className={`py-1.5 px-2 rounded font-medium transition-colors text-[11px] text-center ${
+                  className={`py-1.5 px-2 rounded-lg font-medium transition-colors text-[11px] text-center whitespace-nowrap ${
                     bulkZipFormat === "backs"
-                      ? "bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-2xs font-bold"
-                      : "text-slate-500"
+                      ? "bg-[var(--app-surface)] text-[var(--app-accent)] shadow-2xs font-bold"
+                      : "text-[var(--app-text-muted)]"
                   }`}
                 >
                   Backs Only
