@@ -167,7 +167,8 @@ export const EmployeesPage: React.FC = () => {
     return matchesSearch && matchesDept;
   });
 
-  const canManage = role === "org_admin" || role === "super_admin" || role === "hr";
+  const canManage =
+    role === "admin" || role === "org_admin" || role === "super_admin" || role === "hr";
 
   return (
     <div className="space-y-6">

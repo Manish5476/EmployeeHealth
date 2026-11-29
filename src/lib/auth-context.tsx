@@ -2,7 +2,8 @@ import React, { createContext, useContext, useEffect, useState, useCallback } fr
 import type { User, Session } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 
-export type UserRole = "super_admin" | "org_admin" | "hr" | "employee" | "hospital_viewer";
+export type UserRole =
+  "super_admin" | "admin" | "org_admin" | "hr" | "employee" | "hospital_viewer";
 
 export interface UserRoleRecord {
   role: UserRole;
@@ -14,6 +15,7 @@ interface AuthContextValue {
   session: Session | null;
   role: UserRole | null;
   organizationId: string | null;
+  employeeId: string | null;
   loading: boolean;
   signOut: () => Promise<void>;
   refreshRole: () => Promise<void>;
@@ -24,6 +26,7 @@ const AuthContext = createContext<AuthContextValue>({
   session: null,
   role: null,
   organizationId: null,
+  employeeId: null,
   loading: true,
   signOut: async () => {},
   refreshRole: async () => {},
@@ -34,10 +37,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [session, setSession] = useState<Session | null>(null);
   const [role, setRole] = useState<UserRole | null>(null);
   const [organizationId, setOrganizationId] = useState<string | null>(null);
+  const [employeeId, setEmployeeId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   const fetchRole = useCallback(async (userId: string) => {
     try {
+      // 1. Fetch user role
       const { data, error } = await supabase
         .from("user_roles")
         .select("role, organization_id")
@@ -49,14 +54,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (error) {
         console.warn("Could not load user role:", error.message);
         setRole("employee");
-        return;
-      }
-
-      if (data) {
+      } else if (data) {
         setRole(data.role as UserRole);
         setOrganizationId(data.organization_id);
       } else {
         setRole("employee");
+      }
+
+      // 2. Fetch linked employee record id
+      const { data: emp } = await supabase
+        .from("employees")
+        .select("id, organization_id")
+        .eq("user_id", userId)
+        .maybeSingle();
+
+      if (emp) {
+        setEmployeeId(emp.id);
+        if (!data?.organization_id) {
+          setOrganizationId(emp.organization_id);
+        }
       }
     } catch (e) {
       console.warn("Role fetch error:", e);
@@ -93,6 +109,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       } else {
         setRole(null);
         setOrganizationId(null);
+        setEmployeeId(null);
       }
       setLoading(false);
     });
@@ -108,6 +125,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setSession(null);
     setRole(null);
     setOrganizationId(null);
+    setEmployeeId(null);
   }, []);
 
   return (
@@ -117,6 +135,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         session,
         role,
         organizationId,
+        employeeId,
         loading,
         signOut,
         refreshRole,

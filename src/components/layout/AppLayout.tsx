@@ -21,7 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 
 export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { user, role, signOut } = useAuth();
+  const { user, role, employeeId, signOut } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const location = useLocation();
 
@@ -37,46 +37,61 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
       label: "Dashboard",
       href: "/",
       icon: LayoutDashboard,
-      roles: ["super_admin", "org_admin", "hr", "employee", "hospital_viewer"],
+      roles: ["super_admin", "admin", "org_admin", "hr", "employee", "hospital_viewer"],
     },
+    ...(employeeId
+      ? [
+          {
+            label: "My Health ID & Family",
+            href: `/employees/${employeeId}`,
+            icon: HeartPulse,
+            roles: ["super_admin", "admin", "org_admin", "hr", "employee", "hospital_viewer"],
+          },
+        ]
+      : []),
     {
       label: "Directory",
       href: "/employees",
       icon: Users,
-      roles: ["super_admin", "org_admin", "hr"],
+      roles: ["super_admin", "admin", "org_admin", "hr", "employee"],
     },
     {
       label: "ID Card Studio",
       href: "/cards",
       icon: CreditCard,
-      roles: ["super_admin", "org_admin", "hr"],
+      roles: ["super_admin", "admin", "org_admin", "hr"],
     },
     {
       label: "Permissions Matrix",
       href: "/permissions",
       icon: KeyRound,
-      roles: ["super_admin", "org_admin"],
+      roles: ["super_admin", "admin", "org_admin"],
     },
     {
       label: "Hospital Queue",
       href: "/hospital",
       icon: Stethoscope,
-      roles: ["super_admin", "org_admin"],
+      roles: ["super_admin", "admin", "org_admin"],
     },
     {
       label: "Audit Logs",
       href: "/audit",
       icon: FileText,
-      roles: ["super_admin", "org_admin", "hr"],
+      roles: ["super_admin", "admin", "org_admin", "hr"],
     },
     {
       label: "Privacy & Consent",
       href: "/privacy",
       icon: ShieldCheck,
-      roles: ["super_admin", "org_admin", "hr", "employee", "hospital_viewer"],
+      roles: ["super_admin", "admin", "org_admin", "hr", "employee", "hospital_viewer"],
     },
     { label: "Claim Profile", href: "/claim", icon: UserCheck, roles: ["employee"] },
-    { label: "Settings", href: "/settings", icon: Settings, roles: ["super_admin", "org_admin"] },
+    {
+      label: "Settings",
+      href: "/settings",
+      icon: Settings,
+      roles: ["super_admin", "admin", "org_admin"],
+    },
   ];
 
   const filteredNav = navItems.filter((item) => !role || item.roles.includes(role));
@@ -89,6 +104,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
             Platform Super Admin
           </Badge>
         );
+      case "admin":
       case "org_admin":
         return (
           <Badge className="bg-teal-600 text-white hover:bg-teal-700">Org Administrator</Badge>
