@@ -29,7 +29,7 @@ interface EmployeeRow {
 }
 
 export const EmployeesPage: React.FC = () => {
-  const { organizationId, role } = useAuth();
+  const { organizationId, role, loading: authLoading } = useAuth();
   const [employees, setEmployees] = useState<EmployeeRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -73,8 +73,9 @@ export const EmployeesPage: React.FC = () => {
   };
 
   useEffect(() => {
+    if (authLoading) return;
     fetchEmployees();
-  }, [organizationId]);
+  }, [organizationId, authLoading]);
 
   const handleCreateEmployee = async (e: React.FormEvent) => {
     e.preventDefault();

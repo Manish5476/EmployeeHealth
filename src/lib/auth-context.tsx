@@ -1,9 +1,14 @@
-import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
+import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from "react";
 import type { User, Session } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 
 export type UserRole =
-  "super_admin" | "admin" | "org_admin" | "hr" | "employee" | "hospital_viewer";
+  | "super_admin"
+  | "admin"
+  | "org_admin"
+  | "hr"
+  | "employee"
+  | "hospital_viewer";
 
 export interface UserRoleRecord {
   role: UserRole;
@@ -40,87 +45,103 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [employeeId, setEmployeeId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const fetchRole = useCallback(async (userId: string) => {
-    try {
-      // 1. Fetch user role
-      const { data, error } = await supabase
-        .from("user_roles")
-        .select("role, organization_id")
-        .eq("user_id", userId)
-        .order("created_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
+  const inFlightRef = useRef<{ userId: string; promise: Promise<void> } | null>(null);
+  const loadedUserIdRef = useRef<string | null>(null);
 
-      if (error) {
-        console.warn("Could not load user role:", error.message);
-        setRole("employee");
-      } else if (data) {
-        setRole(data.role as UserRole);
-        setOrganizationId(data.organization_id);
-      } else {
-        setRole("employee");
-      }
-
-      // 2. Fetch linked employee record id
-      const { data: emp } = await supabase
-        .from("employees")
-        .select("id, organization_id")
-        .eq("user_id", userId)
-        .maybeSingle();
-
-      if (emp) {
-        setEmployeeId(emp.id);
-        if (!data?.organization_id) {
-          setOrganizationId(emp.organization_id);
-        }
-      }
-    } catch (e) {
-      console.warn("Role fetch error:", e);
-      setRole("employee");
+  const fetchRole = useCallback(async (userId: string, force = false) => {
+    if (!force && loadedUserIdRef.current === userId) {
+      return;
     }
+    if (inFlightRef.current && inFlightRef.current.userId === userId) {
+      return inFlightRef.current.promise;
+    }
+
+    const promise = (async () => {
+      try {
+        const [roleRes, empRes] = await Promise.all([
+          supabase
+            .from("user_roles")
+            .select("role, organization_id")
+            .eq("user_id", userId)
+            .order("created_at", { ascending: false })
+            .limit(1)
+            .maybeSingle(),
+          supabase
+            .from("employees")
+            .select("id, organization_id")
+            .eq("user_id", userId)
+            .maybeSingle(),
+        ]);
+
+        if (roleRes.error) {
+          console.warn("Could not load user role:", roleRes.error.message);
+          setRole("employee");
+        } else if (roleRes.data) {
+          setRole(roleRes.data.role as UserRole);
+          setOrganizationId(roleRes.data.organization_id);
+        } else {
+          setRole("employee");
+        }
+
+        if (empRes.data) {
+          setEmployeeId(empRes.data.id);
+          if (!roleRes.data?.organization_id) {
+            setOrganizationId(empRes.data.organization_id);
+          }
+        }
+        loadedUserIdRef.current = userId;
+      } catch (e) {
+        console.warn("Role fetch error:", e);
+        setRole("employee");
+      } finally {
+        inFlightRef.current = null;
+      }
+    })();
+
+    inFlightRef.current = { userId, promise };
+    return promise;
   }, []);
 
   const refreshRole = useCallback(async () => {
     if (user?.id) {
-      await fetchRole(user.id);
+      await fetchRole(user.id, true);
     }
   }, [user?.id, fetchRole]);
 
   useEffect(() => {
-    // 1. Check existing session
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      setUser(session?.user ?? null);
-      if (session?.user) {
-        fetchRole(session.user.id).finally(() => setLoading(false));
-      } else {
-        setLoading(false);
-      }
-    });
+    let mounted = true;
 
-    // 2. Listen for auth changes
+    // Supabase v2 emits INITIAL_SESSION immediately on subscribe, avoiding double getSession() calls
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange(async (_event, newSession) => {
+      if (!mounted) return;
       setSession(newSession);
       setUser(newSession?.user ?? null);
+
       if (newSession?.user) {
         await fetchRole(newSession.user.id);
       } else {
+        loadedUserIdRef.current = null;
         setRole(null);
         setOrganizationId(null);
         setEmployeeId(null);
       }
-      setLoading(false);
+
+      if (mounted) {
+        setLoading(false);
+      }
     });
 
     return () => {
+      mounted = false;
       subscription.unsubscribe();
     };
   }, [fetchRole]);
 
   const signOut = useCallback(async () => {
     await supabase.auth.signOut();
+    loadedUserIdRef.current = null;
     setUser(null);
     setSession(null);
     setRole(null);

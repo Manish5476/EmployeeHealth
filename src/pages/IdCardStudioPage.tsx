@@ -51,7 +51,7 @@ export interface EmployeeOption {
 }
 
 export const IdCardStudioPage: React.FC = () => {
-  const { organizationId } = useAuth();
+  const { organizationId, loading: authLoading } = useAuth();
   const [employees, setEmployees] = useState<EmployeeOption[]>([]);
   const [selectedEmp, setSelectedEmp] = useState<EmployeeOption | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -92,8 +92,11 @@ export const IdCardStudioPage: React.FC = () => {
   >(null);
   const [copiedLink, setCopiedLink] = useState(false);
 
-  // Load employees
+  // Load employees once auth is ready (avoids duplicate fetches on mount)
   useEffect(() => {
+    if (authLoading) return;
+    let cancelled = false;
+
     const loadEmps = async () => {
       setLoading(true);
       try {
@@ -110,45 +113,54 @@ export const IdCardStudioPage: React.FC = () => {
 
         const { data, error } = await query;
         if (error) throw error;
+        if (cancelled) return;
 
         if (data && data.length > 0) {
-          // Fetch medical profiles for all active employees to get blood groups
-          const userIds = data.map((e) => e.user_id).filter(Boolean) as string[];
-          const bloodMap = new Map<string, string>();
+          const empIds = data.map((e) => e.id);
+          const bloodByEmpId = new Map<string, string>();
+          const bloodByUserId = new Map<string, string>();
 
-          if (userIds.length > 0) {
-            const { data: medData } = await supabase
-              .from("medical_profiles")
-              .select("owner_user_id, blood_group")
-              .in("owner_user_id", userIds);
+          const { data: medData } = await supabase
+            .from("medical_profiles")
+            .select("employee_id, owner_user_id, blood_group")
+            .in("employee_id", empIds);
 
-            medData?.forEach((m) => {
-              if (m.owner_user_id && m.blood_group) {
-                bloodMap.set(m.owner_user_id, m.blood_group);
-              }
-            });
-          }
+          medData?.forEach((m) => {
+            if (m.employee_id && m.blood_group) {
+              bloodByEmpId.set(m.employee_id, m.blood_group);
+            }
+            if (m.owner_user_id && m.blood_group) {
+              bloodByUserId.set(m.owner_user_id, m.blood_group);
+            }
+          });
 
           const mapped: EmployeeOption[] = data.map((e) => ({
             ...e,
-            blood_group: (e.user_id && bloodMap.get(e.user_id)) || "O+",
+            blood_group:
+              bloodByEmpId.get(e.id) || (e.user_id && bloodByUserId.get(e.user_id)) || "O+",
             card_number: `CR80-${e.employee_id || "NEW"}`,
             valid_until: "2028-12-31",
           }));
 
           setEmployees(mapped);
           setSelectedEmp(mapped[0]);
-          setSelectedIds(new Set(mapped.map((e) => e.id))); // default all selected for convenient bulk actions
+          setSelectedIds(new Set(mapped.map((e) => e.id)));
+        } else {
+          setEmployees([]);
+          setSelectedEmp(null);
         }
       } catch (err) {
         console.error("Failed to load employees:", err);
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
 
     loadEmps();
-  }, [organizationId]);
+    return () => {
+      cancelled = true;
+    };
+  }, [organizationId, authLoading]);
 
   // Load active card details when target employee changes
   useEffect(() => {
@@ -924,41 +936,43 @@ export const IdCardStudioPage: React.FC = () => {
       </div>
 
       {/* Top Header & Overview */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-slate-100 tracking-tight flex items-center gap-2.5">
-            <CreditCard className="h-7 w-7 text-blue-600 dark:text-blue-400" />
-            CR80 Health ID Studio & Bulk Export
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 pb-4 border-b border-[var(--app-border)]">
+        <div className="min-w-0">
+          <h1 className="font-display text-2xl font-bold text-[var(--app-text)] tracking-tight flex items-center gap-2.5">
+            <div className="h-8 w-8 rounded-xl bg-[var(--app-accent-soft)] flex items-center justify-center text-[var(--app-accent-text)] shrink-0">
+              <CreditCard className="h-4 w-4" />
+            </div>
+            <span className="truncate">CR80 Health ID Studio</span>
           </h1>
-          <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">
-            Enterprise CR80 (85.6 × 54 mm) physical card production, 3D flip inspection, and
-            high-density 10-Up A4 print sheets.
+          <p className="text-[var(--app-text-muted)] text-xs sm:text-sm mt-1">
+            Physical CR80 (85.6 × 54 mm) card production, 3D flip inspection, and 10-Up A4 print
+            sheets.
           </p>
         </div>
 
         {/* Global Studio Action Toolbar */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           {/* DPI Resolution Selector */}
-          <div className="flex items-center rounded-lg border border-slate-200 dark:border-slate-800 p-0.5 bg-slate-50 dark:bg-slate-900 text-xs">
+          <div className="flex items-center rounded-xl border border-[var(--app-border)] p-0.5 bg-[var(--app-surface)] text-xs">
             <button
               onClick={() => setDpiOption(300)}
-              className={`px-2.5 py-1.5 rounded-md font-medium transition-colors ${
+              className={`px-2.5 py-1.5 rounded-lg font-medium transition-colors ${
                 dpiOption === 300
-                  ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 shadow-2xs font-semibold"
-                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                  ? "bg-[var(--app-surface-2)] text-[var(--app-text)] shadow-2xs font-semibold"
+                  : "text-[var(--app-text-muted)] hover:text-[var(--app-text)]"
               }`}
             >
-              300 DPI (Standard)
+              300 DPI
             </button>
             <button
               onClick={() => setDpiOption(600)}
-              className={`px-2.5 py-1.5 rounded-md font-medium transition-colors ${
+              className={`px-2.5 py-1.5 rounded-lg font-medium transition-colors ${
                 dpiOption === 600
-                  ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 shadow-2xs font-semibold"
-                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                  ? "bg-[var(--app-surface-2)] text-[var(--app-text)] shadow-2xs font-semibold"
+                  : "text-[var(--app-text-muted)] hover:text-[var(--app-text)]"
               }`}
             >
-              600 DPI (Ultra-Res)
+              600 DPI
             </button>
           </div>
 
@@ -966,16 +980,16 @@ export const IdCardStudioPage: React.FC = () => {
           <Button
             variant="outline"
             onClick={() => handleTriggerPrint("single")}
-            className="border-slate-200 dark:border-slate-800 text-xs min-h-[40px] flex items-center gap-1.5 font-medium rounded-lg"
+            className="border-[var(--app-border)] bg-[var(--app-surface)] text-[var(--app-text)] text-xs h-9 flex items-center gap-1.5 font-medium rounded-xl"
           >
-            <Printer className="h-4 w-4 text-slate-400" /> Print Single Bleed
+            <Printer className="h-3.5 w-3.5 text-[var(--app-text-muted)]" /> Print Single
           </Button>
 
           <Button
             onClick={() => handleTriggerPrint("10up-fronts")}
-            className="bg-blue-600 hover:bg-blue-700 text-white text-xs min-h-[40px] flex items-center gap-1.5 rounded-lg shadow-xs font-medium"
+            className="bg-[var(--app-accent)] hover:bg-[var(--app-accent-hover)] text-white text-xs h-9 flex items-center gap-1.5 rounded-xl shadow-xs font-medium"
           >
-            <Layers className="h-4 w-4" /> 10-Up A4 Print Sheet
+            <Layers className="h-3.5 w-3.5" /> 10-Up A4 Sheet
           </Button>
         </div>
       </div>

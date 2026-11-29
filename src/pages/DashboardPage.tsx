@@ -13,7 +13,7 @@ import { useAuth } from "@/lib/auth-context";
 import { Button } from "@/components/ui/button";
 
 export const DashboardPage: React.FC = () => {
-  const { organizationId } = useAuth();
+  const { organizationId, loading: authLoading } = useAuth();
   const [stats, setStats] = useState({
     totalEmployees: 0,
     issuedCards: 0,
@@ -23,44 +23,43 @@ export const DashboardPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    if (authLoading) return;
+    let cancelled = false;
+
     const loadDashboardStats = async () => {
       setLoading(true);
       try {
-        const { count: empCount } = await supabase
-          .from("employees")
-          .select("*", { count: "exact", head: true })
-          .is("deleted_at", null);
+        const [empRes, cardRes, consentRes, scanRes] = await Promise.all([
+          supabase.from("employees").select("*", { count: "exact", head: true }).is("deleted_at", null),
+          supabase.from("id_cards").select("*", { count: "exact", head: true }).eq("status", "active"),
+          supabase
+            .from("consents")
+            .select("*", { count: "exact", head: true })
+            .eq("health_data_consent", true)
+            .is("withdrawn_at", null),
+          supabase.from("qr_access_logs").select("*", { count: "exact", head: true }),
+        ]);
 
-        const { count: cardCount } = await supabase
-          .from("id_cards")
-          .select("*", { count: "exact", head: true })
-          .eq("status", "active");
-
-        const { count: consentCount } = await supabase
-          .from("consents")
-          .select("*", { count: "exact", head: true })
-          .eq("health_data_consent", true)
-          .is("withdrawn_at", null);
-
-        const { count: scanCount } = await supabase
-          .from("qr_access_logs")
-          .select("*", { count: "exact", head: true });
-
-        setStats({
-          totalEmployees: empCount || 0,
-          issuedCards: cardCount || 0,
-          activeConsents: consentCount || 0,
-          emergencyScans: scanCount || 0,
-        });
+        if (!cancelled) {
+          setStats({
+            totalEmployees: empRes.count || 0,
+            issuedCards: cardRes.count || 0,
+            activeConsents: consentRes.count || 0,
+            emergencyScans: scanRes.count || 0,
+          });
+        }
       } catch (e) {
         console.warn("Stats load error:", e);
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
 
     loadDashboardStats();
-  }, [organizationId]);
+    return () => {
+      cancelled = true;
+    };
+  }, [organizationId, authLoading]);
 
   return (
     <div className="space-y-6">

@@ -9,6 +9,7 @@ import {
   ShieldAlert,
   ArrowLeft,
   Plus,
+  Pencil,
   Trash2,
   Calendar,
   Phone,
@@ -126,6 +127,7 @@ export const EmployeeDetailPage: React.FC = () => {
   const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
 
   // Family Form Fields
+  const [editingFamilyMemberId, setEditingFamilyMemberId] = useState<string | null>(null);
   const [famName, setFamName] = useState("");
   const [famRelation, setFamRelation] = useState<FamilyMemberRecord["relation"]>("spouse");
   const [famDob, setFamDob] = useState("");
@@ -212,68 +214,65 @@ export const EmployeeDetailPage: React.FC = () => {
     }
   }, []);
 
-  // Fetch Health Records
-  const fetchHealthRecords = useCallback(async (targetUserId: string) => {
-    try {
-      // 1. Medical profile
-      let { data: med } = await supabase
-        .from("medical_profiles")
-        .select("*")
-        .eq("owner_user_id", targetUserId)
-        .maybeSingle();
+  // Fetch Health Records (supports both provisioned and unprovisioned employees)
+  const fetchHealthRecords = useCallback(
+    async (empId: string, targetUserId?: string | null, orgId?: string) => {
+      try {
+        const filterExpr = targetUserId
+          ? `employee_id.eq.${empId},owner_user_id.eq.${targetUserId}`
+          : `employee_id.eq.${empId}`;
 
-      // If no medical profile exists yet, create one
-      if (!med && targetUserId) {
-        const { data: newMed } = await supabase
+        // 1. Medical profile
+        let { data: med } = await supabase
           .from("medical_profiles")
-          .insert({ owner_user_id: targetUserId, blood_group: "O+" })
-          .select()
-          .single();
-        med = newMed;
+          .select("*")
+          .or(filterExpr)
+          .is("deleted_at", null)
+          .limit(1)
+          .maybeSingle();
+
+        // If no medical profile exists yet, create one
+        if (!med && empId) {
+          const { data: newMed } = await supabase
+            .from("medical_profiles")
+            .insert({
+              employee_id: empId,
+              owner_user_id: targetUserId || null,
+              organization_id: orgId || null,
+              blood_group: "O+",
+            })
+            .select()
+            .single();
+          med = newMed;
+        }
+
+        const [algsRes, condsRes, medsRes, contactsRes] = await Promise.all([
+          supabase.from("allergies").select("*").or(filterExpr).is("deleted_at", null),
+          supabase.from("conditions").select("*").or(filterExpr).is("deleted_at", null),
+          supabase.from("medications").select("*").or(filterExpr).is("deleted_at", null),
+          supabase.from("emergency_contacts").select("*").or(filterExpr).is("deleted_at", null),
+        ]);
+
+        setHealthData({
+          profile: med,
+          allergies: algsRes.data || [],
+          conditions: condsRes.data || [],
+          medications: medsRes.data || [],
+          contacts: contactsRes.data || [],
+        });
+      } catch (err) {
+        console.error("Health fetch error:", err);
       }
+    },
+    [],
+  );
 
-      const { data: algs } = await supabase
-        .from("allergies")
-        .select("*")
-        .eq("owner_user_id", targetUserId)
-        .is("deleted_at", null);
-
-      const { data: conds } = await supabase
-        .from("conditions")
-        .select("*")
-        .eq("owner_user_id", targetUserId)
-        .is("deleted_at", null);
-
-      const { data: meds } = await supabase
-        .from("medications")
-        .select("*")
-        .eq("owner_user_id", targetUserId)
-        .is("deleted_at", null);
-
-      const { data: contacts } = await supabase
-        .from("emergency_contacts")
-        .select("*")
-        .eq("owner_user_id", targetUserId)
-        .is("deleted_at", null);
-
-      setHealthData({
-        profile: med,
-        allergies: algs || [],
-        conditions: conds || [],
-        medications: meds || [],
-        contacts: contacts || [],
-      });
-    } catch (err) {
-      console.error("Health fetch error:", err);
-    }
-  }, []);
-
-  // When health is unlocked and employee has user_id, load records
+  // When health is unlocked, load records for this employee
   useEffect(() => {
-    if (healthUnlocked && employee?.user_id) {
-      fetchHealthRecords(employee.user_id);
+    if (healthUnlocked && employee?.id) {
+      fetchHealthRecords(employee.id, employee.user_id, employee.organization_id);
     }
-  }, [healthUnlocked, employee?.user_id, fetchHealthRecords]);
+  }, [healthUnlocked, employee?.id, employee?.user_id, employee?.organization_id, fetchHealthRecords]);
 
   // When family tab is activated, load family members
   useEffect(() => {
@@ -293,7 +292,7 @@ export const EmployeeDetailPage: React.FC = () => {
     setAccessError(null);
 
     try {
-      const { error: rpcErr } = await supabase.rpc("log_admin_health_access", {
+      const { error: rpcErr } = await supabase.rpc("log_admin_employee_health_access", {
         _target_employee_id: id!,
         _reason: clinicalReason.trim(),
       });
@@ -307,7 +306,32 @@ export const EmployeeDetailPage: React.FC = () => {
     }
   };
 
-  // 1. ADD FAMILY MEMBER
+  // Open modal for adding or editing a family member
+  const openAddFamilyModal = () => {
+    setEditingFamilyMemberId(null);
+    setFamName("");
+    setFamRelation("spouse");
+    setFamDob("");
+    setFamGender("Female");
+    setFamBloodGroup("O+");
+    setFamPhone("");
+    setFamIsDependent(true);
+    setShowAddFamilyModal(true);
+  };
+
+  const openEditFamilyModal = (fam: FamilyMemberRecord) => {
+    setEditingFamilyMemberId(fam.id);
+    setFamName(fam.full_name || "");
+    setFamRelation(fam.relation || "other");
+    setFamDob(fam.date_of_birth || "");
+    setFamGender(fam.gender || "Other");
+    setFamBloodGroup(fam.blood_group || "O+");
+    setFamPhone(fam.phone || "");
+    setFamIsDependent(fam.is_dependent);
+    setShowAddFamilyModal(true);
+  };
+
+  // 1. ADD OR UPDATE FAMILY MEMBER
   const handleAddFamilyMember = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!employee?.id) {
@@ -321,28 +345,43 @@ export const EmployeeDetailPage: React.FC = () => {
 
     setSavingItem(true);
     try {
-      const { error: rpcErr } = await supabase.rpc("add_family_dependent", {
-        _employee_id: employee.id,
-        _full_name: famName.trim(),
-        _relation: famRelation,
-        _date_of_birth: famDob || null,
-        _gender: famGender,
-        _blood_group: famBloodGroup,
-        _phone: famPhone.trim() || null,
-        _is_dependent: famIsDependent,
-      });
-
-      if (rpcErr) throw rpcErr;
+      if (editingFamilyMemberId) {
+        const { error: rpcErr } = await supabase.rpc("update_family_dependent", {
+          _dependent_id: editingFamilyMemberId,
+          _full_name: famName.trim(),
+          _relation: famRelation,
+          _date_of_birth: famDob || null,
+          _gender: famGender,
+          _blood_group: famBloodGroup,
+          _phone: famPhone.trim() || null,
+          _is_dependent: famIsDependent,
+        });
+        if (rpcErr) throw rpcErr;
+        setFeedbackMessage("✅ Family dependent updated successfully.");
+      } else {
+        const { error: rpcErr } = await supabase.rpc("add_family_dependent", {
+          _employee_id: employee.id,
+          _full_name: famName.trim(),
+          _relation: famRelation,
+          _date_of_birth: famDob || null,
+          _gender: famGender,
+          _blood_group: famBloodGroup,
+          _phone: famPhone.trim() || null,
+          _is_dependent: famIsDependent,
+        });
+        if (rpcErr) throw rpcErr;
+        setFeedbackMessage("✅ Family dependent added successfully.");
+      }
 
       setShowAddFamilyModal(false);
+      setEditingFamilyMemberId(null);
       setFamName("");
       setFamPhone("");
       setFamDob("");
-      setFeedbackMessage("✅ Family dependent added successfully.");
       setTimeout(() => setFeedbackMessage(null), 3000);
       loadFamilyMembers(employee.id, employee.user_id);
     } catch (err: unknown) {
-      alert(`Error adding family member: ${(err as Error).message}`);
+      alert(`Error saving family member: ${(err as Error).message}`);
     } finally {
       setSavingItem(false);
     }
@@ -367,12 +406,14 @@ export const EmployeeDetailPage: React.FC = () => {
   // 2. ADD ALLERGY
   const handleAddAllergy = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!employee?.user_id || !healthData.profile?.id || !algName.trim()) return;
+    if (!employee?.id || !healthData.profile?.id || !algName.trim()) return;
 
     setSavingItem(true);
     try {
       const { error } = await supabase.from("allergies").insert({
-        owner_user_id: employee.user_id,
+        employee_id: employee.id,
+        owner_user_id: employee.user_id || null,
+        organization_id: employee.organization_id,
         medical_profile_id: healthData.profile.id,
         kind: algKind,
         allergen: algName.trim(),
@@ -387,7 +428,7 @@ export const EmployeeDetailPage: React.FC = () => {
       setAlgReaction("");
       setFeedbackMessage("✅ Allergy added to clinical profile.");
       setTimeout(() => setFeedbackMessage(null), 3000);
-      fetchHealthRecords(employee.user_id);
+      fetchHealthRecords(employee.id, employee.user_id, employee.organization_id);
     } catch (err: unknown) {
       alert(`Error adding allergy: ${(err as Error).message}`);
     } finally {
@@ -398,12 +439,14 @@ export const EmployeeDetailPage: React.FC = () => {
   // 3. ADD MEDICAL CONDITION
   const handleAddCondition = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!employee?.user_id || !healthData.profile?.id || !condName.trim()) return;
+    if (!employee?.id || !healthData.profile?.id || !condName.trim()) return;
 
     setSavingItem(true);
     try {
       const { error } = await supabase.from("conditions").insert({
-        owner_user_id: employee.user_id,
+        employee_id: employee.id,
+        owner_user_id: employee.user_id || null,
+        organization_id: employee.organization_id,
         medical_profile_id: healthData.profile.id,
         condition_name: condName.trim(),
         diagnosis_date: condDate || null,
@@ -418,7 +461,7 @@ export const EmployeeDetailPage: React.FC = () => {
       setCondDate("");
       setFeedbackMessage("✅ Diagnosed medical condition added.");
       setTimeout(() => setFeedbackMessage(null), 3000);
-      fetchHealthRecords(employee.user_id);
+      fetchHealthRecords(employee.id, employee.user_id, employee.organization_id);
     } catch (err: unknown) {
       alert(`Error adding condition: ${(err as Error).message}`);
     } finally {
@@ -429,12 +472,14 @@ export const EmployeeDetailPage: React.FC = () => {
   // 4. ADD MEDICATION
   const handleAddMedication = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!employee?.user_id || !healthData.profile?.id || !medName.trim()) return;
+    if (!employee?.id || !healthData.profile?.id || !medName.trim()) return;
 
     setSavingItem(true);
     try {
       const { error } = await supabase.from("medications").insert({
-        owner_user_id: employee.user_id,
+        employee_id: employee.id,
+        owner_user_id: employee.user_id || null,
+        organization_id: employee.organization_id,
         medical_profile_id: healthData.profile.id,
         name: medName.trim(),
         dose: medDose.trim() || null,
@@ -449,7 +494,7 @@ export const EmployeeDetailPage: React.FC = () => {
       setMedFreq("");
       setFeedbackMessage("✅ Regular medication recorded.");
       setTimeout(() => setFeedbackMessage(null), 3000);
-      fetchHealthRecords(employee.user_id);
+      fetchHealthRecords(employee.id, employee.user_id, employee.organization_id);
     } catch (err: unknown) {
       alert(`Error adding medication: ${(err as Error).message}`);
     } finally {
@@ -460,12 +505,14 @@ export const EmployeeDetailPage: React.FC = () => {
   // 5. ADD EMERGENCY CONTACT
   const handleAddContact = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!employee?.user_id || !contactName.trim() || !contactPhone.trim()) return;
+    if (!employee?.id || !contactName.trim() || !contactPhone.trim()) return;
 
     setSavingItem(true);
     try {
       const { error } = await supabase.from("emergency_contacts").insert({
-        owner_user_id: employee.user_id,
+        employee_id: employee.id,
+        owner_user_id: employee.user_id || null,
+        organization_id: employee.organization_id,
         name: contactName.trim(),
         relation: contactRelation,
         phone: contactPhone.trim(),
@@ -479,7 +526,7 @@ export const EmployeeDetailPage: React.FC = () => {
       setContactPhone("");
       setFeedbackMessage("✅ Emergency contact linked.");
       setTimeout(() => setFeedbackMessage(null), 3000);
-      fetchHealthRecords(employee.user_id);
+      fetchHealthRecords(employee.id, employee.user_id, employee.organization_id);
     } catch (err: unknown) {
       alert(`Error adding emergency contact: ${(err as Error).message}`);
     } finally {
@@ -490,21 +537,21 @@ export const EmployeeDetailPage: React.FC = () => {
   // 6. UPDATE BLOOD GROUP
   const handleUpdateBloodGroup = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!employee?.user_id) return;
+    if (!employee?.id || !healthData.profile?.id) return;
 
     setSavingItem(true);
     try {
       const { error } = await supabase
         .from("medical_profiles")
         .update({ blood_group: newBloodGroup })
-        .eq("owner_user_id", employee.user_id);
+        .eq("id", healthData.profile.id);
 
       if (error) throw error;
 
       setShowBloodGroupModal(false);
       setFeedbackMessage("✅ Blood group updated.");
       setTimeout(() => setFeedbackMessage(null), 3000);
-      fetchHealthRecords(employee.user_id);
+      fetchHealthRecords(employee.id, employee.user_id, employee.organization_id);
     } catch (err: unknown) {
       alert(`Error updating blood group: ${(err as Error).message}`);
     } finally {
@@ -953,7 +1000,7 @@ export const EmployeeDetailPage: React.FC = () => {
             </div>
             {canEditAny && (
               <Button
-                onClick={() => setShowAddFamilyModal(true)}
+                onClick={openAddFamilyModal}
                 className="bg-blue-600 hover:bg-blue-700 text-white min-h-[38px] flex items-center gap-1.5 font-medium text-xs rounded-lg shadow-xs"
               >
                 <Plus className="h-4 w-4" /> Add Family Dependent
@@ -978,7 +1025,7 @@ export const EmployeeDetailPage: React.FC = () => {
               {canEditAny && (
                 <Button
                   size="sm"
-                  onClick={() => setShowAddFamilyModal(true)}
+                  onClick={openAddFamilyModal}
                   className="bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium rounded-lg shadow-xs"
                 >
                   <Plus className="h-3.5 w-3.5 mr-1" /> Add First Dependent
@@ -1011,13 +1058,22 @@ export const EmployeeDetailPage: React.FC = () => {
                       )}
                     </div>
                     {canEditAny && (
-                      <button
-                        onClick={() => handleDeleteFamilyMember(fam.id)}
-                        className="text-slate-400 hover:text-rose-600 p-1 transition-colors"
-                        title="Remove dependent"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
+                      <div className="flex items-center gap-1">
+                        <button
+                          onClick={() => openEditFamilyModal(fam)}
+                          className="text-slate-400 hover:text-[var(--app-accent)] p-1.5 rounded-lg hover:bg-[var(--app-surface-2)] transition-colors"
+                          title="Edit dependent"
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </button>
+                        <button
+                          onClick={() => handleDeleteFamilyMember(fam.id)}
+                          className="text-slate-400 hover:text-rose-600 p-1.5 rounded-lg hover:bg-rose-50 transition-colors"
+                          title="Remove dependent"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
                     )}
                   </div>
 
@@ -1086,9 +1142,14 @@ export const EmployeeDetailPage: React.FC = () => {
         <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between border-b pb-3">
-              <h3 className="font-bold text-lg text-slate-900">Add Family Dependent</h3>
+              <h3 className="font-bold text-lg text-slate-900">
+                {editingFamilyMemberId ? "Edit Family Dependent" : "Add Family Dependent"}
+              </h3>
               <button
-                onClick={() => setShowAddFamilyModal(false)}
+                onClick={() => {
+                  setShowAddFamilyModal(false);
+                  setEditingFamilyMemberId(null);
+                }}
                 className="text-slate-400 hover:text-slate-700"
               >
                 <X className="h-5 w-5" />
@@ -1201,7 +1262,11 @@ export const EmployeeDetailPage: React.FC = () => {
                   disabled={savingItem}
                   className="bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs h-10 px-4 rounded-lg shadow-xs"
                 >
-                  {savingItem ? "Saving..." : "Add Dependent"}
+                  {savingItem
+                    ? "Saving..."
+                    : editingFamilyMemberId
+                      ? "Save Changes"
+                      : "Add Dependent"}
                 </Button>
               </div>
             </form>

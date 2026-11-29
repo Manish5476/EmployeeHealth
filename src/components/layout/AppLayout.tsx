@@ -12,6 +12,8 @@ import {
   LogOut,
   Menu,
   Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
   Settings,
   ShieldAlert,
   ShieldCheck,
@@ -38,7 +40,21 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
   const { user, role, employeeId, signOut } = useAuth();
   const { theme, setTheme, canInstallPWA, isStandalone, installPWA } = useTheme();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
+    if (typeof window !== "undefined") {
+      return localStorage.getItem("family_sidebar_collapsed") === "true";
+    }
+    return false;
+  });
   const [showIosInstallGuide, setShowIosInstallGuide] = useState(false);
+
+  const toggleSidebar = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      localStorage.setItem("family_sidebar_collapsed", String(next));
+      return next;
+    });
+  };
   const location = useLocation();
 
   const isEmergencyRoute = location.pathname.startsWith("/e/");
@@ -241,9 +257,9 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
 
   return (
     <div className="min-h-screen lg:h-screen lg:overflow-hidden flex bg-[var(--app-bg)] text-[var(--app-text)] font-sans antialiased transition-colors duration-200">
-      {/* Desktop Left Sidebar */}
-      {user && (
-        <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 bg-[var(--app-sidebar)] border-r border-[var(--app-border)] h-full">
+      {/* Desktop Left Sidebar (Toggleable) */}
+      {user && !sidebarCollapsed && (
+        <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 bg-[var(--app-sidebar)] border-r border-[var(--app-border)] h-full transition-all duration-200">
           {/* Brand Header */}
           <div className="h-16 px-4 flex items-center border-b border-[var(--app-border)] shrink-0">
             <Link
@@ -347,6 +363,19 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
 
             {user && (
               <div className="hidden lg:flex items-center gap-3 min-w-0">
+                <button
+                  type="button"
+                  onClick={toggleSidebar}
+                  className="p-2 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)] text-[var(--app-text-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-surface-2)] transition-colors cursor-pointer"
+                  title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+                  aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+                >
+                  {sidebarCollapsed ? (
+                    <PanelLeftOpen className="h-4 w-4" />
+                  ) : (
+                    <PanelLeftClose className="h-4 w-4" />
+                  )}
+                </button>
                 <h1 className="font-display text-xl font-bold tracking-tight text-[var(--app-text)] truncate">
                   {activeNavItem.label}
                 </h1>
