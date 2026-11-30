@@ -11,9 +11,10 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
 import { Button } from "@/components/ui/button";
+import { LandingPage } from "@/pages/LandingPage";
 
 export const DashboardPage: React.FC = () => {
-  const { organizationId, role, employeeId, loading: authLoading } = useAuth();
+  const { user, organizationId, role, employeeId, loading: authLoading } = useAuth();
   const [stats, setStats] = useState({
     totalEmployees: 0,
     issuedCards: 0,
@@ -23,7 +24,7 @@ export const DashboardPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (authLoading) return;
+    if (authLoading || !user) return;
     let cancelled = false;
 
     const loadDashboardStats = async () => {
@@ -59,7 +60,11 @@ export const DashboardPage: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [organizationId, authLoading]);
+  }, [organizationId, authLoading, user]);
+
+  if (!authLoading && !user) {
+    return <LandingPage />;
+  }
 
   return (
     <div className="space-y-6">

@@ -8,11 +8,12 @@ import { Badge } from "@/components/ui/badge";
 
 interface AdminHealthAccessLog {
   id: string;
-  created_at: string;
+  accessed_at: string;
   admin_user_id: string;
-  target_employee_id: string;
+  target_user_id?: string | null;
+  target_employee_id?: string | null;
   reason: string;
-  expires_at: string;
+  ip_address?: string | null;
 }
 
 interface QrAccessLog {
@@ -25,7 +26,7 @@ interface QrAccessLog {
 }
 
 export const AuditLogsPage: React.FC = () => {
-  const { organizationId } = useAuth();
+  const { organizationId, loading: authLoading } = useAuth();
   const [activeTab, setActiveTab] = useState<"admin" | "qr">("admin");
   const [adminLogs, setAdminLogs] = useState<AdminHealthAccessLog[]>([]);
   const [qrLogs, setQrLogs] = useState<QrAccessLog[]>([]);
@@ -35,18 +36,19 @@ export const AuditLogsPage: React.FC = () => {
   const fetchLogs = async () => {
     setLoading(true);
     try {
-      // 1. Fetch admin health access logs
+      // 1. Fetch admin health access logs (ordered by accessed_at)
       let adminQuery = supabase
         .from("admin_health_access_logs")
         .select("*")
-        .order("created_at", { ascending: false })
+        .order("accessed_at", { ascending: false })
         .limit(100);
 
       if (organizationId) {
         adminQuery = adminQuery.eq("organization_id", organizationId);
       }
 
-      const { data: aLogs } = await adminQuery;
+      const { data: aLogs, error: aErr } = await adminQuery;
+      if (aErr) console.warn("Admin logs error:", aErr.message);
       setAdminLogs(aLogs || []);
 
       // 2. Fetch QR scan logs
@@ -60,7 +62,8 @@ export const AuditLogsPage: React.FC = () => {
         qrQuery = qrQuery.eq("organization_id", organizationId);
       }
 
-      const { data: qLogs } = await qrQuery;
+      const { data: qLogs, error: qErr } = await qrQuery;
+      if (qErr) console.warn("QR logs error:", qErr.message);
       setQrLogs(qLogs || []);
     } catch (e) {
       console.error("Failed to load audit logs:", e);
@@ -70,8 +73,9 @@ export const AuditLogsPage: React.FC = () => {
   };
 
   useEffect(() => {
+    if (authLoading) return;
     fetchLogs();
-  }, [organizationId]);
+  }, [organizationId, authLoading]);
 
   const exportToCsv = () => {
     const dataToExport = activeTab === "admin" ? adminLogs : qrLogs;
@@ -177,19 +181,21 @@ export const AuditLogsPage: React.FC = () => {
                 </tr>
               ) : (
                 adminLogs.map((log) => (
-                  <tr key={log.id} className="hover:bg-slate-50">
-                    <td className="py-3.5 px-4 text-xs font-mono text-slate-600">
-                      {new Date(log.created_at).toLocaleString()}
+                  <tr key={log.id} className="hover:bg-[var(--app-surface-2)]/50">
+                    <td className="py-3.5 px-4 text-xs font-mono text-[var(--app-text-muted)] whitespace-nowrap">
+                      {new Date(log.accessed_at).toLocaleString()}
                     </td>
-                    <td className="py-3.5 px-4 font-mono text-xs text-slate-700 truncate max-w-[120px]">
+                    <td className="py-3.5 px-4 font-mono text-xs text-[var(--app-text)] truncate max-w-[120px]">
                       {log.admin_user_id}
                     </td>
-                    <td className="py-3.5 px-4 font-mono text-xs text-slate-700 truncate max-w-[120px]">
-                      {log.target_employee_id}
+                    <td className="py-3.5 px-4 font-mono text-xs text-[var(--app-text)] truncate max-w-[120px]">
+                      {log.target_employee_id || log.target_user_id || "—"}
                     </td>
-                    <td className="py-3.5 px-4 text-slate-800 font-medium">{log.reason}</td>
-                    <td className="py-3.5 px-4 text-xs font-mono text-slate-500">
-                      {new Date(log.expires_at).toLocaleTimeString()}
+                    <td className="py-3.5 px-4 text-[var(--app-text)] font-medium">{log.reason}</td>
+                    <td className="py-3.5 px-4 text-xs font-mono text-[var(--app-text-muted)] whitespace-nowrap">
+                      {new Date(
+                        new Date(log.accessed_at).getTime() + 24 * 60 * 60 * 1000,
+                      ).toLocaleTimeString()}
                     </td>
                   </tr>
                 ))

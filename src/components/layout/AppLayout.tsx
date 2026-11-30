@@ -546,7 +546,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
 
         {/* Scrollable Workspace Content */}
         <main
-          className="flex-1 overflow-y-auto themed-scrollbar focus:outline-none"
+          className="flex-1 overflow-y-auto overflow-x-hidden themed-scrollbar focus:outline-none"
           id="main-content"
         >
           <div className="max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-7 pb-24 lg:pb-8">
