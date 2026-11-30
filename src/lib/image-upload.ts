@@ -107,14 +107,32 @@ export async function compressProfileImage(
   };
 }
 
+export function extractProfilePhotoPath(url?: string | null): string | null {
+  if (!url || !url.includes(`/object/public/${PROFILE_PHOTO_BUCKET}/`)) return null;
+  const afterBucket = url.split(`/object/public/${PROFILE_PHOTO_BUCKET}/`)[1];
+  if (!afterBucket) return null;
+  return decodeURIComponent(afterBucket.split("?")[0] || "");
+}
+
+export async function deleteProfilePhotoFromSupabase(url?: string | null): Promise<void> {
+  const path = extractProfilePhotoPath(url);
+  if (!path) return;
+  const { error } = await supabase.storage.from(PROFILE_PHOTO_BUCKET).remove([path]);
+  if (error) {
+    console.warn("Failed to remove old profile photo from bucket:", error.message);
+  }
+}
+
 /**
  * Compresses the image and uploads it to Supabase Storage (`profile-photos`),
- * returning the public URL (or a compressed data URL fallback if storage upload fails).
+ * replacing any existing object at the same path and deleting `previousUrl` if
+ * it used a different path/extension.
  */
 export async function uploadProfilePhotoToSupabase(
   file: File,
   folder: "employees" | "family",
   recordKey: string,
+  previousUrl?: string | null,
 ): Promise<{ url: string; storedInSupabase: boolean }> {
   const compressed = await compressProfileImage(file);
   const safeKey = recordKey.replace(/[^a-zA-Z0-9_-]/g, "_");
@@ -129,6 +147,10 @@ export async function uploadProfilePhotoToSupabase(
     });
 
   if (!uploadErr) {
+    const oldPath = extractProfilePhotoPath(previousUrl);
+    if (oldPath && oldPath !== objectPath) {
+      await supabase.storage.from(PROFILE_PHOTO_BUCKET).remove([oldPath]);
+    }
     const { data } = supabase.storage.from(PROFILE_PHOTO_BUCKET).getPublicUrl(objectPath);
     if (data?.publicUrl) {
       return { url: `${data.publicUrl}?v=${Date.now()}`, storedInSupabase: true };

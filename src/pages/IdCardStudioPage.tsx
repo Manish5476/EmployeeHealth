@@ -31,7 +31,10 @@ import "@/styles/id-card-studio.css";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
 import { SimpleZipBuilder } from "@/lib/zip-builder";
-import { uploadProfilePhotoToSupabase } from "@/lib/image-upload";
+import {
+  deleteProfilePhotoFromSupabase,
+  uploadProfilePhotoToSupabase,
+} from "@/lib/image-upload";
 import { FamilyMemberCardModal } from "@/components/FamilyMemberCardModal";
 import {
   type FamilyMemberCardItem,
@@ -676,6 +679,7 @@ export const IdCardStudioPage: React.FC = () => {
           file,
           "family",
           activeFamily.dependentCode || activeFamily.id,
+          activeFamily.photoDataUrl,
         );
         updateActiveFamilyField("photoDataUrl", url);
         if (storedInSupabase) {
@@ -704,6 +708,7 @@ export const IdCardStudioPage: React.FC = () => {
           file,
           "employees",
           activeEmployee.id,
+          activeEmployee.photo_url,
         );
         updateActiveEmployeeField("photo_url", url);
         if (storedInSupabase) {
@@ -1791,7 +1796,24 @@ export const IdCardStudioPage: React.FC = () => {
                         {activeFamily.photoDataUrl && (
                           <button
                             type="button"
-                            onClick={() => updateActiveFamilyField("photoDataUrl", null)}
+                            onClick={() => {
+                              const prevUrl = activeFamily.photoDataUrl;
+                              updateActiveFamilyField("photoDataUrl", null);
+                              void deleteProfilePhotoFromSupabase(prevUrl);
+                              void supabase.rpc("upsert_studio_family_dependent", {
+                                _employee_id: activeFamily.parentId,
+                                _dependent_code: activeFamily.dependentCode,
+                                _full_name: activeFamily.fullName,
+                                _relation: activeFamily.relation.toLowerCase(),
+                                _blood_group: activeFamily.bloodGroup,
+                                _date_of_birth: activeFamily.dateOfBirth || null,
+                                _medical_notes: activeFamily.medicalNotes || null,
+                                _phone: activeFamily.emergencyContact || null,
+                                _card_number: activeFamily.cardNumber || null,
+                                _valid_until: activeFamily.validUntil || null,
+                                _photo_url: "",
+                              });
+                            }}
                             className="p-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/25 text-rose-300 cursor-pointer"
                             title="Remove photo"
                           >
@@ -1945,7 +1967,15 @@ export const IdCardStudioPage: React.FC = () => {
                         {activeEmployee.photo_url && (
                           <button
                             type="button"
-                            onClick={() => updateActiveEmployeeField("photo_url", null)}
+                            onClick={() => {
+                              const prevUrl = activeEmployee.photo_url;
+                              updateActiveEmployeeField("photo_url", null);
+                              void deleteProfilePhotoFromSupabase(prevUrl);
+                              void supabase
+                                .from("employees")
+                                .update({ photo_url: null, updated_at: new Date().toISOString() })
+                                .eq("id", activeEmployee.id);
+                            }}
                             className="p-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/25 text-rose-300 cursor-pointer"
                             title="Remove photo"
                           >

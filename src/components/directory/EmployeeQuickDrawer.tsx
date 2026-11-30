@@ -296,6 +296,7 @@ export const EmployeeQuickDrawer: React.FC<EmployeeQuickDrawerProps> = ({
                     file,
                     "employees",
                     emp.id,
+                    emp.photo_url,
                   );
                   if (storedInSupabase) {
                     const { error: upErr } = await supabase
