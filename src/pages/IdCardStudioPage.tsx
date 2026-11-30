@@ -5,6 +5,7 @@ import {
   Camera,
   Check,
   ChevronDown,
+  ChevronRight,
   Copy,
   Download,
   Grid2x2,
@@ -130,9 +131,10 @@ export const IdCardStudioPage: React.FC = () => {
     id: string;
   }>({ type: "employee", id: "" });
 
-  // Batch Selection Sets
+  // Batch Selection & Expand/Collapse Sets
   const [selectedEmpIds, setSelectedEmpIds] = useState<Set<string>>(new Set());
   const [selectedFamilyIds, setSelectedFamilyIds] = useState<Set<string>>(new Set());
+  const [collapsedEmpIds, setCollapsedEmpIds] = useState<Set<string>>(new Set());
 
   // Directory Filters
   const [search, setSearch] = useState("");
@@ -751,20 +753,20 @@ export const IdCardStudioPage: React.FC = () => {
       const out: string[] = [];
       for (const item of items) {
         if (mode === "both") {
-          const f = await renderCr80CardCanvas(item, "front", "landscape", 300, empTheme, famTheme);
-          const b = await renderCr80CardCanvas(item, "back", "landscape", 300, empTheme, famTheme);
+          const f = await renderCr80CardCanvas(item, "front", orientation, 300, empTheme, famTheme);
+          const b = await renderCr80CardCanvas(item, "back", orientation, 300, empTheme, famTheme);
           out.push(f.toDataURL("image/png"), b.toDataURL("image/png"));
         } else if (mode === "fronts") {
-          const f = await renderCr80CardCanvas(item, "front", "landscape", 300, empTheme, famTheme);
+          const f = await renderCr80CardCanvas(item, "front", orientation, 300, empTheme, famTheme);
           out.push(f.toDataURL("image/png"));
         } else {
-          const b = await renderCr80CardCanvas(item, "back", "landscape", 300, empTheme, famTheme);
+          const b = await renderCr80CardCanvas(item, "back", orientation, 300, empTheme, famTheme);
           out.push(b.toDataURL("image/png"));
         }
       }
       return out;
     },
-    [getScopedCanvasItems, empTheme, famTheme],
+    [getScopedCanvasItems, orientation, empTheme, famTheme],
   );
 
   // Filtered Directory
@@ -961,9 +963,10 @@ export const IdCardStudioPage: React.FC = () => {
                     setSelectedEmpIds(new Set(employees.map((e) => e.id)));
                     setSelectedFamilyIds(new Set(familyMembers.map((f) => f.id)));
                   }}
-                  className="px-2 py-1 rounded-md text-[var(--app-text)] hover:text-teal-300 hover:bg-[var(--app-surface-2)]/70 cursor-pointer"
+                  title="Select all cards"
+                  className="px-2 py-1 rounded-md text-[var(--app-text)] hover:text-teal-500 hover:bg-[var(--app-surface-2)]/70 cursor-pointer"
                 >
-                  All
+                  Select All
                 </button>
                 <button
                   type="button"
@@ -971,9 +974,33 @@ export const IdCardStudioPage: React.FC = () => {
                     setSelectedEmpIds(new Set());
                     setSelectedFamilyIds(new Set());
                   }}
+                  title="Unselect all cards"
                   className="px-2 py-1 rounded-md text-[var(--app-text-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-surface-2)]/70 cursor-pointer"
                 >
-                  Clear
+                  Unselect
+                </button>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between text-[10.5px] pt-0.5">
+              <span className="text-[var(--app-text-muted)] font-mono">
+                {visibleEmployees.length} employee{visibleEmployees.length === 1 ? "" : "s"}
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setCollapsedEmpIds(new Set())}
+                  className="text-[var(--app-text-muted)] hover:text-[var(--app-text)] cursor-pointer"
+                >
+                  Expand All
+                </button>
+                <span className="text-[var(--app-border)]">|</span>
+                <button
+                  type="button"
+                  onClick={() => setCollapsedEmpIds(new Set(employees.map((e) => e.id)))}
+                  className="text-[var(--app-text-muted)] hover:text-[var(--app-text)] cursor-pointer"
+                >
+                  Collapse All
                 </button>
               </div>
             </div>
@@ -1056,12 +1083,33 @@ export const IdCardStudioPage: React.FC = () => {
                           {emp.employee_id} &middot; {emp.department || "Staff"}
                         </div>
                       </div>
-                      <span className="font-mono text-[10px] font-bold text-rose-300 bg-rose-500/15 border border-rose-500/25 px-1.5 py-0.5 rounded shrink-0">
+                      <span className="font-mono text-[10px] font-bold text-rose-500 bg-rose-500/15 border border-rose-500/25 px-1.5 py-0.5 rounded shrink-0">
                         {emp.blood_group || "O+"}
                       </span>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setCollapsedEmpIds((prev) => {
+                            const next = new Set(prev);
+                            if (next.has(emp.id)) next.delete(emp.id);
+                            else next.add(emp.id);
+                            return next;
+                          });
+                        }}
+                        title={collapsedEmpIds.has(emp.id) ? "Expand family" : "Collapse family"}
+                        className="p-1 rounded-md text-[var(--app-text-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-surface-2)] cursor-pointer shrink-0"
+                      >
+                        {collapsedEmpIds.has(emp.id) ? (
+                          <ChevronRight className="w-3.5 h-3.5" />
+                        ) : (
+                          <ChevronDown className="w-3.5 h-3.5" />
+                        )}
+                      </button>
                     </div>
 
                     {/* Nested Family Dependents */}
+                    {!collapsedEmpIds.has(emp.id) && (
                     <div className="ml-5 pl-2.5 mt-1 border-l border-[var(--app-border)] space-y-1 pr-1.5">
                       {kids.map((fam) => {
                         const isFamChecked = selectedFamilyIds.has(fam.id);
@@ -1136,12 +1184,13 @@ export const IdCardStudioPage: React.FC = () => {
                           setEditingFamily(null);
                           setFamilyModalOpen(true);
                         }}
-                        className="w-full py-1.5 px-2 rounded-lg text-[11px] font-medium text-[var(--app-text-muted)] hover:text-teal-300 hover:bg-teal-500/10 flex items-center gap-1.5 transition-colors cursor-pointer"
+                        className="w-full py-1.5 px-2 rounded-lg text-[11px] font-medium text-[var(--app-text-muted)] hover:text-teal-500 hover:bg-teal-500/10 flex items-center gap-1.5 transition-colors cursor-pointer"
                       >
                         <Plus className="w-3 h-3" />
                         Add Family Member
                       </button>
                     </div>
+                    )}
                   </div>
                 );
               })
@@ -1167,9 +1216,11 @@ export const IdCardStudioPage: React.FC = () => {
           {workspaceMode === "print" ? (
             <A4PrintSheetView
               mode={a4Mode}
+              orientation={orientation}
               cropMarks={a4CropMarks}
               selectedCount={allSelectedCount}
               onModeChange={setA4Mode}
+              onOrientationChange={setOrientation}
               onToggleCropMarks={() => setA4CropMarks((p) => !p)}
               renderSlots={renderA4Slots}
             />
