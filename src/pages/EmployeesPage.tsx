@@ -6,9 +6,11 @@ import {
   UserPlus,
   Upload,
   ChevronRight,
+  ExternalLink,
   FileSpreadsheet,
   Download,
 } from "lucide-react";
+import { EmployeeQuickDrawer } from "@/components/directory/EmployeeQuickDrawer";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
 import {
@@ -41,6 +43,7 @@ export const EmployeesPage: React.FC = () => {
   const [departmentFilter, setDepartmentFilter] = useState("all");
   const [showAddModal, setShowAddModal] = useState(false);
   const [showCsvModal, setShowCsvModal] = useState(false);
+  const [drawerEmployeeId, setDrawerEmployeeId] = useState<string | null>(null);
 
   // New employee form
   const [fullName, setFullName] = useState("");
@@ -349,45 +352,66 @@ export const EmployeesPage: React.FC = () => {
                 <th className="py-3 px-4 text-right">Actions</th>
               </tr>
             </thead>
-          <tbody className="divide-y divide-slate-100 text-sm">
+          <tbody className="divide-y divide-[var(--app-border)] text-sm">
             {loading ? (
               <tr>
-                <td colSpan={6} className="py-8 text-center text-slate-400">
+                <td colSpan={6} className="py-8 text-center text-[var(--app-text-muted)]">
                   Loading employee records...
                 </td>
               </tr>
             ) : filtered.length === 0 ? (
               <tr>
-                <td colSpan={6} className="py-8 text-center text-slate-500">
+                <td colSpan={6} className="py-8 text-center text-[var(--app-text-muted)]">
                   No matching employees found.
                 </td>
               </tr>
             ) : (
               filtered.map((emp) => (
-                <tr key={emp.id} className="hover:bg-slate-50/70 transition-colors">
-                  <td className="py-3 px-4 font-semibold text-slate-900">
+                <tr
+                  key={emp.id}
+                  onClick={() => setDrawerEmployeeId(emp.id)}
+                  className="hover:bg-[var(--app-surface-2)]/60 transition-colors cursor-pointer"
+                >
+                  <td className="py-3 px-4 font-semibold text-[var(--app-text)]">
                     <div>{emp.full_name}</div>
-                    <div className="text-xs font-normal text-slate-500">{emp.email}</div>
+                    <div className="text-xs font-normal text-[var(--app-text-muted)]">{emp.email}</div>
                   </td>
-                  <td className="py-3 px-4 font-mono text-xs text-slate-600">{emp.employee_id}</td>
-                  <td className="py-3 px-4 text-slate-700">{emp.department}</td>
-                  <td className="py-3 px-4 text-slate-700">{emp.designation}</td>
+                  <td className="py-3 px-4 font-mono text-xs text-[var(--app-text-muted)]">{emp.employee_id}</td>
+                  <td className="py-3 px-4 text-[var(--app-text)]">{emp.department}</td>
+                  <td className="py-3 px-4 text-[var(--app-text)]">{emp.designation}</td>
                   <td className="py-3 px-4">
                     <Badge
                       variant="outline"
-                      className="bg-emerald-50 text-emerald-700 border-emerald-200 text-[11px] font-medium"
+                      className={
+                        emp.is_active !== false
+                          ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/30 text-[11px] font-medium"
+                          : "bg-rose-500/10 text-rose-600 border-rose-500/30 text-[11px] font-medium"
+                      }
                     >
-                      Active
+                      {emp.is_active !== false ? "Active" : "Inactive"}
                     </Badge>
                   </td>
                   <td className="py-3 px-4 text-right">
-                    <Link
-                      to={`/employees/${emp.id}`}
-                      className="inline-flex items-center gap-1 text-xs font-medium text-slate-700 hover:text-blue-700 px-2.5 py-1.5 rounded-lg border border-slate-200 hover:border-blue-200 hover:bg-blue-50/50 min-h-[32px] transition-colors"
+                    <div
+                      className="inline-flex items-center gap-1.5"
+                      onClick={(e) => e.stopPropagation()}
                     >
-                      View Details
-                      <ChevronRight className="h-3 w-3 text-slate-400" />
-                    </Link>
+                      <button
+                        type="button"
+                        onClick={() => setDrawerEmployeeId(emp.id)}
+                        className="inline-flex items-center gap-1 text-xs font-medium text-[var(--app-text)] hover:text-[var(--app-accent-text)] px-2.5 py-1.5 rounded-lg border border-[var(--app-border)] hover:bg-[var(--app-accent-soft)] min-h-[32px] transition-colors cursor-pointer"
+                      >
+                        Quick View
+                        <ChevronRight className="h-3 w-3 text-[var(--app-text-muted)]" />
+                      </button>
+                      <Link
+                        to={`/employees/${emp.id}`}
+                        title="Open full page"
+                        className="inline-flex items-center justify-center p-1.5 rounded-lg border border-[var(--app-border)] text-[var(--app-text-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-surface-2)] min-h-[32px] transition-colors"
+                      >
+                        <ExternalLink className="h-3.5 w-3.5" />
+                      </Link>
+                    </div>
                   </td>
                 </tr>
               ))
@@ -405,22 +429,31 @@ export const EmployeesPage: React.FC = () => {
           <div className="p-6 text-center text-slate-500">No matching records.</div>
         ) : (
           filtered.map((emp) => (
-            <Link
+            <div
               key={emp.id}
-              to={`/employees/${emp.id}`}
-              className="block bg-white border border-slate-200 rounded-xl p-4 shadow-sm hover:border-teal-500 transition-colors"
+              onClick={() => setDrawerEmployeeId(emp.id)}
+              className="block bg-[var(--app-surface)] border border-[var(--app-border)] rounded-xl p-4 shadow-sm hover:border-[var(--app-accent)] transition-colors cursor-pointer"
             >
-              <div className="flex items-start justify-between">
+              <div className="flex items-start justify-between gap-2">
                 <div>
-                  <h3 className="font-bold text-slate-900 text-base">{emp.full_name}</h3>
-                  <p className="text-xs text-teal-600 font-medium">
+                  <h3 className="font-bold text-[var(--app-text)] text-base">{emp.full_name}</h3>
+                  <p className="text-xs text-[var(--app-accent-text)] font-medium">
                     {emp.designation} • {emp.department}
                   </p>
-                  <p className="text-xs text-slate-400 font-mono mt-0.5">{emp.employee_id}</p>
+                  <p className="text-xs text-[var(--app-text-muted)] font-mono mt-0.5">{emp.employee_id}</p>
                 </div>
-                <ChevronRight className="h-5 w-5 text-slate-400" />
+                <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                  <Link
+                    to={`/employees/${emp.id}`}
+                    title="Open full page"
+                    className="p-1.5 rounded-lg border border-[var(--app-border)] text-[var(--app-text-muted)] hover:text-[var(--app-text)]"
+                  >
+                    <ExternalLink className="h-4 w-4" />
+                  </Link>
+                  <ChevronRight className="h-5 w-5 text-[var(--app-text-muted)]" />
+                </div>
               </div>
-            </Link>
+            </div>
           ))
         )}
       </div>
@@ -711,6 +744,12 @@ export const EmployeesPage: React.FC = () => {
           </div>
         </div>
       )}
+      {/* Member Quick-View & Edit Side Drawer */}
+      <EmployeeQuickDrawer
+        employeeId={drawerEmployeeId}
+        onClose={() => setDrawerEmployeeId(null)}
+        onSaved={() => void fetchEmployees()}
+      />
     </div>
   );
 };
