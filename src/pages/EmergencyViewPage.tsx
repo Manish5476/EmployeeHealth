@@ -330,7 +330,19 @@ export const EmergencyViewPage: React.FC = () => {
             <AlertTriangle className="h-5 w-5 text-rose-500" />
             <h2>Allergies & Contraindications</h2>
           </div>
-          {allergies.length === 0 ? (
+          {resolvedDependent ? (
+            resolvedDependent.medicalNotes ? (
+              <div className="bg-rose-950/70 border border-rose-700/80 rounded-xl p-3">
+                <span className="text-base font-bold text-rose-100">
+                  {resolvedDependent.medicalNotes}
+                </span>
+              </div>
+            ) : (
+              <p className="text-slate-400 text-sm italic">
+                No acute alerts or allergies recorded for this dependent.
+              </p>
+            )
+          ) : allergies.length === 0 ? (
             <p className="text-slate-400 text-sm italic">
               No known drug, food, or latex allergies recorded.
             </p>
@@ -353,7 +365,8 @@ export const EmergencyViewPage: React.FC = () => {
           )}
         </div>
 
-        {/* Critical Medical Conditions */}
+        {/* Critical Medical Conditions (Primary Employee) */}
+        {!resolvedDependent && (
         <div className="bg-slate-900 border border-amber-900/60 rounded-2xl p-5 shadow-lg space-y-3">
           <div className="flex items-center gap-2 text-amber-400 font-bold text-lg border-b border-amber-950 pb-2">
             <Activity className="h-5 w-5 text-amber-500" />
@@ -386,9 +399,10 @@ export const EmergencyViewPage: React.FC = () => {
             </div>
           )}
         </div>
+        )}
 
-        {/* Current Regular Medications */}
-        {medications.length > 0 && (
+        {/* Current Regular Medications (Primary Employee) */}
+        {!resolvedDependent && medications.length > 0 && (
           <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-lg space-y-3">
             <div className="flex items-center gap-2 text-teal-400 font-bold text-lg border-b border-slate-800 pb-2">
               <Pill className="h-5 w-5 text-teal-400" />

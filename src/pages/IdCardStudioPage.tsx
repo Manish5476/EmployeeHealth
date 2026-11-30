@@ -334,6 +334,42 @@ export const IdCardStudioPage: React.FC = () => {
             // fallback to localStorage
           }
 
+          const syncLocalDependents = (items: FamilyMemberCardItem[]) => {
+            items.forEach((m) => {
+              if (!m.parentId) return;
+              void (async () => {
+                try {
+                  const { data: res, error } = await supabase.rpc("upsert_studio_family_dependent", {
+                    _employee_id: m.parentId,
+                    _dependent_code: m.dependentCode,
+                    _full_name: m.fullName,
+                    _relation: m.relation.toLowerCase(),
+                    _blood_group: m.bloodGroup,
+                    _date_of_birth: m.dateOfBirth || null,
+                    _medical_notes: m.medicalNotes || null,
+                    _phone: m.emergencyContact || null,
+                    _card_number: m.cardNumber || null,
+                    _valid_until: m.validUntil || null,
+                  });
+                  if (!error && res && typeof res === "object" && "id" in res) {
+                    const dbId = String((res as { id: string }).id);
+                    if (dbId && dbId !== m.id) {
+                      setFamilyMembers((curr) => {
+                        const updated = curr.map((f) =>
+                          f.dependentCode === m.dependentCode ? { ...f, id: dbId } : f,
+                        );
+                        saveStoredFamilyMembers(updated);
+                        return updated;
+                      });
+                    }
+                  }
+                } catch {
+                  // ignore if migration not applied yet
+                }
+              })();
+            });
+          };
+
           setFamilyMembers((prev) => {
             if (dbFamilyRows.length > 0) {
               const prevByCode = new Map(prev.map((p) => [p.dependentCode, p]));
@@ -349,6 +385,9 @@ export const IdCardStudioPage: React.FC = () => {
               });
               const dbCodes = new Set(dbFamilyRows.map((d) => d.dependentCode));
               const localOnly = prev.filter((p) => !dbCodes.has(p.dependentCode));
+              if (localOnly.length > 0) {
+                syncLocalDependents(localOnly);
+              }
               const combined = [...merged, ...localOnly];
               saveStoredFamilyMembers(combined);
               setSelectedFamilyIds((fPrev) =>
@@ -357,6 +396,7 @@ export const IdCardStudioPage: React.FC = () => {
               return combined;
             }
             if (prev.length > 0) {
+              syncLocalDependents(prev);
               setSelectedFamilyIds((fPrev) =>
                 fPrev.size > 0 ? fPrev : new Set(prev.map((f) => f.id)),
               );
@@ -371,6 +411,7 @@ export const IdCardStudioPage: React.FC = () => {
             );
             saveStoredFamilyMembers(seeded);
             setSelectedFamilyIds(new Set(seeded.map((f) => f.id)));
+            syncLocalDependents(seeded);
             return seeded;
           });
         } else {
@@ -532,16 +573,34 @@ export const IdCardStudioPage: React.FC = () => {
     );
   };
 
+  const familySyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   const updateActiveFamilyField = <K extends keyof FamilyMemberCardItem>(
     field: K,
     value: FamilyMemberCardItem[K],
   ) => {
     if (!activeFamily) return;
+    const updatedMember: FamilyMemberCardItem = { ...activeFamily, [field]: value };
     setFamilyMembers((prev) => {
-      const next = prev.map((f) => (f.id === activeFamily.id ? { ...f, [field]: value } : f));
+      const next = prev.map((f) => (f.id === activeFamily.id ? updatedMember : f));
       saveStoredFamilyMembers(next);
       return next;
     });
+    if (familySyncTimerRef.current) clearTimeout(familySyncTimerRef.current);
+    familySyncTimerRef.current = setTimeout(() => {
+      void supabase.rpc("upsert_studio_family_dependent", {
+        _employee_id: updatedMember.parentId,
+        _dependent_code: updatedMember.dependentCode,
+        _full_name: updatedMember.fullName,
+        _relation: updatedMember.relation.toLowerCase(),
+        _blood_group: updatedMember.bloodGroup,
+        _date_of_birth: updatedMember.dateOfBirth || null,
+        _medical_notes: updatedMember.medicalNotes || null,
+        _phone: updatedMember.emergencyContact || null,
+        _card_number: updatedMember.cardNumber || null,
+        _valid_until: updatedMember.validUntil || null,
+      });
+    }, 600);
   };
 
   const handleSaveFamilyMember = (member: FamilyMemberCardItem) => {
