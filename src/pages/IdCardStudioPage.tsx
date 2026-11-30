@@ -130,6 +130,14 @@ export const IdCardStudioPage: React.FC = () => {
   const [printMode, setPrintMode] = useState<StudioPrintMode>("10up-both");
   const [copiedLink, setCopiedLink] = useState(false);
 
+  // Scalability Pagination (1,000+ employees): Directory & Print Batching
+  const [dirPage, setDirPage] = useState(1);
+  const [dirPageSize, setDirPageSize] = useState<10 | 25 | 50>(25);
+  const [totalEmployeesCount, setTotalEmployeesCount] = useState(0);
+  const [departments, setDepartments] = useState<string[]>([]);
+  const [printBatchSize, setPrintBatchSize] = useState<20 | 50 | 100>(20);
+  const [printBatchPage, setPrintBatchPage] = useState(1);
+
   const handleOrgNameChange = (value: string) => {
     setOrgName(value);
     localStorage.setItem("eh_org_branding_name", value);
@@ -154,7 +162,31 @@ export const IdCardStudioPage: React.FC = () => {
     localStorage.removeItem("eh_org_branding_logo");
   };
 
-  // Fetch active employees + seed sample family members under Bob Kumar (EMP-102) if empty
+  // Load distinct departments once for filter dropdown
+  useEffect(() => {
+    if (authLoading) return;
+    let cancelled = false;
+    const loadDepts = async () => {
+      let q = supabase
+        .from("employees")
+        .select("department")
+        .eq("is_active", true)
+        .is("deleted_at", null);
+      if (organizationId) q = q.eq("organization_id", organizationId);
+      const { data } = await q;
+      if (cancelled || !data) return;
+      const unique = Array.from(
+        new Set(data.map((r) => r.department).filter((d): d is string => Boolean(d))),
+      ).sort();
+      setDepartments(unique);
+    };
+    void loadDepts();
+    return () => {
+      cancelled = true;
+    };
+  }, [organizationId, authLoading]);
+
+  // Fetch paginated active employees + seed sample family members under Bob Kumar (EMP-102)
   useEffect(() => {
     if (authLoading) return;
     let cancelled = false;
@@ -162,20 +194,35 @@ export const IdCardStudioPage: React.FC = () => {
     const loadEmps = async () => {
       setLoading(true);
       try {
+        const from = (dirPage - 1) * dirPageSize;
+        const to = from + dirPageSize - 1;
+
         let query = supabase
           .from("employees")
-          .select("*")
+          .select("*", { count: "exact" })
           .eq("is_active", true)
           .is("deleted_at", null)
-          .order("full_name");
+          .order("full_name")
+          .range(from, to);
 
         if (organizationId) {
           query = query.eq("organization_id", organizationId);
         }
+        if (departmentFilter !== "all") {
+          query = query.eq("department", departmentFilter);
+        }
+        const trimmedSearch = search.trim();
+        if (trimmedSearch) {
+          query = query.or(
+            `full_name.ilike.%${trimmedSearch}%,employee_id.ilike.%${trimmedSearch}%,department.ilike.%${trimmedSearch}%,designation.ilike.%${trimmedSearch}%`,
+          );
+        }
 
-        const { data, error } = await query;
+        const { data, count, error } = await query;
         if (error) throw error;
         if (cancelled) return;
+
+        setTotalEmployeesCount(count ?? data?.length ?? 0);
 
         if (data && data.length > 0) {
           const empIds = data.map((e) => e.id);
@@ -201,25 +248,36 @@ export const IdCardStudioPage: React.FC = () => {
           }));
 
           setEmployees(mapped);
-          const bobEmp =
+          setSelectedEmp((prev) => {
+            if (prev && mapped.some((m) => m.id === prev.id)) return prev;
+            const bobEmp =
+              mapped.find((e) => e.employee_id === "EMP-102") ||
+              mapped.find((e) => e.full_name.toLowerCase().includes("bob")) ||
+              mapped[0];
+            return bobEmp;
+          });
+          setSelectedIds((prev) => {
+            if (prev.size > 0) return prev;
+            return new Set(mapped.map((e) => e.id));
+          });
+
+          const bobRef =
             mapped.find((e) => e.employee_id === "EMP-102") ||
             mapped.find((e) => e.full_name.toLowerCase().includes("bob")) ||
             mapped[0];
-          setSelectedEmp(bobEmp);
-          setSelectedIds(new Set(mapped.map((e) => e.id)));
 
           // Pre-load 2 realistic family members under Bob Kumar (EMP-102) if none stored yet
           setFamilyMembers((prev) => {
             if (prev.length > 0) {
-              setSelectedFamilyIds(new Set(prev.map((f) => f.id)));
+              setSelectedFamilyIds((fPrev) => (fPrev.size > 0 ? fPrev : new Set(prev.map((f) => f.id))));
               return prev;
             }
             const seeded = buildDefaultBobFamily(
-              bobEmp.id,
-              bobEmp.employee_id || "EMP-102",
-              bobEmp.full_name || "Bob Kumar",
-              bobEmp.department || "Operations",
-              bobEmp.emergency_phone || bobEmp.phone || "+91 9876543211",
+              bobRef.id,
+              bobRef.employee_id || "EMP-102",
+              bobRef.full_name || "Bob Kumar",
+              bobRef.department || "Operations",
+              bobRef.emergency_phone || bobRef.phone || "+91 9876543211",
             );
             saveStoredFamilyMembers(seeded);
             setSelectedFamilyIds(new Set(seeded.map((f) => f.id)));
@@ -227,7 +285,6 @@ export const IdCardStudioPage: React.FC = () => {
           });
         } else {
           setEmployees([]);
-          setSelectedEmp(null);
         }
       } catch (err) {
         console.error("Failed to load employees:", err);
@@ -236,11 +293,11 @@ export const IdCardStudioPage: React.FC = () => {
       }
     };
 
-    loadEmps();
+    void loadEmps();
     return () => {
       cancelled = true;
     };
-  }, [organizationId, authLoading]);
+  }, [organizationId, authLoading, dirPage, dirPageSize, search, departmentFilter]);
 
   // Load active card details when target employee changes
   useEffect(() => {
@@ -353,20 +410,9 @@ export const IdCardStudioPage: React.FC = () => {
     setStatusMessage(`Saved dependent card for ${member.fullName} (${member.dependentCode}).`);
   };
 
-  // Directory & Batch Selection Helpers
-  const departments = Array.from(
-    new Set(employees.map((e) => e.department).filter(Boolean)),
-  ).sort();
-
-  const filteredEmps = employees.filter((e) => {
-    const matchesSearch =
-      e.full_name?.toLowerCase().includes(search.toLowerCase()) ||
-      e.employee_id?.toLowerCase().includes(search.toLowerCase()) ||
-      e.department?.toLowerCase().includes(search.toLowerCase()) ||
-      e.designation?.toLowerCase().includes(search.toLowerCase());
-    const matchesDept = departmentFilter === "all" || e.department === departmentFilter;
-    return matchesSearch && matchesDept;
-  });
+  // Directory & Batch Selection Helpers (Paginated)
+  const totalDirPages = Math.max(1, Math.ceil(totalEmployeesCount / dirPageSize));
+  const filteredEmps = employees;
 
   const selectedEmployeesList = employees.filter((e) => selectedIds.has(e.id));
   const selectedFamilyList = familyMembers.filter((f) => selectedFamilyIds.has(f.id));
@@ -1170,6 +1216,11 @@ export const IdCardStudioPage: React.FC = () => {
     ...effectiveBatchFamily.map((fam) => ({ kind: "family" as const, fam })),
   ];
 
+  const totalPrintBatches = Math.max(1, Math.ceil(printEntries.length / printBatchSize));
+  const safePrintBatchPage = Math.min(printBatchPage, totalPrintBatches);
+  const printStartIdx = (safePrintBatchPage - 1) * printBatchSize;
+  const activePrintEntries = printEntries.slice(printStartIdx, printStartIdx + printBatchSize);
+
   return (
     <div className="bg-[#0B1120] text-slate-100 min-h-[calc(100vh-4rem)] -m-4 sm:-m-6 p-4 sm:p-6 print:m-0 print:p-0 print:bg-white print:text-slate-900">
       <div id="studio-interactive-ui" className="max-w-[1440px] mx-auto space-y-5">
@@ -1310,7 +1361,7 @@ export const IdCardStudioPage: React.FC = () => {
               <div className="flex items-center justify-between">
                 <h2 className="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-2">
                   <Users className="h-3.5 w-3.5 text-[#14B8A6]" />
-                  <span>Directory ({employees.length})</span>
+                  <span>Directory ({totalEmployeesCount})</span>
                 </h2>
                 <span className="text-[11px] font-mono text-teal-400">
                   {selectedIds.size} checked
@@ -1323,7 +1374,10 @@ export const IdCardStudioPage: React.FC = () => {
                 <input
                   type="text"
                   value={search}
-                  onChange={(e) => setSearch(e.target.value)}
+                  onChange={(e) => {
+                    setSearch(e.target.value);
+                    setDirPage(1);
+                  }}
                   placeholder="Filter by name, ID, department..."
                   className="w-full h-9 pl-8 pr-3 rounded-xl bg-[#0B1120] border border-white/[0.08] text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-[#14B8A6]"
                 />
@@ -1332,10 +1386,13 @@ export const IdCardStudioPage: React.FC = () => {
               {/* Clean Department Filter Dropdown (No Horizontal Scrollbar) */}
               <select
                 value={departmentFilter}
-                onChange={(e) => setDepartmentFilter(e.target.value)}
+                onChange={(e) => {
+                  setDepartmentFilter(e.target.value);
+                  setDirPage(1);
+                }}
                 className="w-full h-8 px-2.5 rounded-xl bg-[#0B1120] border border-white/[0.08] text-xs text-slate-300 focus:outline-none focus:border-[#14B8A6]"
               >
-                <option value="all">All Departments ({employees.length})</option>
+                <option value="all">All Departments ({totalEmployeesCount})</option>
                 {departments.map((dept) => (
                   <option key={dept} value={dept}>
                     {dept}
@@ -1349,7 +1406,7 @@ export const IdCardStudioPage: React.FC = () => {
                   onClick={handleSelectAll}
                   className="text-[#14B8A6] hover:underline font-medium cursor-pointer"
                 >
-                  Select All
+                  Select Page ({filteredEmps.length})
                 </button>
                 <button
                   type="button"
@@ -1428,6 +1485,44 @@ export const IdCardStudioPage: React.FC = () => {
                     );
                   })
                 )}
+              </div>
+
+              {/* Directory Pagination Bar */}
+              <div className="pt-2 border-t border-white/[0.06] flex items-center justify-between gap-2 text-[11px]">
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    disabled={dirPage <= 1 || loading}
+                    onClick={() => setDirPage((p) => Math.max(1, p - 1))}
+                    className="px-2 py-1 rounded-lg bg-[#0B1120] border border-white/10 text-slate-300 disabled:opacity-40 hover:border-white/25 cursor-pointer"
+                  >
+                    Prev
+                  </button>
+                  <span className="px-1.5 font-mono text-slate-400">
+                    {dirPage}/{totalDirPages}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={dirPage >= totalDirPages || loading}
+                    onClick={() => setDirPage((p) => Math.min(totalDirPages, p + 1))}
+                    className="px-2 py-1 rounded-lg bg-[#0B1120] border border-white/10 text-slate-300 disabled:opacity-40 hover:border-white/25 cursor-pointer"
+                  >
+                    Next
+                  </button>
+                </div>
+                <select
+                  value={dirPageSize}
+                  onChange={(e) => {
+                    setDirPageSize(Number(e.target.value) as 10 | 25 | 50);
+                    setDirPage(1);
+                  }}
+                  aria-label="Employees per page"
+                  className="h-7 px-1.5 rounded-lg bg-[#0B1120] border border-white/10 text-[10.5px] text-slate-300"
+                >
+                  <option value={10}>10 / pg</option>
+                  <option value={25}>25 / pg</option>
+                  <option value={50}>50 / pg</option>
+                </select>
               </div>
             </div>
 
@@ -2156,29 +2251,70 @@ export const IdCardStudioPage: React.FC = () => {
                     </div>
                   </div>
 
+                  {/* Paginated Print Batch Range (Handles 1,000+ Cards Safely) */}
+                  <div className="p-3 rounded-xl bg-[#0B1120] border border-white/[0.08] space-y-2">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="font-semibold text-slate-300">Print Batch Range</span>
+                      <select
+                        value={printBatchSize}
+                        onChange={(e) => {
+                          setPrintBatchSize(Number(e.target.value) as 20 | 50 | 100);
+                          setPrintBatchPage(1);
+                        }}
+                        className="h-6 px-1.5 rounded-md bg-[#111827] border border-white/10 text-[10.5px] text-slate-300"
+                      >
+                        <option value={20}>20 cards / batch</option>
+                        <option value={50}>50 cards / batch</option>
+                        <option value={100}>100 cards / batch</option>
+                      </select>
+                    </div>
+                    <div className="flex items-center justify-between text-[11px]">
+                      <button
+                        type="button"
+                        disabled={safePrintBatchPage <= 1}
+                        onClick={() => setPrintBatchPage((p) => Math.max(1, p - 1))}
+                        className="px-2 py-1 rounded-lg bg-[#111827] border border-white/10 text-slate-300 disabled:opacity-40 cursor-pointer"
+                      >
+                        Prev Batch
+                      </button>
+                      <span className="font-mono text-teal-400">
+                        Batch {safePrintBatchPage}/{totalPrintBatches} ({activePrintEntries.length}{" "}
+                        cards)
+                      </span>
+                      <button
+                        type="button"
+                        disabled={safePrintBatchPage >= totalPrintBatches}
+                        onClick={() => setPrintBatchPage((p) => Math.min(totalPrintBatches, p + 1))}
+                        className="px-2 py-1 rounded-lg bg-[#111827] border border-white/10 text-slate-300 disabled:opacity-40 cursor-pointer"
+                      >
+                        Next Batch
+                      </button>
+                    </div>
+                  </div>
+
                   <Button
                     onClick={() => handleTriggerPrint("10up-both")}
-                    disabled={printEntries.length === 0}
+                    disabled={activePrintEntries.length === 0}
                     className="w-full bg-[#14B8A6] hover:bg-[#0D9488] text-slate-950 font-bold text-xs h-10 rounded-xl cursor-pointer"
                   >
                     <Layers className="h-4 w-4 mr-2" />
-                    Front + Back Side-by-Side ({printEntries.length})
+                    Front + Back Batch {safePrintBatchPage} ({activePrintEntries.length})
                   </Button>
                   <Button
                     variant="outline"
                     onClick={() => handleTriggerPrint("10up-fronts")}
-                    disabled={printEntries.length === 0}
+                    disabled={activePrintEntries.length === 0}
                     className="w-full border-white/15 bg-[#0B1120] hover:bg-white/5 text-slate-200 text-xs h-9 rounded-xl cursor-pointer"
                   >
-                    Print Fronts Sheet
+                    Print Fronts Sheet (Batch {safePrintBatchPage})
                   </Button>
                   <Button
                     variant="outline"
                     onClick={() => handleTriggerPrint("10up-backs")}
-                    disabled={printEntries.length === 0}
+                    disabled={activePrintEntries.length === 0}
                     className="w-full border-white/15 bg-[#0B1120] hover:bg-white/5 text-slate-200 text-xs h-9 rounded-xl cursor-pointer"
                   >
-                    Print Backs Duplex Aligned
+                    Print Backs Duplex (Batch {safePrintBatchPage})
                   </Button>
                 </div>
               )}
@@ -2292,13 +2428,14 @@ export const IdCardStudioPage: React.FC = () => {
 
         {printMode === "10up-both" &&
           Array.from(
-            { length: Math.ceil(printEntries.length / 4) },
-            (_, pIdx) => printEntries.slice(pIdx * 4, (pIdx + 1) * 4),
+            { length: Math.ceil(activePrintEntries.length / 4) },
+            (_, pIdx) => activePrintEntries.slice(pIdx * 4, (pIdx + 1) * 4),
           ).map((pageGroup, pageIdx, allPages) => (
             <div key={pageIdx} className="a4-page-break mx-auto max-w-[190mm] flex flex-col">
               <div className="text-[10px] font-mono text-slate-600 pb-2 mb-3 border-b border-slate-300 flex justify-between">
                 <span className="font-semibold">
-                  {orgName.toUpperCase()} · SHEET {pageIdx + 1} OF {allPages.length}
+                  {orgName.toUpperCase()} · BATCH {safePrintBatchPage}/{totalPrintBatches} · SHEET{" "}
+                  {pageIdx + 1} OF {allPages.length}
                 </span>
                 <span>FRONT &amp; BACK (SIDE-BY-SIDE ROW)</span>
               </div>
@@ -2334,13 +2471,14 @@ export const IdCardStudioPage: React.FC = () => {
 
         {(printMode === "10up-fronts" || printMode === "10up-backs") &&
           Array.from(
-            { length: Math.ceil(printEntries.length / 10) },
-            (_, pIdx) => printEntries.slice(pIdx * 10, (pIdx + 1) * 10),
+            { length: Math.ceil(activePrintEntries.length / 10) },
+            (_, pIdx) => activePrintEntries.slice(pIdx * 10, (pIdx + 1) * 10),
           ).map((pageGroup, pageIdx, allPages) => (
             <div key={pageIdx} className="a4-page-break mx-auto max-w-[190mm] flex flex-col">
               <div className="text-[10px] font-mono text-slate-600 pb-2 mb-3 border-b border-slate-300 flex justify-between">
                 <span className="font-semibold">
-                  {orgName.toUpperCase()} · SHEET {pageIdx + 1} OF {allPages.length}
+                  {orgName.toUpperCase()} · BATCH {safePrintBatchPage}/{totalPrintBatches} · SHEET{" "}
+                  {pageIdx + 1} OF {allPages.length}
                 </span>
                 <span>{printMode === "10up-fronts" ? "10-UP FRONTS" : "10-UP BACKS"}</span>
               </div>
