@@ -51,6 +51,15 @@ interface EmergencyPayload {
     card_number?: string;
     valid_until?: string;
   }>;
+  visibility?: {
+    blood_group?: boolean;
+    allergies?: boolean;
+    conditions?: boolean;
+    medications?: boolean;
+    emergency_contacts?: boolean;
+    department_designation?: boolean;
+    family_members?: boolean;
+  };
 }
 
 // No hardcoded sample data — all profiles resolve live from Supabase via resolve_emergency_token RPC
@@ -287,12 +296,14 @@ export const EmergencyViewPage: React.FC = () => {
         {/* Prominent Blood Group & Primary Patient Identity */}
         <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl flex flex-col sm:flex-row items-center gap-6 text-center sm:text-left">
           {/* Giant Blood Group Badge */}
-          <div className="flex-shrink-0 flex flex-col items-center justify-center bg-rose-600 text-white rounded-2xl w-28 h-28 sm:w-32 sm:h-32 shadow-xl border-4 border-rose-500">
-            <span className="text-xs uppercase font-extrabold tracking-widest opacity-90">
-              Blood Type
-            </span>
-            <span className="text-4xl sm:text-5xl font-black tracking-tight">{bloodGroup}</span>
-          </div>
+          {data.visibility?.blood_group !== false && (
+            <div className="flex-shrink-0 flex flex-col items-center justify-center bg-rose-600 text-white rounded-2xl w-28 h-28 sm:w-32 sm:h-32 shadow-xl border-4 border-rose-500">
+              <span className="text-xs uppercase font-extrabold tracking-widest opacity-90">
+                Blood Type
+              </span>
+              <span className="text-4xl sm:text-5xl font-black tracking-tight">{bloodGroup}</span>
+            </div>
+          )}
 
           <div className="flex-1 space-y-1">
             <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
@@ -325,6 +336,7 @@ export const EmergencyViewPage: React.FC = () => {
         </div>
 
         {/* Critical Allergies Section */}
+        {data.visibility?.allergies !== false && (
         <div className="bg-slate-900 border border-rose-900/60 rounded-2xl p-5 shadow-lg space-y-3">
           <div className="flex items-center gap-2 text-rose-400 font-bold text-lg border-b border-rose-950 pb-2">
             <AlertTriangle className="h-5 w-5 text-rose-500" />
@@ -364,9 +376,10 @@ export const EmergencyViewPage: React.FC = () => {
             </div>
           )}
         </div>
+        )}
 
         {/* Critical Medical Conditions (Primary Employee) */}
-        {!resolvedDependent && (
+        {!resolvedDependent && data.visibility?.conditions !== false && (
         <div className="bg-slate-900 border border-amber-900/60 rounded-2xl p-5 shadow-lg space-y-3">
           <div className="flex items-center gap-2 text-amber-400 font-bold text-lg border-b border-amber-950 pb-2">
             <Activity className="h-5 w-5 text-amber-500" />
@@ -402,7 +415,7 @@ export const EmergencyViewPage: React.FC = () => {
         )}
 
         {/* Current Regular Medications (Primary Employee) */}
-        {!resolvedDependent && medications.length > 0 && (
+        {!resolvedDependent && data.visibility?.medications !== false && medications.length > 0 && (
           <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-lg space-y-3">
             <div className="flex items-center gap-2 text-teal-400 font-bold text-lg border-b border-slate-800 pb-2">
               <Pill className="h-5 w-5 text-teal-400" />
@@ -426,6 +439,7 @@ export const EmergencyViewPage: React.FC = () => {
         )}
 
         {/* One-Tap Emergency Contacts */}
+        {data.visibility?.emergency_contacts !== false && (
         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-lg space-y-3">
           <div className="flex items-center gap-2 text-teal-400 font-bold text-lg border-b border-slate-800 pb-2">
             <PhoneCall className="h-5 w-5 text-teal-400" />
@@ -464,6 +478,7 @@ export const EmergencyViewPage: React.FC = () => {
             </div>
           )}
         </div>
+        )}
 
         {/* Scan Verification Notice */}
         <div className="text-center text-xs text-slate-500 pt-4 pb-8 space-y-1">
