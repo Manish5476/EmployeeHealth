@@ -1,6 +1,8 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Link } from "@tanstack/react-router";
 import {
+  Camera,
+  Check,
   Users,
   Search,
   UserPlus,
@@ -11,11 +13,13 @@ import {
   ExternalLink,
   FileSpreadsheet,
   Globe,
+  Loader2,
   Download,
 } from "lucide-react";
 import { EmployeeQuickDrawer } from "@/components/directory/EmployeeQuickDrawer";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
+import { uploadProfilePhotoToSupabase } from "@/lib/image-upload";
 import {
   convertGridToEmployees,
   downloadEmployeeImportTemplate,
@@ -36,6 +40,7 @@ interface EmployeeRow {
   designation: string;
   is_active: boolean;
   created_at: string;
+  photo_url?: string | null;
 }
 
 export const EmployeesPage: React.FC = () => {
@@ -53,6 +58,10 @@ export const EmployeesPage: React.FC = () => {
   const [showAddModal, setShowAddModal] = useState(false);
   const [showCsvModal, setShowCsvModal] = useState(false);
   const [drawerEmployeeId, setDrawerEmployeeId] = useState<string | null>(null);
+  const [uploadingEmpId, setUploadingEmpId] = useState<string | null>(null);
+  const [photoNotice, setPhotoNotice] = useState<string | null>(null);
+  const photoInputRef = useRef<HTMLInputElement | null>(null);
+  const uploadTargetEmpRef = useRef<EmployeeRow | null>(null);
 
   // New employee form
   const [fullName, setFullName] = useState("");
@@ -87,9 +96,12 @@ export const EmployeesPage: React.FC = () => {
     try {
       let query = supabase
         .from("employees")
-        .select("id, employee_id, full_name, email, department, designation, is_active, created_at", {
-          count: "exact",
-        })
+        .select(
+          "id, employee_id, full_name, email, department, designation, is_active, created_at, photo_url",
+          {
+            count: "exact",
+          },
+        )
         .is("deleted_at", null)
         .order("created_at", { ascending: false });
 
@@ -366,6 +378,19 @@ export const EmployeesPage: React.FC = () => {
         )}
       </div>
 
+      {photoNotice && (
+        <div className="px-4 py-2.5 rounded-xl bg-[var(--app-accent-soft)] border border-[var(--app-accent)]/25 text-xs font-medium text-[var(--app-accent-text)] flex items-center justify-between">
+          <span>{photoNotice}</span>
+          <button
+            type="button"
+            onClick={() => setPhotoNotice(null)}
+            className="text-[var(--app-text-muted)] hover:text-[var(--app-text)] cursor-pointer"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
       {/* Filter and Search Bar */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-center">
         <div className="lg:col-span-6 relative">
@@ -496,6 +521,31 @@ export const EmployeesPage: React.FC = () => {
                     >
                       <button
                         type="button"
+                        disabled={uploadingEmpId === emp.id}
+                        onClick={() => {
+                          uploadTargetEmpRef.current = emp;
+                          photoInputRef.current?.click();
+                        }}
+                        title={
+                          emp.photo_url
+                            ? "Photo uploaded — click to replace (no preview to save egress)"
+                            : "Upload compressed photo"
+                        }
+                        className={`inline-flex items-center gap-1 text-xs font-medium px-2 py-1.5 rounded-lg border min-h-[32px] transition-colors cursor-pointer ${
+                          emp.photo_url
+                            ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20"
+                            : "border-[var(--app-border)] text-[var(--app-text-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-surface-2)]"
+                        }`}
+                      >
+                        {uploadingEmpId === emp.id ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Camera className="h-3.5 w-3.5" />
+                        )}
+                        {emp.photo_url && <Check className="h-3 w-3" />}
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => setDrawerEmployeeId(emp.id)}
                         className="inline-flex items-center gap-1 text-xs font-medium text-[var(--app-text)] hover:text-[var(--app-accent-text)] px-2.5 py-1.5 rounded-lg border border-[var(--app-border)] hover:bg-[var(--app-accent-soft)] min-h-[32px] transition-colors cursor-pointer"
                       >
@@ -570,6 +620,26 @@ export const EmployeesPage: React.FC = () => {
                   <p className="text-xs text-[var(--app-text-muted)] font-mono mt-0.5">{emp.employee_id}</p>
                 </div>
                 <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                  <button
+                    type="button"
+                    disabled={uploadingEmpId === emp.id}
+                    onClick={() => {
+                      uploadTargetEmpRef.current = emp;
+                      photoInputRef.current?.click();
+                    }}
+                    title={emp.photo_url ? "Replace photo" : "Upload photo"}
+                    className={`p-1.5 rounded-lg border ${
+                      emp.photo_url
+                        ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-700"
+                        : "border-[var(--app-border)] text-[var(--app-text-muted)]"
+                    }`}
+                  >
+                    {uploadingEmpId === emp.id ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Camera className="h-4 w-4" />
+                    )}
+                  </button>
                   <Link
                     to={`/employees/${emp.id}`}
                     title="Open full page"
@@ -871,6 +941,50 @@ export const EmployeesPage: React.FC = () => {
           </div>
         </div>
       )}
+      {/* Hidden Photo Upload Input (No preview rendered in directory to save egress) */}
+      <input
+        ref={photoInputRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={async (e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          const target = uploadTargetEmpRef.current;
+          if (!file || !target) return;
+          setUploadingEmpId(target.id);
+          setPhotoNotice(null);
+          try {
+            const { url, storedInSupabase } = await uploadProfilePhotoToSupabase(
+              file,
+              "employees",
+              target.id,
+              target.photo_url,
+            );
+            if (storedInSupabase) {
+              const { error: upErr } = await supabase
+                .from("employees")
+                .update({ photo_url: url, updated_at: new Date().toISOString() })
+                .eq("id", target.id);
+              if (upErr) throw upErr;
+            }
+            setEmployees((prev) =>
+              prev.map((row) => (row.id === target.id ? { ...row, photo_url: url } : row)),
+            );
+            setPhotoNotice(
+              storedInSupabase
+                ? `✅ Photo compressed & uploaded to Supabase bucket for ${target.full_name}.`
+                : `⚠️ Photo compressed locally (run profile_photos migration to store in bucket).`,
+            );
+            setTimeout(() => setPhotoNotice(null), 4000);
+          } catch (err) {
+            setPhotoNotice(`❌ Photo upload failed: ${(err as Error).message}`);
+          } finally {
+            setUploadingEmpId(null);
+          }
+        }}
+      />
+
       {/* Member Quick-View & Edit Side Drawer */}
       <EmployeeQuickDrawer
         employeeId={drawerEmployeeId}
