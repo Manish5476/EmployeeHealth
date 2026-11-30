@@ -78,14 +78,19 @@ export const AuditLogsPage: React.FC = () => {
   useEffect(() => {
     if (authLoading) return;
     // Automatically enforce 30-day retention cleanup in background for admins
-    if (isAdmin) {
+    if (isAdmin && sessionStorage.getItem("eh_skip_cleanup_rpc") !== "1") {
       const cutoffIso = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
       supabase
         .rpc("cleanup_audit_logs", { _days: 30, _delete_all: false })
         .then(
-          () => {},
+          ({ error }) => {
+            if (error?.code === "PGRST202" || error?.code === "42883") {
+              sessionStorage.setItem("eh_skip_cleanup_rpc", "1");
+              void supabase.from("qr_access_logs").delete().lt("created_at", cutoffIso);
+            }
+          },
           () => {
-            supabase.from("qr_access_logs").delete().lt("created_at", cutoffIso);
+            void supabase.from("qr_access_logs").delete().lt("created_at", cutoffIso);
           },
         );
     }
@@ -101,22 +106,47 @@ export const AuditLogsPage: React.FC = () => {
     setPurging(true);
     setPurgeNotice(null);
     try {
-      const { error: rpcErr } = await supabase.rpc("cleanup_audit_logs", {
-        _days: 30,
-        _delete_all: deleteAll,
-      });
-      if (rpcErr) {
-        // Fallback: delete QR access logs directly if retention RPC hasn't been migrated yet
-        let q = supabase.from("qr_access_logs").delete();
-        if (deleteAll) {
-          q = q.neq("id", "00000000-0000-0000-0000-000000000000");
-        } else {
-          const cutoffIso = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
-          q = q.lt("created_at", cutoffIso);
+      let usedFallback = false;
+      if (sessionStorage.getItem("eh_skip_cleanup_rpc") !== "1") {
+        const { error: rpcErr } = await supabase.rpc("cleanup_audit_logs", {
+          _days: 30,
+          _delete_all: deleteAll,
+        });
+        if (rpcErr) {
+          if (rpcErr.code === "PGRST202" || rpcErr.code === "42883") {
+            sessionStorage.setItem("eh_skip_cleanup_rpc", "1");
+          }
+          usedFallback = true;
         }
-        const { error: delErr } = await q;
-        if (delErr) throw delErr;
+      } else {
+        usedFallback = true;
       }
+
+      if (usedFallback) {
+        const cutoffIso = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+        let qrQuery = supabase.from("qr_access_logs").delete();
+        let adminQuery = supabase.from("audit_logs").delete();
+
+        if (deleteAll) {
+          qrQuery = qrQuery.neq("id", "00000000-0000-0000-0000-000000000000");
+          adminQuery = adminQuery.neq("id", "00000000-0000-0000-0000-000000000000");
+        } else {
+          qrQuery = qrQuery.lt("created_at", cutoffIso);
+          adminQuery = adminQuery.lt("created_at", cutoffIso);
+        }
+
+        const [{ error: qrDelErr }, { error: adminDelErr }] = await Promise.all([
+          qrQuery,
+          adminQuery,
+        ]);
+
+        if (qrDelErr && adminDelErr) {
+          throw new Error(
+            `${qrDelErr.message}. Run supabase/migrations/20261130020000_audit_log_retention_30d.sql in Supabase SQL Editor to enable the cleanup RPC.`,
+          );
+        }
+      }
+
       setPurgeNotice(
         deleteAll ? "✅ Audit logs cleared to free storage." : "✅ Logs older than 30 days purged.",
       );

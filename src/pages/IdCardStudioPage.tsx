@@ -74,6 +74,7 @@ export const IdCardStudioPage: React.FC = () => {
   const [isFlipped, setIsFlipped] = useState(false);
   const [viewMode, setViewMode] = useState<"flip" | "dual">("flip");
   const [cardTheme, setCardTheme] = useState<"navy" | "slate" | "white">("navy");
+  const [cardDesign, setCardDesign] = useState<"classic" | "lanyard">("classic");
 
   // Mobile App Navigation Tab (< md)
   const [mobileTab, setMobileTab] = useState<"preview" | "directory" | "bulk">("preview");
@@ -288,6 +289,244 @@ export const IdCardStudioPage: React.FC = () => {
 
   const selectedEmployeesList = employees.filter((e) => selectedIds.has(e.id));
 
+  // Portrait Lanyard Badge Canvas Generator (54mm x 85.6mm -> 638 x 1012 px @ 300 DPI)
+  const drawLanyardCardToCanvas = async (
+    side: "front" | "back",
+    emp: EmployeeOption,
+    cardNum: string,
+    validDate: string,
+    dpi: 300 | 600,
+  ): Promise<HTMLCanvasElement> => {
+    const scale = dpi === 600 ? 2 : 1;
+    const width = 638 * scale;
+    const height = 1012 * scale;
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("Could not acquire 2D canvas context");
+
+    // Bright Golden Amber Card Background
+    ctx.fillStyle = "#F5A623";
+    ctx.fillRect(0, 0, width, height);
+
+    // Top Lanyard Punch Slot
+    ctx.fillStyle = "rgba(15, 23, 42, 0.22)";
+    ctx.beginPath();
+    ctx.roundRect(width / 2 - 68 * scale, 26 * scale, 136 * scale, 22 * scale, 11 * scale);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(0, 0, 0, 0.18)";
+    ctx.lineWidth = 2 * scale;
+    ctx.stroke();
+
+    const drawDiagonalArrows = (x: number, y: number) => {
+      ctx.strokeStyle = "#FFFFFF";
+      ctx.lineWidth = 5 * scale;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      [0, 44 * scale].forEach((offset) => {
+        const ax = x + offset;
+        const ay = y;
+        ctx.beginPath();
+        ctx.moveTo(ax + 26 * scale, ay + 26 * scale);
+        ctx.lineTo(ax, ay);
+        ctx.moveTo(ax, ay + 18 * scale);
+        ctx.lineTo(ax, ay);
+        ctx.lineTo(ax + 18 * scale, ay);
+        ctx.stroke();
+      });
+    };
+
+    const yearText = (validDate || "2028").slice(0, 4);
+
+    if (side === "front") {
+      // Top White Rounded Card
+      ctx.fillStyle = "#FFFFFF";
+      ctx.beginPath();
+      ctx.roundRect(38 * scale, 78 * scale, width - 76 * scale, 470 * scale, 26 * scale);
+      ctx.fill();
+
+      // Year Circle Badge
+      ctx.strokeStyle = "#0F172A";
+      ctx.lineWidth = 3 * scale;
+      ctx.beginPath();
+      ctx.arc(96 * scale, 150 * scale, 30 * scale, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = "#0F172A";
+      ctx.font = `bold ${18 * scale}px sans-serif`;
+      ctx.textAlign = "center";
+      ctx.fillText(yearText, 96 * scale, 156 * scale);
+      ctx.textAlign = "left";
+
+      // Blood Group Pill
+      ctx.fillStyle = "#E11D48";
+      ctx.beginPath();
+      ctx.roundRect(140 * scale, 132 * scale, 72 * scale, 36 * scale, 18 * scale);
+      ctx.fill();
+      ctx.fillStyle = "#FFFFFF";
+      ctx.font = `bold ${18 * scale}px sans-serif`;
+      ctx.textAlign = "center";
+      ctx.fillText(emp.blood_group || "O+", 176 * scale, 156 * scale);
+      ctx.textAlign = "left";
+
+      // Portrait Photo Placeholder (Top Right)
+      ctx.fillStyle = "#E2E8F0";
+      ctx.beginPath();
+      ctx.roundRect(width - 280 * scale, 108 * scale, 212 * scale, 240 * scale, 20 * scale);
+      ctx.fill();
+      ctx.fillStyle = "#475569";
+      ctx.font = `bold ${56 * scale}px sans-serif`;
+      ctx.textAlign = "center";
+      const initials = (emp.full_name || "EMP")
+        .split(" ")
+        .map((n) => n[0])
+        .slice(0, 2)
+        .join("")
+        .toUpperCase();
+      ctx.fillText(initials, width - 174 * scale, 244 * scale);
+      ctx.textAlign = "left";
+
+      // Bold Uppercase Name
+      ctx.fillStyle = "#0F172A";
+      ctx.font = `900 ${42 * scale}px sans-serif`;
+      const nameParts = (emp.full_name || "EMPLOYEE").toUpperCase().split(" ");
+      ctx.fillText(nameParts[0] || "", 66 * scale, 412 * scale, width - 132 * scale);
+      if (nameParts.length > 1) {
+        ctx.fillText(nameParts.slice(1).join(" "), 66 * scale, 462 * scale, width - 132 * scale);
+      }
+      ctx.fillStyle = "#64748B";
+      ctx.font = `bold ${18 * scale}px sans-serif`;
+      ctx.fillText(
+        `${emp.designation || "Staff"} · ${emp.department || "General"}`.toUpperCase(),
+        66 * scale,
+        508 * scale,
+        width - 132 * scale,
+      );
+
+      // Bottom-Left White Info Card
+      ctx.fillStyle = "#FFFFFF";
+      ctx.beginPath();
+      ctx.roundRect(38 * scale, 578 * scale, 310 * scale, 368 * scale, 24 * scale);
+      ctx.fill();
+
+      ctx.fillStyle = "#64748B";
+      ctx.font = `bold ${16 * scale}px sans-serif`;
+      ctx.fillText("ID Number:", 64 * scale, 634 * scale);
+      ctx.fillStyle = "#0F172A";
+      ctx.font = `bold ${22 * scale}px sans-serif`;
+      ctx.fillText(emp.employee_id || cardNum, 64 * scale, 666 * scale, 260 * scale);
+
+      ctx.fillStyle = "#64748B";
+      ctx.font = `bold ${16 * scale}px sans-serif`;
+      ctx.fillText("Mobile:", 64 * scale, 724 * scale);
+      ctx.fillStyle = "#0F172A";
+      ctx.font = `bold ${19 * scale}px sans-serif`;
+      ctx.fillText(emp.phone || "Not listed", 64 * scale, 754 * scale, 260 * scale);
+
+      ctx.fillStyle = "#64748B";
+      ctx.font = `bold ${16 * scale}px sans-serif`;
+      ctx.fillText("Office / DOB:", 64 * scale, 812 * scale);
+      ctx.fillStyle = "#0F172A";
+      ctx.font = `bold ${18 * scale}px sans-serif`;
+      ctx.fillText(
+        emp.office_phone || emp.date_of_birth || "Family Portal",
+        64 * scale,
+        842 * scale,
+        260 * scale,
+      );
+
+      ctx.fillStyle = "#475569";
+      ctx.font = `600 ${15 * scale}px monospace`;
+      ctx.fillText(cardNum, 64 * scale, 912 * scale, 260 * scale);
+
+      // Bottom-Right White QR Card
+      ctx.fillStyle = "#FFFFFF";
+      ctx.beginPath();
+      ctx.roundRect(374 * scale, 578 * scale, 226 * scale, 226 * scale, 24 * scale);
+      ctx.fill();
+
+      const qrCanvasElem = document.getElementById(`qr-canvas-${emp.id}`) as HTMLCanvasElement | null;
+      if (qrCanvasElem) {
+        ctx.drawImage(qrCanvasElem, 392 * scale, 596 * scale, 190 * scale, 190 * scale);
+      }
+
+      // Diagonal Arrows below QR
+      drawDiagonalArrows(446 * scale, 858 * scale);
+    } else {
+      // BACK SIDE
+      ctx.fillStyle = "#0F172A";
+      ctx.font = `900 ${46 * scale}px sans-serif`;
+      ctx.fillText("TERM AND", 50 * scale, 152 * scale);
+      ctx.fillText("CONDITION", 50 * scale, 204 * scale);
+
+      ctx.fillStyle = "#1E293B";
+      ctx.font = `bold ${22 * scale}px sans-serif`;
+      ctx.fillText("Emergency & Usage Guidelines", 50 * scale, 252 * scale);
+
+      const bullets = [
+        "Authorized staff health badge. Present at facility entry and clinical triage.",
+        "Scan QR code for blood group, allergies & emergency SOS contacts.",
+        "If found, return immediately to HR Operations. DPDP Act 2023 protected.",
+      ];
+      let by = 320 * scale;
+      bullets.forEach((line) => {
+        ctx.fillStyle = "#0F172A";
+        ctx.beginPath();
+        ctx.arc(62 * scale, by - 6 * scale, 8 * scale, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.font = `600 ${19 * scale}px sans-serif`;
+        const words = line.split(" ");
+        let current = "";
+        let lineY = by;
+        words.forEach((w) => {
+          const test = current ? `${current} ${w}` : w;
+          if (ctx.measureText(test).width > width - 140 * scale) {
+            ctx.fillText(current, 90 * scale, lineY);
+            current = w;
+            lineY += 28 * scale;
+          } else {
+            current = test;
+          }
+        });
+        if (current) ctx.fillText(current, 90 * scale, lineY);
+        by = lineY + 54 * scale;
+      });
+
+      // Year Circle + Arrows
+      ctx.strokeStyle = "#0F172A";
+      ctx.lineWidth = 3 * scale;
+      ctx.beginPath();
+      ctx.arc(96 * scale, 740 * scale, 34 * scale, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = "#0F172A";
+      ctx.font = `bold ${18 * scale}px sans-serif`;
+      ctx.textAlign = "center";
+      ctx.fillText(yearText, 96 * scale, 746 * scale);
+      ctx.textAlign = "left";
+
+      drawDiagonalArrows(468 * scale, 726 * scale);
+
+      // Bottom White Contact Pill
+      ctx.fillStyle = "#FFFFFF";
+      ctx.beginPath();
+      ctx.roundRect(38 * scale, 824 * scale, width - 76 * scale, 134 * scale, 24 * scale);
+      ctx.fill();
+
+      ctx.fillStyle = "#64748B";
+      ctx.font = `bold ${16 * scale}px sans-serif`;
+      ctx.fillText("Emergency SOS:", 66 * scale, 874 * scale);
+      ctx.fillText("Office / Return:", 330 * scale, 874 * scale);
+
+      ctx.fillStyle = "#0F172A";
+      ctx.font = `bold ${20 * scale}px sans-serif`;
+      ctx.fillText(emp.emergency_phone || "1800-123-456", 66 * scale, 912 * scale, 240 * scale);
+      ctx.fillText(emp.office_phone || "HR Operations", 330 * scale, 912 * scale, 240 * scale);
+    }
+
+    return canvas;
+  };
+
   // Canvas PNG Generator (Native 2D Canvas Drawing with CR80 Standard)
   const drawCardToCanvas = async (
     side: "front" | "back",
@@ -296,7 +535,11 @@ export const IdCardStudioPage: React.FC = () => {
     validDate: string,
     dpi: 300 | 600,
     theme: "navy" | "slate" | "white",
+    design: "classic" | "lanyard" = cardDesign,
   ): Promise<HTMLCanvasElement> => {
+    if (design === "lanyard") {
+      return drawLanyardCardToCanvas(side, emp, cardNum, validDate, dpi);
+    }
     const scale = dpi === 600 ? 2 : 1;
     // Standard CR80 at 300 DPI = 1012 x 638 px
     const width = 1012 * scale;
@@ -610,10 +853,9 @@ export const IdCardStudioPage: React.FC = () => {
     emp: EmployeeOption,
     dpi: 300 | 600,
     theme: "navy" | "slate" | "white",
+    design: "classic" | "lanyard" = cardDesign,
   ): Promise<HTMLCanvasElement> => {
     const scale = dpi === 600 ? 2 : 1;
-    const cardW = 1012 * scale;
-    const cardH = 638 * scale;
     const margin = 40 * scale;
     const headerH = 90 * scale;
     const footerH = 60 * scale;
@@ -626,6 +868,7 @@ export const IdCardStudioPage: React.FC = () => {
       emp.valid_until || "2028-12-31",
       dpi,
       theme,
+      design,
     );
     const backCanvas = await drawCardToCanvas(
       "back",
@@ -634,7 +877,11 @@ export const IdCardStudioPage: React.FC = () => {
       emp.valid_until || "2028-12-31",
       dpi,
       theme,
+      design,
     );
+
+    const cardW = frontCanvas.width;
+    const cardH = frontCanvas.height;
 
     const combinedW = cardW * 2 + margin * 3;
     const combinedH = cardH + headerH + footerH + margin * 2;
@@ -1273,36 +1520,67 @@ export const IdCardStudioPage: React.FC = () => {
           )}
           {selectedEmp && (
             <>
-              {/* Card Style Controls Bar (Circular Theme Swatches + Flip View) */}
-              <div className="flex items-center justify-between bg-[var(--app-surface)] px-3.5 py-2.5 rounded-2xl border border-[var(--app-border)] shadow-2xs text-xs">
-                <div className="flex items-center gap-2.5">
-                  <span className="text-[var(--app-text-muted)] font-semibold">Theme</span>
-                  <div className="flex items-center gap-1.5 p-1 rounded-full bg-[var(--app-surface-2)] border border-[var(--app-border)]">
+              {/* Card Style Controls Bar (Design Selector + Circular Theme Swatches + Flip View) */}
+              <div className="flex flex-wrap items-center justify-between gap-2 bg-[var(--app-surface)] px-3.5 py-2.5 rounded-2xl border border-[var(--app-border)] shadow-2xs text-xs">
+                <div className="flex flex-wrap items-center gap-3">
+                  {/* Design Style Switcher */}
+                  <div className="flex items-center gap-1 p-1 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)]">
                     <button
-                      onClick={() => setCardTheme("navy")}
-                      title="Navy Card Theme"
-                      aria-label="Navy Card Theme"
-                      className={`h-5 w-5 rounded-full bg-[#0B1E3F] transition-transform cursor-pointer ${
-                        cardTheme === "navy" ? "ring-2 ring-[var(--app-accent)] ring-offset-1 scale-110" : "opacity-80 hover:opacity-100"
+                      type="button"
+                      onClick={() => setCardDesign("classic")}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
+                        cardDesign === "classic"
+                          ? "bg-[var(--app-accent)] text-white shadow-2xs"
+                          : "text-[var(--app-text-muted)] hover:text-[var(--app-text)]"
                       }`}
-                    />
+                    >
+                      Classic CR80
+                    </button>
                     <button
-                      onClick={() => setCardTheme("slate")}
-                      title="Slate Card Theme"
-                      aria-label="Slate Card Theme"
-                      className={`h-5 w-5 rounded-full bg-slate-600 transition-transform cursor-pointer ${
-                        cardTheme === "slate" ? "ring-2 ring-[var(--app-accent)] ring-offset-1 scale-110" : "opacity-80 hover:opacity-100"
+                      type="button"
+                      onClick={() => setCardDesign("lanyard")}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer flex items-center gap-1 ${
+                        cardDesign === "lanyard"
+                          ? "bg-amber-500 text-slate-950 shadow-2xs"
+                          : "text-[var(--app-text-muted)] hover:text-[var(--app-text)]"
                       }`}
-                    />
-                    <button
-                      onClick={() => setCardTheme("white")}
-                      title="White Card Theme"
-                      aria-label="White Card Theme"
-                      className={`h-5 w-5 rounded-full bg-white border border-slate-300 transition-transform cursor-pointer ${
-                        cardTheme === "white" ? "ring-2 ring-[var(--app-accent)] ring-offset-1 scale-110" : "opacity-80 hover:opacity-100"
-                      }`}
-                    />
+                    >
+                      <span className="h-2 w-2 rounded-full bg-amber-400 border border-slate-900/30 inline-block" />
+                      Lanyard Badge
+                    </button>
                   </div>
+
+                  {cardDesign === "classic" && (
+                    <div className="flex items-center gap-2">
+                      <span className="text-[var(--app-text-muted)] font-semibold">Theme</span>
+                      <div className="flex items-center gap-1.5 p-1 rounded-full bg-[var(--app-surface-2)] border border-[var(--app-border)]">
+                        <button
+                          onClick={() => setCardTheme("navy")}
+                          title="Navy Card Theme"
+                          aria-label="Navy Card Theme"
+                          className={`h-5 w-5 rounded-full bg-[#0B1E3F] transition-transform cursor-pointer ${
+                            cardTheme === "navy" ? "ring-2 ring-[var(--app-accent)] ring-offset-1 scale-110" : "opacity-80 hover:opacity-100"
+                          }`}
+                        />
+                        <button
+                          onClick={() => setCardTheme("slate")}
+                          title="Slate Card Theme"
+                          aria-label="Slate Card Theme"
+                          className={`h-5 w-5 rounded-full bg-slate-600 transition-transform cursor-pointer ${
+                            cardTheme === "slate" ? "ring-2 ring-[var(--app-accent)] ring-offset-1 scale-110" : "opacity-80 hover:opacity-100"
+                          }`}
+                        />
+                        <button
+                          onClick={() => setCardTheme("white")}
+                          title="White Card Theme"
+                          aria-label="White Card Theme"
+                          className={`h-5 w-5 rounded-full bg-white border border-slate-300 transition-transform cursor-pointer ${
+                            cardTheme === "white" ? "ring-2 ring-[var(--app-accent)] ring-offset-1 scale-110" : "opacity-80 hover:opacity-100"
+                          }`}
+                        />
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {/* Flip / Dual View Switcher */}
@@ -1320,7 +1598,11 @@ export const IdCardStudioPage: React.FC = () => {
                 <div className="flex flex-col items-center space-y-4">
                   <div className="w-full rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface)] p-4 sm:p-6 shadow-2xs flex items-center justify-center bg-[radial-gradient(var(--app-border)_1px,transparent_1px)] [background-size:14px_14px]">
                   <div
-                    className="relative w-full max-w-[420px] aspect-[85.6/54] cursor-pointer select-none group drop-shadow-xl"
+                    className={`relative w-full cursor-pointer select-none group drop-shadow-xl ${
+                      cardDesign === "lanyard"
+                        ? "max-w-[290px] aspect-[54/85.6]"
+                        : "max-w-[420px] aspect-[85.6/54]"
+                    }`}
                     style={{ perspective: "1200px" }}
                     onClick={() => setIsFlipped(!isFlipped)}
                     title="Click card to flip in 3D"
@@ -1334,6 +1616,157 @@ export const IdCardStudioPage: React.FC = () => {
                         transform: isFlipped ? "rotateY(180deg)" : "rotateY(0deg)",
                       }}
                     >
+                      {cardDesign === "lanyard" ? (
+                        <>
+                          {/* LANYARD PORTRAIT FRONT (3D) */}
+                          <div
+                            style={{
+                              backfaceVisibility: "hidden",
+                              WebkitBackfaceVisibility: "hidden",
+                              transform: "rotateY(0deg)",
+                            }}
+                            className="absolute inset-0 w-full h-full rounded-[22px] overflow-hidden shadow-xl bg-amber-500 text-slate-900 p-3.5 flex flex-col justify-between border-2 border-amber-600/40"
+                          >
+                            {/* Top Lanyard Slot */}
+                            <div className="mx-auto w-14 h-2.5 rounded-full bg-slate-900/20 border border-black/15 shrink-0" />
+
+                            {/* Top White Card */}
+                            <div className="bg-white rounded-2xl p-3 shadow-xs space-y-2.5 mt-1.5">
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="space-y-1.5">
+                                  <div className="h-8 w-8 rounded-full border-2 border-slate-900 flex items-center justify-center text-[9px] font-black">
+                                    {(validUntil || "2028").slice(0, 4)}
+                                  </div>
+                                  <span className="inline-block px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-extrabold">
+                                    {selectedEmp.blood_group || "O+"}
+                                  </span>
+                                </div>
+                                <div className="w-20 aspect-[4/4.5] rounded-xl bg-slate-100 border border-slate-200 flex flex-col items-center justify-center text-slate-500 shrink-0">
+                                  <User className="h-7 w-7 text-slate-600" />
+                                  <span className="text-[7px] font-mono mt-0.5 uppercase">Photo</span>
+                                </div>
+                              </div>
+                              <div>
+                                <h3 className="font-black text-base leading-tight tracking-tight uppercase text-slate-900 line-clamp-2">
+                                  {selectedEmp.full_name}
+                                </h3>
+                                <p className="text-[9.5px] font-bold uppercase text-slate-500 truncate mt-0.5">
+                                  {selectedEmp.designation || "Staff"} · {selectedEmp.department || "General"}
+                                </p>
+                              </div>
+                            </div>
+
+                            {/* Bottom 2-Column Row */}
+                            <div className="grid grid-cols-12 gap-2.5 mt-2 flex-1">
+                              {/* Bottom-Left White Info Card */}
+                              <div className="col-span-7 bg-white rounded-2xl p-2.5 shadow-xs flex flex-col justify-between text-[9px] leading-tight">
+                                <div>
+                                  <p className="text-slate-500 font-semibold">ID Number:</p>
+                                  <p className="font-extrabold text-slate-900 text-[10.5px] truncate">
+                                    {selectedEmp.employee_id}
+                                  </p>
+                                </div>
+                                <div>
+                                  <p className="text-slate-500 font-semibold">Mobile:</p>
+                                  <p className="font-bold text-slate-900 truncate">
+                                    {selectedEmp.phone || "Not listed"}
+                                  </p>
+                                </div>
+                                <div>
+                                  <p className="text-slate-500 font-semibold">Office / DOB:</p>
+                                  <p className="font-bold text-slate-900 truncate">
+                                    {selectedEmp.office_phone || selectedEmp.date_of_birth || "Family Portal"}
+                                  </p>
+                                </div>
+                              </div>
+
+                              {/* Bottom-Right White QR + Diagonal Arrows */}
+                              <div className="col-span-5 flex flex-col items-center justify-between">
+                                <div className="bg-white p-1.5 rounded-2xl shadow-xs w-full aspect-square flex items-center justify-center">
+                                  <QRCodeSVG
+                                    value={activeQrTargetUrl}
+                                    size={78}
+                                    level="Q"
+                                    fgColor="#0f172a"
+                                    bgColor="#ffffff"
+                                  />
+                                </div>
+                                <div className="flex items-center gap-1.5 text-white font-black text-lg leading-none pb-0.5 select-none">
+                                  <span>↖</span>
+                                  <span>↖</span>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* LANYARD PORTRAIT BACK (3D) */}
+                          <div
+                            style={{
+                              backfaceVisibility: "hidden",
+                              WebkitBackfaceVisibility: "hidden",
+                              transform: "rotateY(180deg)",
+                            }}
+                            className="absolute inset-0 w-full h-full rounded-[22px] overflow-hidden shadow-xl bg-amber-500 text-slate-900 p-3.5 flex flex-col justify-between border-2 border-amber-600/40"
+                          >
+                            <div className="mx-auto w-14 h-2.5 rounded-full bg-slate-900/20 border border-black/15 shrink-0" />
+
+                            <div className="space-y-2 px-1 pt-1">
+                              <div>
+                                <h3 className="font-black text-lg leading-none tracking-tight uppercase text-slate-900">
+                                  TERM AND
+                                  <br />
+                                  CONDITION
+                                </h3>
+                                <p className="text-[10px] font-bold text-slate-800 mt-1">
+                                  Emergency &amp; Usage Guidelines
+                                </p>
+                              </div>
+
+                              <ul className="space-y-1.5 text-[9.5px] font-medium text-slate-900 leading-snug">
+                                <li className="flex items-start gap-1.5">
+                                  <span className="mt-1 h-1.5 w-1.5 rounded-full bg-slate-900 shrink-0" />
+                                  <span>Authorized staff health badge. Present at facility entry &amp; triage.</span>
+                                </li>
+                                <li className="flex items-start gap-1.5">
+                                  <span className="mt-1 h-1.5 w-1.5 rounded-full bg-slate-900 shrink-0" />
+                                  <span>Scan QR code for blood group, allergies &amp; SOS emergency contacts.</span>
+                                </li>
+                                <li className="flex items-start gap-1.5">
+                                  <span className="mt-1 h-1.5 w-1.5 rounded-full bg-slate-900 shrink-0" />
+                                  <span>If found, return to HR Operations. DPDP Act 2023 protected.</span>
+                                </li>
+                              </ul>
+                            </div>
+
+                            <div className="flex items-center justify-between px-1">
+                              <div className="h-8 w-8 rounded-full border-2 border-slate-900 flex items-center justify-center text-[9px] font-black">
+                                {(validUntil || "2028").slice(0, 4)}
+                              </div>
+                              <div className="flex items-center gap-1.5 text-white font-black text-lg leading-none select-none">
+                                <span>↖</span>
+                                <span>↖</span>
+                              </div>
+                            </div>
+
+                            {/* Bottom White Contact Pill */}
+                            <div className="bg-white rounded-2xl p-2.5 shadow-xs grid grid-cols-2 gap-2 text-[9px] leading-tight">
+                              <div className="min-w-0">
+                                <p className="text-slate-500 font-semibold">Emergency SOS:</p>
+                                <p className="font-extrabold text-rose-600 truncate">
+                                  {selectedEmp.emergency_phone || "1800-123-456"}
+                                </p>
+                              </div>
+                              <div className="min-w-0">
+                                <p className="text-slate-500 font-semibold">Office / Return:</p>
+                                <p className="font-bold text-slate-900 truncate">
+                                  {selectedEmp.office_phone || "HR Operations"}
+                                </p>
+                              </div>
+                            </div>
+                          </div>
+                        </>
+                      ) : (
+                        <>
                       {/* FRONT SIDE (3D) */}
                       <div
                         style={{
@@ -1510,6 +1943,8 @@ export const IdCardStudioPage: React.FC = () => {
                           <span className="font-mono flex-shrink-0 ml-2">DPDP Act 2023 · Verified</span>
                         </div>
                       </div>
+                        </>
+                      )}
                     </div>
                   </div>
                   </div>
@@ -1618,6 +2053,122 @@ export const IdCardStudioPage: React.FC = () => {
                   <span className="text-[11px] text-slate-400 text-center">
                     Tip: Click or tap the card directly to flip between Front and Back in 3D.
                   </span>
+                </div>
+              ) : cardDesign === "lanyard" ? (
+                /* SIDE-BY-SIDE DUAL VIEW (LANYARD PORTRAIT) */
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-[600px] mx-auto">
+                  <div className="space-y-1.5">
+                    <span className="text-[11px] font-bold text-[var(--app-text-muted)] uppercase tracking-wider">
+                      Front Side Preview
+                    </span>
+                    <div className="w-full aspect-[54/85.6] rounded-[22px] overflow-hidden shadow-md bg-amber-500 text-slate-900 p-3.5 flex flex-col justify-between border-2 border-amber-600/40">
+                      <div className="mx-auto w-14 h-2.5 rounded-full bg-slate-900/20 border border-black/15 shrink-0" />
+                      <div className="bg-white rounded-2xl p-2.5 shadow-xs space-y-2 mt-1">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="space-y-1">
+                            <div className="h-7 w-7 rounded-full border-2 border-slate-900 flex items-center justify-center text-[8px] font-black">
+                              {(validUntil || "2028").slice(0, 4)}
+                            </div>
+                            <span className="inline-block px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[9px] font-extrabold">
+                              {selectedEmp?.blood_group || "O+"}
+                            </span>
+                          </div>
+                          <div className="w-16 aspect-[4/4.5] rounded-xl bg-slate-100 border border-slate-200 flex flex-col items-center justify-center text-slate-500 shrink-0">
+                            <User className="h-6 w-6 text-slate-600" />
+                          </div>
+                        </div>
+                        <div>
+                          <h4 className="font-black text-sm leading-tight uppercase text-slate-900 line-clamp-2">
+                            {selectedEmp?.full_name}
+                          </h4>
+                          <p className="text-[8.5px] font-bold uppercase text-slate-500 truncate">
+                            {selectedEmp?.designation} · {selectedEmp?.department}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-12 gap-2 mt-1.5 flex-1">
+                        <div className="col-span-7 bg-white rounded-2xl p-2 shadow-xs flex flex-col justify-between text-[8.5px] leading-tight">
+                          <div>
+                            <p className="text-slate-500 font-semibold">ID Number:</p>
+                            <p className="font-extrabold text-slate-900 truncate">{selectedEmp?.employee_id}</p>
+                          </div>
+                          <div>
+                            <p className="text-slate-500 font-semibold">Mobile:</p>
+                            <p className="font-bold text-slate-900 truncate">{selectedEmp?.phone || "Not listed"}</p>
+                          </div>
+                          <div>
+                            <p className="text-slate-500 font-semibold">Office / DOB:</p>
+                            <p className="font-bold text-slate-900 truncate">
+                              {selectedEmp?.office_phone || selectedEmp?.date_of_birth || "Family Portal"}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="col-span-5 flex flex-col items-center justify-between">
+                          <div className="bg-white p-1.5 rounded-xl shadow-xs w-full aspect-square flex items-center justify-center">
+                            <QRCodeSVG value={activeQrTargetUrl} size={64} level="Q" fgColor="#0f172a" bgColor="#ffffff" />
+                          </div>
+                          <div className="flex items-center gap-1 text-white font-black text-base leading-none">
+                            <span>↖</span>
+                            <span>↖</span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <span className="text-[11px] font-bold text-[var(--app-text-muted)] uppercase tracking-wider">
+                      Back Side (Guidelines &amp; SOS)
+                    </span>
+                    <div className="w-full aspect-[54/85.6] rounded-[22px] overflow-hidden shadow-md bg-amber-500 text-slate-900 p-3.5 flex flex-col justify-between border-2 border-amber-600/40">
+                      <div className="mx-auto w-14 h-2.5 rounded-full bg-slate-900/20 border border-black/15 shrink-0" />
+                      <div className="space-y-1.5 px-0.5">
+                        <h4 className="font-black text-base leading-none uppercase text-slate-900">
+                          TERM AND
+                          <br />
+                          CONDITION
+                        </h4>
+                        <p className="text-[9px] font-bold text-slate-800">Emergency &amp; Usage Guidelines</p>
+                        <ul className="space-y-1 text-[8.5px] font-medium text-slate-900 leading-snug">
+                          <li className="flex items-start gap-1">
+                            <span className="mt-1 h-1 w-1 rounded-full bg-slate-900 shrink-0" />
+                            <span>Authorized staff health badge. Present at facility entry &amp; triage.</span>
+                          </li>
+                          <li className="flex items-start gap-1">
+                            <span className="mt-1 h-1 w-1 rounded-full bg-slate-900 shrink-0" />
+                            <span>Scan QR code for blood group, allergies &amp; SOS contacts.</span>
+                          </li>
+                          <li className="flex items-start gap-1">
+                            <span className="mt-1 h-1 w-1 rounded-full bg-slate-900 shrink-0" />
+                            <span>Return to HR Operations if found. DPDP Act 2023 protected.</span>
+                          </li>
+                        </ul>
+                      </div>
+                      <div className="flex items-center justify-between px-0.5">
+                        <div className="h-7 w-7 rounded-full border-2 border-slate-900 flex items-center justify-center text-[8px] font-black">
+                          {(validUntil || "2028").slice(0, 4)}
+                        </div>
+                        <div className="flex items-center gap-1 text-white font-black text-base leading-none">
+                          <span>↖</span>
+                          <span>↖</span>
+                        </div>
+                      </div>
+                      <div className="bg-white rounded-2xl p-2 shadow-xs grid grid-cols-2 gap-1.5 text-[8.5px] leading-tight">
+                        <div className="min-w-0">
+                          <p className="text-slate-500 font-semibold">Emergency SOS:</p>
+                          <p className="font-extrabold text-rose-600 truncate">
+                            {selectedEmp?.emergency_phone || "1800-123-456"}
+                          </p>
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-slate-500 font-semibold">Office / Return:</p>
+                          <p className="font-bold text-slate-900 truncate">
+                            {selectedEmp?.office_phone || "HR Operations"}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
                 </div>
               ) : (
                 /* SIDE-BY-SIDE DUAL VIEW */
