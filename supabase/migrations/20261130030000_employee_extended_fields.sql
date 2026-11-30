@@ -135,6 +135,13 @@ BEGIN
       location = CASE WHEN v_changes ? 'location' THEN nullif(trim(v_changes ->> 'location'), '') ELSE location END,
       updated_at = now()
     WHERE id = v_req.employee_id;
+
+    IF v_changes ? 'blood_group' AND nullif(trim(v_changes ->> 'blood_group'), '') IS NOT NULL THEN
+      UPDATE public.medical_profiles
+      SET blood_group = trim(v_changes ->> 'blood_group'),
+          updated_at = now()
+      WHERE employee_id = v_req.employee_id;
+    END IF;
   END IF;
 
   UPDATE public.profile_change_requests

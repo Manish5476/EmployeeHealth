@@ -193,6 +193,43 @@ export const SuperAdminPage: React.FC = () => {
             : "Rejected by Org Administrator",
       });
       if (error) throw error;
+
+      // Ensure extended fields & medical_profiles.blood_group are synced even if older RPC version ran
+      if (decision === "approved") {
+        const reqItem = changeRequests.find((r) => r.id === requestId);
+        const changes = reqItem?.proposed_changes;
+        if (reqItem && changes) {
+          const empUpdate: Record<string, string | null> = {};
+          const allowedKeys = [
+            "full_name",
+            "phone",
+            "office_phone",
+            "emergency_phone",
+            "blood_group",
+            "date_of_birth",
+            "address",
+            "department",
+            "designation",
+            "location",
+          ];
+          for (const key of allowedKeys) {
+            const val = changes[key];
+            if (typeof val === "string" && val.trim() !== "") {
+              empUpdate[key] = val.trim();
+            }
+          }
+          if (Object.keys(empUpdate).length > 0) {
+            await supabase.from("employees").update(empUpdate).eq("id", reqItem.employee_id);
+          }
+          if (typeof changes.blood_group === "string" && changes.blood_group.trim() !== "") {
+            await supabase
+              .from("medical_profiles")
+              .update({ blood_group: changes.blood_group.trim() })
+              .eq("employee_id", reqItem.employee_id);
+          }
+        }
+      }
+
       setStatusMessage({
         type: "success",
         text:
