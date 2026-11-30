@@ -5,9 +5,12 @@ import {
   Search,
   UserPlus,
   Upload,
+  ChevronLeft,
   ChevronRight,
+  Database,
   ExternalLink,
   FileSpreadsheet,
+  Globe,
   Download,
 } from "lucide-react";
 import { EmployeeQuickDrawer } from "@/components/directory/EmployeeQuickDrawer";
@@ -40,7 +43,13 @@ export const EmployeesPage: React.FC = () => {
   const [employees, setEmployees] = useState<EmployeeRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [departmentFilter, setDepartmentFilter] = useState("all");
+  const [searchMode, setSearchMode] = useState<"api" | "local">("api");
+  const [page, setPage] = useState(1);
+  const pageSize = 25;
+  const [totalCount, setTotalCount] = useState(0);
+  const [allDepartments, setAllDepartments] = useState<string[]>([]);
   const [showAddModal, setShowAddModal] = useState(false);
   const [showCsvModal, setShowCsvModal] = useState(false);
   const [drawerEmployeeId, setDrawerEmployeeId] = useState<string | null>(null);
@@ -65,12 +74,22 @@ export const EmployeesPage: React.FC = () => {
   const [parsedImportRows, setParsedImportRows] = useState<ParsedEmployeeImportRow[]>([]);
   const [importFileName, setImportFileName] = useState<string | null>(null);
 
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search.trim());
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
   const fetchEmployees = async () => {
     setLoading(true);
     try {
       let query = supabase
         .from("employees")
-        .select("id, employee_id, full_name, email, department, designation, is_active, created_at")
+        .select("id, employee_id, full_name, email, department, designation, is_active, created_at", {
+          count: "exact",
+        })
         .is("deleted_at", null)
         .order("created_at", { ascending: false });
 
@@ -80,9 +99,32 @@ export const EmployeesPage: React.FC = () => {
         query = query.eq("organization_id", organizationId);
       }
 
-      const { data, error } = await query;
+      if (searchMode === "api") {
+        if (departmentFilter !== "all") {
+          query = query.eq("department", departmentFilter);
+        }
+        if (debouncedSearch) {
+          const safe = debouncedSearch.replace(/,/g, " ");
+          query = query.or(
+            `full_name.ilike.%${safe}%,email.ilike.%${safe}%,employee_id.ilike.%${safe}%,department.ilike.%${safe}%,designation.ilike.%${safe}%`,
+          );
+        }
+        const from = (page - 1) * pageSize;
+        const to = from + pageSize - 1;
+        query = query.range(from, to);
+      } else {
+        query = query.limit(1000);
+      }
+
+      const { data, count, error } = await query;
       if (error) throw error;
-      setEmployees(data || []);
+      const rows = data || [];
+      setEmployees(rows);
+      setTotalCount(count ?? rows.length);
+      setAllDepartments((prev) => {
+        const merged = new Set([...prev, ...rows.map((r) => r.department).filter(Boolean)]);
+        return Array.from(merged);
+      });
     } catch (e) {
       console.error("Failed to fetch employees:", e);
     } finally {
@@ -92,8 +134,8 @@ export const EmployeesPage: React.FC = () => {
 
   useEffect(() => {
     if (authLoading) return;
-    fetchEmployees();
-  }, [organizationId, authLoading]);
+    void fetchEmployees();
+  }, [organizationId, authLoading, searchMode, page, departmentFilter, debouncedSearch]);
 
   const handleCreateEmployee = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -262,16 +304,24 @@ export const EmployeesPage: React.FC = () => {
     }
   };
 
-  const departments = Array.from(new Set(employees.map((e) => e.department).filter(Boolean)));
+  const departments =
+    allDepartments.length > 0
+      ? allDepartments
+      : Array.from(new Set(employees.map((e) => e.department).filter(Boolean)));
 
-  const filtered = employees.filter((e) => {
-    const matchesSearch =
-      e.full_name.toLowerCase().includes(search.toLowerCase()) ||
-      e.email.toLowerCase().includes(search.toLowerCase()) ||
-      e.employee_id.toLowerCase().includes(search.toLowerCase());
-    const matchesDept = departmentFilter === "all" || e.department === departmentFilter;
-    return matchesSearch && matchesDept;
-  });
+  const filtered =
+    searchMode === "api"
+      ? employees
+      : employees.filter((e) => {
+          const matchesSearch =
+            e.full_name.toLowerCase().includes(search.toLowerCase()) ||
+            e.email.toLowerCase().includes(search.toLowerCase()) ||
+            e.employee_id.toLowerCase().includes(search.toLowerCase());
+          const matchesDept = departmentFilter === "all" || e.department === departmentFilter;
+          return matchesSearch && matchesDept;
+        });
+
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
 
   const canManage =
     role === "admin" || role === "org_admin" || role === "super_admin" || role === "hr";
@@ -312,29 +362,72 @@ export const EmployeesPage: React.FC = () => {
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div className="sm:col-span-2 relative">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-center">
+        <div className="lg:col-span-6 relative">
           <Search className="h-4 w-4 absolute left-3 top-3 text-[var(--app-text-muted)]" />
           <Input
-            placeholder="Search members by name, email, or ID..."
+            placeholder={
+              searchMode === "api"
+                ? "Live API search by name, email, ID, dept..."
+                : "Filter loaded members by name, email, or ID..."
+            }
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="pl-9 h-10 border-[var(--app-border)] bg-[var(--app-surface)] rounded-xl text-sm"
           />
         </div>
-        <div>
+        <div className="lg:col-span-3">
           <select
             value={departmentFilter}
-            onChange={(e) => setDepartmentFilter(e.target.value)}
+            onChange={(e) => {
+              setDepartmentFilter(e.target.value);
+              setPage(1);
+            }}
             className="w-full h-10 px-3 border border-[var(--app-border)] rounded-xl bg-[var(--app-surface)] text-sm text-[var(--app-text)] focus:outline-none focus:ring-2 focus:ring-[var(--app-accent)]"
           >
-            <option value="all">All Departments ({employees.length})</option>
+            <option value="all">
+              All Departments ({searchMode === "api" ? totalCount : employees.length})
+            </option>
             {departments.map((d) => (
               <option key={d} value={d}>
                 {d}
               </option>
             ))}
           </select>
+        </div>
+        <div className="lg:col-span-3 flex items-center justify-end">
+          <div
+            className="w-full grid grid-cols-2 gap-1 p-1 rounded-xl bg-[var(--app-surface)] border border-[var(--app-border)] text-xs"
+            title="Choose between Live API search (best for large datasets) or In-Memory filtering of loaded records"
+          >
+            <button
+              type="button"
+              onClick={() => {
+                setSearchMode("api");
+                setPage(1);
+              }}
+              className={`h-8 rounded-lg font-medium flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                searchMode === "api"
+                  ? "bg-[var(--app-accent-soft)] text-[var(--app-accent-text)] font-semibold shadow-2xs"
+                  : "text-[var(--app-text-muted)] hover:text-[var(--app-text)]"
+              }`}
+            >
+              <Globe className="h-3.5 w-3.5" />
+              Live API
+            </button>
+            <button
+              type="button"
+              onClick={() => setSearchMode("local")}
+              className={`h-8 rounded-lg font-medium flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                searchMode === "local"
+                  ? "bg-[var(--app-accent-soft)] text-[var(--app-accent-text)] font-semibold shadow-2xs"
+                  : "text-[var(--app-text-muted)] hover:text-[var(--app-text)]"
+              }`}
+            >
+              <Database className="h-3.5 w-3.5" />
+              Loaded Data
+            </button>
+          </div>
         </div>
       </div>
 
@@ -419,6 +512,35 @@ export const EmployeesPage: React.FC = () => {
           </tbody>
         </table>
         </div>
+        {searchMode === "api" && (
+          <div className="px-4 py-2.5 border-t border-[var(--app-border)] bg-[var(--app-surface-2)]/50 flex items-center justify-between text-xs text-[var(--app-text-muted)]">
+            <span>
+              Showing {filtered.length} of {totalCount} records · Page {page} of {totalPages}
+            </span>
+            <div className="flex items-center gap-1.5">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={page <= 1 || loading}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                className="h-7 px-2.5 text-xs"
+              >
+                <ChevronLeft className="h-3.5 w-3.5 mr-1" /> Prev
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={page >= totalPages || loading}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                className="h-7 px-2.5 text-xs"
+              >
+                Next <ChevronRight className="h-3.5 w-3.5 ml-1" />
+              </Button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Mobile Cards View */}
