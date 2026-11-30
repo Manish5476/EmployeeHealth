@@ -148,17 +148,17 @@ export const SuperAdminPage: React.FC = () => {
 
   const fetchChangeRequests = async (empList: EmployeeAccountRow[]) => {
     try {
-      let q = supabase
+      const { data, error } = await supabase
         .from("profile_change_requests")
         .select("*")
         .order("created_at", { ascending: false })
         .limit(50);
 
-      if (organizationId) {
-        q = q.eq("organization_id", organizationId);
+      if (error) {
+        console.error("Failed to fetch profile change requests:", error);
+        setStatusMessage({ type: "error", text: `Change requests error: ${error.message}` });
+        return;
       }
-
-      const { data } = await q;
       if (!data) return;
 
       const empById = new Map(empList.map((e) => [e.id, e]));
@@ -173,8 +173,8 @@ export const SuperAdminPage: React.FC = () => {
           } as ChangeRequestRow;
         }),
       );
-    } catch {
-      // Ignore if table not migrated yet
+    } catch (err) {
+      console.error("Change requests fetch exception:", err);
     }
   };
 
