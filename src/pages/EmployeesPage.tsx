@@ -751,14 +751,14 @@ export const EmployeesPage: React.FC = () => {
       {/* Excel / CSV Import Modal */}
       {showCsvModal && (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-[var(--app-surface)] rounded-2xl max-w-2xl w-full p-6 shadow-2xl border border-[var(--app-border)] space-y-4">
-            <div className="flex items-start justify-between gap-3">
+          <div className="bg-[var(--app-surface)] rounded-2xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl border border-[var(--app-border)] space-y-4 max-h-[90vh] overflow-y-auto themed-scrollbar">
+            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
               <div>
                 <h2 className="font-display text-lg font-bold text-[var(--app-text)] flex items-center gap-2">
-                  <FileSpreadsheet className="h-5 w-5 text-[var(--app-accent)]" />
-                  Bulk Excel (.xlsx) &amp; CSV Import
+                  <FileSpreadsheet className="h-5 w-5 text-[var(--app-accent)] shrink-0" />
+                  <span>Bulk Excel (.xlsx) &amp; CSV Import</span>
                 </h2>
-                <p className="text-xs text-[var(--app-text-muted)] mt-0.5">
+                <p className="text-xs text-[var(--app-text-muted)] mt-1">
                   Upload an Excel Workbook (`.xlsx`) or `.csv` file. Columns auto-map to the Family
                   schema (`full_name`, `email`, `employee_id`, `department`, `designation`,
                   `phone`, `location`).
@@ -769,7 +769,7 @@ export const EmployeesPage: React.FC = () => {
                 variant="outline"
                 size="sm"
                 onClick={downloadEmployeeImportTemplate}
-                className="text-xs h-8 px-3 rounded-lg shrink-0 flex items-center gap-1.5"
+                className="text-xs h-8 px-3 rounded-lg shrink-0 flex items-center justify-center gap-1.5 w-full sm:w-auto"
               >
                 <Download className="h-3.5 w-3.5" /> .xlsx Template
               </Button>

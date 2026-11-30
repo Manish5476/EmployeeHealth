@@ -847,7 +847,7 @@ export const EmployeeDetailPage: React.FC = () => {
       </div>
 
       {/* Segmented Pill Tabs */}
-      <div className="inline-flex max-w-full overflow-x-auto scrollbar-none gap-1 p-1 rounded-2xl bg-[var(--app-surface-2)] border border-[var(--app-border)]">
+      <div className="grid grid-cols-2 sm:inline-flex sm:w-auto gap-1 p-1 rounded-2xl bg-[var(--app-surface-2)] border border-[var(--app-border)]">
         <button
           onClick={() => setActiveTab("profile")}
           className={`px-3.5 py-2 text-xs rounded-xl whitespace-nowrap flex items-center gap-2 transition-all cursor-pointer ${
@@ -1294,13 +1294,13 @@ export const EmployeeDetailPage: React.FC = () => {
 
       {/* Tab 3: Family Dependents */}
       {activeTab === "family" && (
-        <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-2xs space-y-6">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+        <div className="bg-[var(--app-surface)] rounded-2xl border border-[var(--app-border)] p-4 sm:p-6 shadow-2xs space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[var(--app-border)] pb-4">
             <div>
-              <h3 className="text-base font-semibold text-slate-900">
-                Family Members & Dependents
+              <h3 className="text-base font-semibold text-[var(--app-text)]">
+                Family Members &amp; Dependents
               </h3>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-xs text-[var(--app-text-muted)] mt-0.5">
                 Registered family beneficiaries covered under employee emergency and health
                 policies.
               </p>
@@ -1308,7 +1308,7 @@ export const EmployeeDetailPage: React.FC = () => {
             {canEditAny && (
               <Button
                 onClick={openAddFamilyModal}
-                className="bg-blue-600 hover:bg-blue-700 text-white min-h-[38px] flex items-center gap-1.5 font-medium text-xs rounded-lg shadow-xs"
+                className="bg-[var(--app-accent)] hover:bg-[var(--app-accent-hover)] text-white min-h-[38px] flex items-center justify-center gap-1.5 font-medium text-xs rounded-xl shadow-xs w-full sm:w-auto shrink-0"
               >
                 <Plus className="h-4 w-4" /> Add Family Dependent
               </Button>
