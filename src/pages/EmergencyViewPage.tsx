@@ -50,6 +50,7 @@ interface EmergencyPayload {
     medical_notes?: string;
     card_number?: string;
     valid_until?: string;
+    photo_url?: string | null;
   }>;
   visibility?: {
     blood_group?: boolean;
@@ -244,6 +245,7 @@ export const EmergencyViewPage: React.FC = () => {
           `${employee?.employee_id || token}-${suffix}`,
         medicalNotes: dbMatchedFamily.medical_notes || null,
         phone: dbMatchedFamily.phone || null,
+        photoUrl: dbMatchedFamily.photo_url || null,
       }
     : localFamilyMember
       ? {
@@ -253,8 +255,11 @@ export const EmergencyViewPage: React.FC = () => {
           dependentCode: localFamilyMember.dependentCode,
           medicalNotes: localFamilyMember.medicalNotes,
           phone: localFamilyMember.emergencyContact,
+          photoUrl: localFamilyMember.photoDataUrl || null,
         }
       : null;
+
+  const activePhotoUrl = resolvedDependent ? resolvedDependent.photoUrl : employee?.photo_url || null;
 
   const bloodGroup = resolvedDependent?.bloodGroup || medical?.blood_group || "Unknown";
   const allergies = medical?.allergies || [];
@@ -295,6 +300,15 @@ export const EmergencyViewPage: React.FC = () => {
       <div className="max-w-xl w-full px-4 pt-6 space-y-6">
         {/* Prominent Blood Group & Primary Patient Identity */}
         <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl flex flex-col sm:flex-row items-center gap-6 text-center sm:text-left">
+          {activePhotoUrl && (
+            <div className="flex-shrink-0 w-24 h-28 sm:w-28 sm:h-32 rounded-2xl overflow-hidden border-2 border-teal-500/50 shadow-xl bg-slate-800">
+              <img
+                src={activePhotoUrl}
+                alt={resolvedDependent?.fullName || employee?.full_name || "Patient"}
+                className="w-full h-full object-cover"
+              />
+            </div>
+          )}
           {/* Giant Blood Group Badge */}
           {data.visibility?.blood_group !== false && (
             <div className="flex-shrink-0 flex flex-col items-center justify-center bg-rose-600 text-white rounded-2xl w-28 h-28 sm:w-32 sm:h-32 shadow-xl border-4 border-rose-500">

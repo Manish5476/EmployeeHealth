@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   AlertTriangle,
+  Camera,
   ExternalLink,
   HeartPulse,
   Loader2,
@@ -14,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { uploadProfilePhotoToSupabase } from "@/lib/image-upload";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 
@@ -33,6 +35,7 @@ export interface DrawerEmployeeSummary {
   blood_group?: string | null;
   address?: string | null;
   location?: string | null;
+  photo_url?: string | null;
 }
 
 interface EmployeeQuickDrawerProps {
@@ -70,6 +73,8 @@ export const EmployeeQuickDrawer: React.FC<EmployeeQuickDrawerProps> = ({
   const [tab, setTab] = useState<"profile" | "clinical">("profile");
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const photoInputRef = useRef<HTMLInputElement | null>(null);
   const [notice, setNotice] = useState<{ text: string; kind: "success" | "error" } | null>(null);
 
   const [emp, setEmp] = useState<DrawerEmployeeSummary | null>(null);
@@ -255,9 +260,65 @@ export const EmployeeQuickDrawer: React.FC<EmployeeQuickDrawerProps> = ({
         {/* Top Header */}
         <div className="px-5 py-4 border-b border-[var(--app-border)] flex items-start justify-between gap-3 bg-[var(--app-surface)]">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="h-11 w-11 rounded-xl bg-[var(--app-accent-soft)] text-[var(--app-accent-text)] font-bold text-sm flex items-center justify-center shrink-0 border border-[var(--app-accent)]/25">
-              {emp ? getInitials(emp.full_name) : "..."}
-            </div>
+            <button
+              type="button"
+              disabled={!emp || uploadingPhoto}
+              onClick={() => photoInputRef.current?.click()}
+              title="Upload compressed profile photo"
+              className="group relative h-11 w-11 rounded-xl overflow-hidden bg-[var(--app-accent-soft)] text-[var(--app-accent-text)] font-bold text-sm flex items-center justify-center shrink-0 border border-[var(--app-accent)]/25 cursor-pointer"
+            >
+              {emp?.photo_url ? (
+                <img src={emp.photo_url} alt={emp.full_name} className="h-full w-full object-cover" />
+              ) : (
+                <span>{emp ? getInitials(emp.full_name) : "..."}</span>
+              )}
+              <span className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white">
+                {uploadingPhoto ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Camera className="h-4 w-4" />
+                )}
+              </span>
+            </button>
+            <input
+              ref={photoInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (!file || !emp) return;
+                setUploadingPhoto(true);
+                setNotice(null);
+                try {
+                  const { url, storedInSupabase } = await uploadProfilePhotoToSupabase(
+                    file,
+                    "employees",
+                    emp.id,
+                  );
+                  if (storedInSupabase) {
+                    const { error: upErr } = await supabase
+                      .from("employees")
+                      .update({ photo_url: url, updated_at: new Date().toISOString() })
+                      .eq("id", emp.id);
+                    if (upErr) throw upErr;
+                  }
+                  setEmp((prev) => (prev ? { ...prev, photo_url: url } : prev));
+                  setNotice({
+                    text: storedInSupabase
+                      ? "Profile photo compressed & saved to Supabase."
+                      : "Profile photo compressed (run photo migration for cloud storage).",
+                    kind: "success",
+                  });
+                  onSaved();
+                } catch (err) {
+                  setNotice({ text: (err as Error).message, kind: "error" });
+                } finally {
+                  setUploadingPhoto(false);
+                }
+              }}
+            />
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <h2 className="text-base font-bold text-[var(--app-text)] truncate">

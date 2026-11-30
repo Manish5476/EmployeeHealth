@@ -31,6 +31,7 @@ import "@/styles/id-card-studio.css";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
 import { SimpleZipBuilder } from "@/lib/zip-builder";
+import { uploadProfilePhotoToSupabase } from "@/lib/image-upload";
 import { FamilyMemberCardModal } from "@/components/FamilyMemberCardModal";
 import {
   type FamilyMemberCardItem,
@@ -282,9 +283,7 @@ export const IdCardStudioPage: React.FC = () => {
           try {
             const { data: fmData } = await supabase
               .from("family_members")
-              .select(
-                "id, employee_id, full_name, relation, blood_group, date_of_birth, phone, dependent_code, medical_notes, card_number, valid_until",
-              )
+              .select("*")
               .in("employee_id", empIds)
               .is("deleted_at", null)
               .order("created_at", { ascending: true });
@@ -326,7 +325,7 @@ export const IdCardStudioPage: React.FC = () => {
                     parentEmp?.emergency_phone ||
                     parentEmp?.phone ||
                     "1800-123-456",
-                  photoDataUrl: null,
+                  photoDataUrl: (row.photo_url as string | null) || null,
                 };
               });
             }
@@ -664,23 +663,66 @@ export const IdCardStudioPage: React.FC = () => {
     showToast(`Removed dependent card for ${deletedName}`, "info");
   };
 
-  // Photo Upload Handler
-  const handlePhotoUploadChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  // Photo Upload Handler (Compresses client-side & uploads to Supabase Storage)
+  const handlePhotoUploadChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      const dataUrl = typeof ev.target?.result === "string" ? ev.target.result : null;
-      if (!dataUrl) return;
-      if (isFamilyMode && activeFamily) {
-        updateActiveFamilyField("photoDataUrl", dataUrl);
-      } else if (activeEmployee) {
-        updateActiveEmployeeField("photo_url", dataUrl);
-      }
-      showToast("Portrait photo updated on card", "success");
-    };
-    reader.readAsDataURL(file);
     e.target.value = "";
+    if (!file) return;
+
+    showToast("Compressing & uploading portrait photo...", "info");
+    try {
+      if (isFamilyMode && activeFamily) {
+        const { url, storedInSupabase } = await uploadProfilePhotoToSupabase(
+          file,
+          "family",
+          activeFamily.dependentCode || activeFamily.id,
+        );
+        updateActiveFamilyField("photoDataUrl", url);
+        if (storedInSupabase) {
+          void supabase.rpc("upsert_studio_family_dependent", {
+            _employee_id: activeFamily.parentId,
+            _dependent_code: activeFamily.dependentCode,
+            _full_name: activeFamily.fullName,
+            _relation: activeFamily.relation.toLowerCase(),
+            _blood_group: activeFamily.bloodGroup,
+            _date_of_birth: activeFamily.dateOfBirth || null,
+            _medical_notes: activeFamily.medicalNotes || null,
+            _phone: activeFamily.emergencyContact || null,
+            _card_number: activeFamily.cardNumber || null,
+            _valid_until: activeFamily.validUntil || null,
+            _photo_url: url,
+          });
+        }
+        showToast(
+          storedInSupabase
+            ? "Portrait compressed & saved to Supabase"
+            : "Portrait compressed & applied locally",
+          "success",
+        );
+      } else if (activeEmployee) {
+        const { url, storedInSupabase } = await uploadProfilePhotoToSupabase(
+          file,
+          "employees",
+          activeEmployee.id,
+        );
+        updateActiveEmployeeField("photo_url", url);
+        if (storedInSupabase) {
+          const { error: dbErr } = await supabase
+            .from("employees")
+            .update({ photo_url: url, updated_at: new Date().toISOString() })
+            .eq("id", activeEmployee.id);
+          if (dbErr) console.warn("Failed to update employees.photo_url:", dbErr.message);
+        }
+        showToast(
+          storedInSupabase
+            ? "Portrait compressed & saved to Supabase"
+            : "Portrait compressed & applied locally",
+          "success",
+        );
+      }
+    } catch (err) {
+      showToast(`Photo upload failed: ${(err as Error).message}`, "error");
+    }
   };
 
   // Single PNG Export
