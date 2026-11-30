@@ -494,6 +494,16 @@ export const EmergencyViewPage: React.FC = () => {
         </div>
         )}
 
+        {/* Public Empanelled Hospitals Directory Link */}
+        <div className="pt-1">
+          <a
+            href="#/hospital"
+            className="w-full py-3 px-4 rounded-2xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-teal-300 font-semibold text-sm flex items-center justify-center gap-2 transition-colors"
+          >
+            View Empanelled Hospitals &amp; Govt Schemes →
+          </a>
+        </div>
+
         {/* Scan Verification Notice */}
         <div className="text-center text-xs text-slate-500 pt-4 pb-8 space-y-1">
           <p>

@@ -108,10 +108,10 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
       roles: ["super_admin", "admin", "org_admin"],
     },
     {
-      label: "Hospital Queue",
+      label: "Hospitals",
       href: "/hospital",
       icon: Stethoscope,
-      roles: ["super_admin", "admin", "org_admin"],
+      roles: ["super_admin", "admin", "org_admin", "hr", "employee", "hospital_viewer"],
     },
     {
       label: "Audit Logs",
