@@ -48,6 +48,11 @@ export interface EmployeeOption {
   card_number?: string;
   valid_until?: string;
   active_token?: string;
+  phone?: string | null;
+  office_phone?: string | null;
+  emergency_phone?: string | null;
+  date_of_birth?: string | null;
+  address?: string | null;
 }
 
 export const IdCardStudioPage: React.FC = () => {
@@ -102,7 +107,7 @@ export const IdCardStudioPage: React.FC = () => {
       try {
         let query = supabase
           .from("employees")
-          .select("id, full_name, employee_id, department, designation, user_id, organization_id")
+          .select("*")
           .eq("is_active", true)
           .is("deleted_at", null)
           .order("full_name");
@@ -137,7 +142,7 @@ export const IdCardStudioPage: React.FC = () => {
           const mapped: EmployeeOption[] = data.map((e) => ({
             ...e,
             blood_group:
-              bloodByEmpId.get(e.id) || (e.user_id && bloodByUserId.get(e.user_id)) || "O+",
+              bloodByEmpId.get(e.id) || (e.user_id && bloodByUserId.get(e.user_id)) || e.blood_group || "O+",
             card_number: `CR80-${e.employee_id || "NEW"}`,
             valid_until: "2028-12-31",
           }));
@@ -1398,7 +1403,15 @@ export const IdCardStudioPage: React.FC = () => {
                             </p>
                             <p className="text-[10px] font-mono opacity-70 truncate">
                               ID: {selectedEmp?.employee_id || "EMP-0000"}
+                              {selectedEmp?.date_of_birth ? ` · DOB: ${selectedEmp.date_of_birth}` : ""}
                             </p>
+                            {(selectedEmp?.phone || selectedEmp?.office_phone) && (
+                              <p className="text-[9.5px] font-mono opacity-75 truncate">
+                                {selectedEmp.phone ? `Mob: ${selectedEmp.phone}` : ""}
+                                {selectedEmp.phone && selectedEmp.office_phone ? " · " : ""}
+                                {selectedEmp.office_phone ? `Off: ${selectedEmp.office_phone}` : ""}
+                              </p>
+                            )}
                           </div>
                         </div>
 
@@ -1432,36 +1445,69 @@ export const IdCardStudioPage: React.FC = () => {
                         </div>
 
                         {/* QR Code and Medical Scan Notice */}
-                        <div className="flex items-center gap-3 sm:gap-4 my-auto">
-                          {/* High Resolution QR Code */}
-                          <div className="bg-white p-1.5 rounded-xl shadow-md flex-shrink-0 flex items-center justify-center border border-slate-200">
-                            <QRCodeSVG
-                              value={activeQrTargetUrl}
-                              size={88}
-                              level="Q"
-                              includeMargin={false}
-                            />
+                        <div className="flex items-center gap-3.5 sm:gap-4 my-auto">
+                          {/* Modern Scanner-Framed QR Code */}
+                          <div className="relative flex-shrink-0 p-1.5">
+                            {/* Corner Viewfinder Brackets */}
+                            <span className="pointer-events-none absolute top-0 left-0 h-3.5 w-3.5 border-t-2 border-l-2 border-cyan-400 rounded-tl-md" />
+                            <span className="pointer-events-none absolute top-0 right-0 h-3.5 w-3.5 border-t-2 border-r-2 border-cyan-400 rounded-tr-md" />
+                            <span className="pointer-events-none absolute bottom-0 left-0 h-3.5 w-3.5 border-b-2 border-l-2 border-cyan-400 rounded-bl-md" />
+                            <span className="pointer-events-none absolute bottom-0 right-0 h-3.5 w-3.5 border-b-2 border-r-2 border-cyan-400 rounded-br-md" />
+
+                            <div className="bg-white p-2 rounded-2xl shadow-lg flex flex-col items-center justify-center ring-1 ring-white/20">
+                              <QRCodeSVG
+                                value={activeQrTargetUrl}
+                                size={82}
+                                level="Q"
+                                fgColor="#0f172a"
+                                bgColor="#ffffff"
+                                includeMargin={false}
+                              />
+                              <span className="mt-1 px-1.5 py-0.5 rounded-full bg-slate-900 text-cyan-300 text-[7px] font-bold tracking-[0.14em] uppercase leading-none">
+                                SCAN FOR EMERGENCY
+                              </span>
+                            </div>
                           </div>
 
-                          <div className="space-y-1 text-xs">
-                            <div className="flex items-center gap-1.5 text-rose-500 font-bold uppercase tracking-wider text-[11px]">
-                              <HeartPulse className="h-3.5 w-3.5" />
-                              <span>Emergency Medical Dossier</span>
+                          <div className="space-y-1 text-xs min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5 text-rose-400 font-bold uppercase tracking-wider text-[10px]">
+                              <HeartPulse className="h-3.5 w-3.5 flex-shrink-0" />
+                              <span className="truncate">Emergency Medical Dossier</span>
                             </div>
-                            <p className="text-[10px] opacity-80 leading-snug">
-                              Scan with any smartphone camera for acute blood type, emergency
-                              contacts & critical alerts.
+                            <p className="text-[9.5px] opacity-80 leading-snug">
+                              Scan with any smartphone camera for acute blood type, allergies &amp; emergency alerts.
                             </p>
-                            <p className="text-[10px] font-mono text-blue-400 font-semibold pt-0.5">
-                              Helpline: 1800-123-456 (24/7)
-                            </p>
+                            <div className="grid grid-cols-1 gap-0.5 pt-0.5 text-[9.5px] font-mono">
+                              {selectedEmp.emergency_phone && (
+                                <p className="text-rose-300 font-semibold truncate">
+                                  SOS: {selectedEmp.emergency_phone}
+                                </p>
+                              )}
+                              {selectedEmp.office_phone && (
+                                <p className="text-cyan-300 font-semibold truncate">
+                                  Office: {selectedEmp.office_phone}
+                                </p>
+                              )}
+                              {!selectedEmp.office_phone && (
+                                <p className="text-blue-400 font-semibold truncate">
+                                  Helpline: 1800-123-456 (24/7)
+                                </p>
+                              )}
+                              {selectedEmp.address && (
+                                <p className="text-[8.5px] opacity-70 truncate font-sans">
+                                  {selectedEmp.address}
+                                </p>
+                              )}
+                            </div>
                           </div>
                         </div>
 
                         {/* Back Footer */}
-                        <div className="pt-2 border-t border-slate-800 flex items-center justify-between text-[9px] opacity-70">
-                          <span>If found, return to HR Operations</span>
-                          <span className="font-mono">DPDP Act 2023 · Fragment Protected</span>
+                        <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between text-[9px] opacity-75">
+                          <span className="truncate">
+                            {selectedEmp.phone ? `Mob: ${selectedEmp.phone}` : "If found, return to HR Operations"}
+                          </span>
+                          <span className="font-mono flex-shrink-0 ml-2">DPDP Act 2023 · Verified</span>
                         </div>
                       </div>
                     </div>
@@ -1610,9 +1656,17 @@ export const IdCardStudioPage: React.FC = () => {
                           <p className="text-xs text-blue-300 truncate">
                             {selectedEmp?.designation} · {selectedEmp?.department}
                           </p>
-                          <p className="text-[10px] font-mono opacity-75">
+                          <p className="text-[10px] font-mono opacity-75 truncate">
                             ID: {selectedEmp?.employee_id}
+                            {selectedEmp?.date_of_birth ? ` · DOB: ${selectedEmp.date_of_birth}` : ""}
                           </p>
+                          {(selectedEmp?.phone || selectedEmp?.office_phone) && (
+                            <p className="text-[9px] font-mono opacity-75 truncate">
+                              {selectedEmp.phone ? `Mob: ${selectedEmp.phone}` : ""}
+                              {selectedEmp.phone && selectedEmp.office_phone ? " · " : ""}
+                              {selectedEmp.office_phone ? `Off: ${selectedEmp.office_phone}` : ""}
+                            </p>
+                          )}
                         </div>
                       </div>
                       <div className="pt-2 border-t border-current/10 flex justify-between text-[10px] font-mono opacity-75">
@@ -1642,19 +1696,37 @@ export const IdCardStudioPage: React.FC = () => {
                         <span className="text-[9px] font-mono opacity-75">DPDP 2023</span>
                       </div>
                       <div className="flex items-center gap-3.5 my-auto">
-                        <div className="bg-white p-1.5 rounded-lg shrink-0 shadow-xs">
-                          <QRCodeSVG value={activeQrTargetUrl} size={74} level="Q" />
+                        <div className="relative shrink-0 p-1">
+                          <span className="pointer-events-none absolute top-0 left-0 h-3 w-3 border-t-2 border-l-2 border-cyan-400 rounded-tl-md" />
+                          <span className="pointer-events-none absolute top-0 right-0 h-3 w-3 border-t-2 border-r-2 border-cyan-400 rounded-tr-md" />
+                          <span className="pointer-events-none absolute bottom-0 left-0 h-3 w-3 border-b-2 border-l-2 border-cyan-400 rounded-bl-md" />
+                          <span className="pointer-events-none absolute bottom-0 right-0 h-3 w-3 border-b-2 border-r-2 border-cyan-400 rounded-br-md" />
+                          <div className="bg-white p-1.5 rounded-xl flex flex-col items-center justify-center shadow-md">
+                            <QRCodeSVG value={activeQrTargetUrl} size={68} level="Q" fgColor="#0f172a" bgColor="#ffffff" />
+                            <span className="mt-1 px-1.5 py-0.5 rounded-full bg-slate-900 text-cyan-300 text-[6.5px] font-bold tracking-[0.12em] uppercase leading-none">
+                              SCAN FOR EMERGENCY
+                            </span>
+                          </div>
                         </div>
-                        <div className="text-[10px] space-y-1 min-w-0">
+                        <div className="text-[10px] space-y-0.5 min-w-0 flex-1">
                           <p className="font-bold text-xs truncate">{selectedEmp?.full_name}</p>
-                          <p className="opacity-85 leading-snug">
+                          <p className="opacity-85 leading-snug text-[9.5px]">
                             Scan with phone camera for acute emergency health dossier.
                           </p>
-                          <p className="text-blue-400 font-mono">Helpline: 1800-123-456</p>
+                          {selectedEmp?.emergency_phone && (
+                            <p className="text-rose-300 font-mono text-[9.5px] truncate">
+                              SOS: {selectedEmp.emergency_phone}
+                            </p>
+                          )}
+                          <p className="text-cyan-300 font-mono text-[9.5px] truncate">
+                            {selectedEmp?.office_phone ? `Office: ${selectedEmp.office_phone}` : "Helpline: 1800-123-456"}
+                          </p>
                         </div>
                       </div>
                       <div className="pt-1.5 border-t border-current/10 flex justify-between text-[9px] font-mono opacity-75">
-                        <span>Return to Family Portal</span>
+                        <span className="truncate">
+                          {selectedEmp?.address || "Return to Family Portal"}
+                        </span>
                         <span>{selectedEmp?.employee_id}</span>
                       </div>
                     </div>

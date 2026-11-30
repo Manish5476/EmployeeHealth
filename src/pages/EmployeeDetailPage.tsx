@@ -33,6 +33,11 @@ interface EmployeeDetailRecord {
   designation: string;
   email: string;
   phone?: string | null;
+  office_phone?: string | null;
+  emergency_phone?: string | null;
+  blood_group?: string | null;
+  date_of_birth?: string | null;
+  address?: string | null;
   location?: string | null;
   user_id: string | null;
   organization_id: string;
@@ -178,6 +183,11 @@ export const EmployeeDetailPage: React.FC = () => {
   const [showEditProfileModal, setShowEditProfileModal] = useState(false);
   const [editFullName, setEditFullName] = useState("");
   const [editPhone, setEditPhone] = useState("");
+  const [editOfficePhone, setEditOfficePhone] = useState("");
+  const [editEmergencyPhone, setEditEmergencyPhone] = useState("");
+  const [editBloodGroup, setEditBloodGroup] = useState("O+");
+  const [editDob, setEditDob] = useState("");
+  const [editAddress, setEditAddress] = useState("");
   const [editDept, setEditDept] = useState("");
   const [editDesig, setEditDesig] = useState("");
   const [editLocation, setEditLocation] = useState("");
@@ -683,6 +693,11 @@ export const EmployeeDetailPage: React.FC = () => {
     if (!employee) return;
     setEditFullName(employee.full_name || "");
     setEditPhone(employee.phone || "");
+    setEditOfficePhone(employee.office_phone || "");
+    setEditEmergencyPhone(employee.emergency_phone || "");
+    setEditBloodGroup(employee.blood_group || healthData.profile?.blood_group || "O+");
+    setEditDob(employee.date_of_birth || "");
+    setEditAddress(employee.address || "");
     setEditDept(employee.department || "");
     setEditDesig(employee.designation || "");
     setEditLocation(employee.location || "");
@@ -697,39 +712,49 @@ export const EmployeeDetailPage: React.FC = () => {
     const isAdminUser = role === "admin" || role === "org_admin" || role === "super_admin";
     setSavingItem(true);
     try {
+      const updatedFields = {
+        full_name: editFullName.trim(),
+        phone: editPhone.trim() || null,
+        office_phone: editOfficePhone.trim() || null,
+        emergency_phone: editEmergencyPhone.trim() || null,
+        blood_group: editBloodGroup || null,
+        date_of_birth: editDob || null,
+        address: editAddress.trim() || null,
+        department: editDept.trim(),
+        designation: editDesig.trim(),
+        location: editLocation.trim() || null,
+      };
+
       if (isAdminUser) {
-        const { error } = await supabase
+        let { error } = await supabase
           .from("employees")
           .update({
-            full_name: editFullName.trim(),
-            phone: editPhone.trim() || null,
-            department: editDept.trim(),
-            designation: editDesig.trim(),
-            location: editLocation.trim() || null,
+            ...updatedFields,
             updated_at: new Date().toISOString(),
           })
           .eq("id", employee.id);
 
+        if (error && error.message.includes("column")) {
+          ({ error } = await supabase
+            .from("employees")
+            .update({
+              full_name: updatedFields.full_name,
+              phone: updatedFields.phone,
+              department: updatedFields.department,
+              designation: updatedFields.designation,
+              location: updatedFields.location,
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", employee.id));
+        }
+
         if (error) throw error;
-        setEmployee({
-          ...employee,
-          full_name: editFullName.trim(),
-          phone: editPhone.trim() || null,
-          department: editDept.trim(),
-          designation: editDesig.trim(),
-          location: editLocation.trim() || null,
-        });
+        setEmployee({ ...employee, ...updatedFields });
         setFeedbackMessage("✅ Profile details updated.");
       } else {
         const { error: rpcErr } = await supabase.rpc("submit_profile_change_request", {
           _employee_id: employee.id,
-          _proposed_changes: {
-            full_name: editFullName.trim(),
-            phone: editPhone.trim() || null,
-            department: editDept.trim(),
-            designation: editDesig.trim(),
-            location: editLocation.trim() || null,
-          },
+          _proposed_changes: updatedFields,
           _reason: editReason.trim() || null,
         });
         if (rpcErr) throw rpcErr;
@@ -910,10 +935,42 @@ export const EmployeeDetailPage: React.FC = () => {
               </div>
               <div>
                 <span className="text-[var(--app-text-muted)] text-xs font-semibold block">
-                  Phone Number
+                  Mobile Number
                 </span>
                 <span className="font-mono text-[var(--app-text)]">
                   {employee.phone || "Not provided"}
+                </span>
+              </div>
+              <div>
+                <span className="text-[var(--app-text-muted)] text-xs font-semibold block">
+                  Emergency Mobile Number
+                </span>
+                <span className="font-mono text-[var(--app-text)]">
+                  {employee.emergency_phone || "Not provided"}
+                </span>
+              </div>
+              <div>
+                <span className="text-[var(--app-text-muted)] text-xs font-semibold block">
+                  Office Phone Number
+                </span>
+                <span className="font-mono text-[var(--app-text)]">
+                  {employee.office_phone || "Not provided"}
+                </span>
+              </div>
+              <div>
+                <span className="text-[var(--app-text-muted)] text-xs font-semibold block">
+                  Date of Birth
+                </span>
+                <span className="font-mono text-[var(--app-text)]">
+                  {employee.date_of_birth || "Not provided"}
+                </span>
+              </div>
+              <div>
+                <span className="text-[var(--app-text-muted)] text-xs font-semibold block">
+                  Blood Group
+                </span>
+                <span className="font-bold text-rose-600">
+                  {employee.blood_group || healthData.profile?.blood_group || "O+"}
                 </span>
               </div>
               <div>
@@ -930,10 +987,10 @@ export const EmployeeDetailPage: React.FC = () => {
               </div>
               <div>
                 <span className="text-[var(--app-text-muted)] text-xs font-semibold block">
-                  Location
+                  Address
                 </span>
                 <span className="font-semibold text-[var(--app-text)]">
-                  {employee.location || "Not specified"}
+                  {employee.address || employee.location || "Not specified"}
                 </span>
               </div>
               <div>
@@ -1860,13 +1917,69 @@ export const EmployeeDetailPage: React.FC = () => {
                 />
               </div>
 
-              <div>
-                <label className="font-bold text-[var(--app-text)] block mb-1">Phone Number</label>
-                <Input
-                  value={editPhone}
-                  onChange={(e) => setEditPhone(e.target.value)}
-                  placeholder="+91 98765 43210"
-                />
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold text-[var(--app-text)] block mb-1">
+                    Mobile Number
+                  </label>
+                  <Input
+                    value={editPhone}
+                    onChange={(e) => setEditPhone(e.target.value)}
+                    placeholder="+91 98765 43210"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-[var(--app-text)] block mb-1">
+                    Emergency Mobile
+                  </label>
+                  <Input
+                    value={editEmergencyPhone}
+                    onChange={(e) => setEditEmergencyPhone(e.target.value)}
+                    placeholder="+91 98765 00001"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="font-bold text-[var(--app-text)] block mb-1">
+                    Office Phone
+                  </label>
+                  <Input
+                    value={editOfficePhone}
+                    onChange={(e) => setEditOfficePhone(e.target.value)}
+                    placeholder="022-40001234"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-[var(--app-text)] block mb-1">
+                    Date of Birth
+                  </label>
+                  <Input
+                    type="date"
+                    value={editDob}
+                    onChange={(e) => setEditDob(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-[var(--app-text)] block mb-1">
+                    Blood Group
+                  </label>
+                  <select
+                    value={editBloodGroup}
+                    onChange={(e) => setEditBloodGroup(e.target.value)}
+                    className="w-full h-10 px-2 border border-[var(--app-border)] bg-[var(--app-surface)] rounded-md"
+                  >
+                    <option value="O+">O+</option>
+                    <option value="O-">O-</option>
+                    <option value="A+">A+</option>
+                    <option value="A-">A-</option>
+                    <option value="B+">B+</option>
+                    <option value="B-">B-</option>
+                    <option value="AB+">AB+</option>
+                    <option value="AB-">AB-</option>
+                  </select>
+                </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -1881,13 +1994,11 @@ export const EmployeeDetailPage: React.FC = () => {
               </div>
 
               <div>
-                <label className="font-bold text-[var(--app-text)] block mb-1">
-                  Work / Home Location
-                </label>
+                <label className="font-bold text-[var(--app-text)] block mb-1">Address</label>
                 <Input
-                  value={editLocation}
-                  onChange={(e) => setEditLocation(e.target.value)}
-                  placeholder="City / Campus"
+                  value={editAddress}
+                  onChange={(e) => setEditAddress(e.target.value)}
+                  placeholder="Full residential address"
                 />
               </div>
 

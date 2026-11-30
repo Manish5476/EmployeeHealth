@@ -10,7 +10,12 @@ export interface ParsedEmployeeImportRow {
   employee_id: string;
   department: string;
   designation: string;
+  date_of_birth: string | null;
+  address: string | null;
   phone: string | null;
+  emergency_phone: string | null;
+  blood_group: string | null;
+  office_phone: string | null;
   location: string | null;
 }
 
@@ -20,9 +25,33 @@ const HEADER_ALIASES: Record<keyof ParsedEmployeeImportRow, string[]> = {
   employee_id: ["employee_id", "employeeid", "empid", "empcode", "code", "id", "staffid"],
   department: ["department", "dept", "division", "team"],
   designation: ["designation", "role", "title", "jobtitle", "position"],
-  phone: ["phone", "phonenumber", "mobile", "contact", "contactnumber", "telephone"],
+  date_of_birth: ["date_of_birth", "dateofbirth", "dob", "birthdate", "birthday"],
+  address: ["address", "homeaddress", "residentialaddress", "streetaddress"],
+  phone: ["phone", "phonenumber", "mobile", "mobilenumber", "contact", "contactnumber"],
+  emergency_phone: [
+    "emergency_phone",
+    "emergencyphone",
+    "emergencymobile",
+    "emergencymobilenumber",
+    "emergencycontact",
+    "icephone",
+  ],
+  blood_group: ["blood_group", "bloodgroup", "bloodtype", "blood"],
+  office_phone: ["office_phone", "officephone", "officephonenumber", "workphone", "deskphone"],
   location: ["location", "city", "office", "branch", "site"],
 };
+
+function normalizeDateInput(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+  const dmy = trimmed.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
+  if (dmy) {
+    const [, dd, mm, yyyy] = dmy;
+    return `${yyyy}-${mm.padStart(2, "0")}-${dd.padStart(2, "0")}`;
+  }
+  return null;
+}
 
 function normalizeHeader(raw: string): string {
   return raw.toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -310,7 +339,12 @@ export function convertGridToEmployees(grid: string[][]): {
         getVal("employee_id") || `EMP-${Math.floor(1000 + Math.random() * 9000)}`,
       department: getVal("department") || "General",
       designation: getVal("designation") || "Staff",
+      date_of_birth: normalizeDateInput(getVal("date_of_birth")),
+      address: getVal("address") || null,
       phone: getVal("phone") || null,
+      emergency_phone: getVal("emergency_phone") || null,
+      blood_group: getVal("blood_group") || null,
+      office_phone: getVal("office_phone") || null,
       location: getVal("location") || null,
     });
   }
@@ -360,14 +394,32 @@ function indexToColLetters(idx: number): string {
  */
 export function buildEmployeeImportXlsxBytes(): Uint8Array {
   const rows: string[][] = [
-    ["full_name", "email", "employee_id", "department", "designation", "phone", "location"],
+    [
+      "full_name",
+      "email",
+      "employee_id",
+      "department",
+      "designation",
+      "date_of_birth",
+      "blood_group",
+      "phone",
+      "emergency_phone",
+      "office_phone",
+      "address",
+      "location",
+    ],
     [
       "Dr. Alice Smith",
       "alice@org.in",
       "EMP-101",
       "Cardiology",
       "Senior Doctor",
+      "1990-05-14",
+      "O+",
       "+91 9876543210",
+      "+91 9876500001",
+      "022-40001234",
+      "42 Marine Drive, Mumbai",
       "Mumbai",
     ],
     [
@@ -376,7 +428,12 @@ export function buildEmployeeImportXlsxBytes(): Uint8Array {
       "EMP-102",
       "Operations",
       "Staff Coordinator",
+      "1994-11-20",
+      "B+",
       "+91 9876543211",
+      "+91 9876500002",
+      "011-40005678",
+      "18 Connaught Place, Delhi",
       "Delhi",
     ],
   ];

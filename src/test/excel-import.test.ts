@@ -26,7 +26,12 @@ describe("Excel (.xlsx) & CSV Employee Import", () => {
       employee_id: "EMP-101",
       department: "Cardiology",
       designation: "Doctor",
+      date_of_birth: null,
+      blood_group: null,
       phone: "+91 9876543210",
+      emergency_phone: null,
+      office_phone: null,
+      address: null,
       location: "Mumbai",
     });
     expect(rows[1].email).toBe("bob@org.in");
@@ -101,7 +106,12 @@ describe("Excel (.xlsx) & CSV Employee Import", () => {
       "employee_id",
       "department",
       "designation",
+      "date_of_birth",
+      "blood_group",
       "phone",
+      "emergency_phone",
+      "office_phone",
+      "address",
       "location",
     ]);
     expect(rows).toHaveLength(2);

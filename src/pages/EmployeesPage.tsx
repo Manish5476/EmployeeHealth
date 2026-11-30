@@ -48,6 +48,12 @@ export const EmployeesPage: React.FC = () => {
   const [email, setEmail] = useState("");
   const [department, setDepartment] = useState("");
   const [designation, setDesignation] = useState("");
+  const [dateOfBirth, setDateOfBirth] = useState("");
+  const [bloodGroup, setBloodGroup] = useState("O+");
+  const [phone, setPhone] = useState("");
+  const [emergencyPhone, setEmergencyPhone] = useState("");
+  const [officePhone, setOfficePhone] = useState("");
+  const [address, setAddress] = useState("");
   const [saving, setSaving] = useState(false);
 
   // Excel / CSV content
@@ -99,14 +105,29 @@ export const EmployeesPage: React.FC = () => {
         targetOrgId = orgs?.id;
       }
 
-      const { error } = await supabase.from("employees").insert({
+      const baseRow = {
         organization_id: targetOrgId!,
         full_name: fullName.trim(),
         employee_id: employeeId.trim() || `EMP-${Date.now().toString().slice(-4)}`,
         email: email.trim().toLowerCase(),
         department: department.trim() || "General",
         designation: designation.trim() || "Staff",
-      });
+        phone: phone.trim() || null,
+      };
+
+      const extendedRow = {
+        ...baseRow,
+        date_of_birth: dateOfBirth || null,
+        blood_group: bloodGroup || null,
+        emergency_phone: emergencyPhone.trim() || null,
+        office_phone: officePhone.trim() || null,
+        address: address.trim() || null,
+      };
+
+      let { error } = await supabase.from("employees").insert(extendedRow);
+      if (error && error.message.includes("column")) {
+        ({ error } = await supabase.from("employees").insert(baseRow));
+      }
 
       if (error) throw error;
 
@@ -116,6 +137,12 @@ export const EmployeesPage: React.FC = () => {
       setEmail("");
       setDepartment("");
       setDesignation("");
+      setDateOfBirth("");
+      setBloodGroup("O+");
+      setPhone("");
+      setEmergencyPhone("");
+      setOfficePhone("");
+      setAddress("");
       await fetchEmployees();
     } catch (err: unknown) {
       alert(`Error creating employee: ${(err as Error).message}`);
@@ -191,10 +218,29 @@ export const EmployeesPage: React.FC = () => {
         designation: r.designation,
         phone: r.phone,
         location: r.location,
+        date_of_birth: r.date_of_birth,
+        blood_group: r.blood_group,
+        emergency_phone: r.emergency_phone,
+        office_phone: r.office_phone,
+        address: r.address,
         is_active: true,
       }));
 
-      const { error } = await supabase.from("employees").insert(payload);
+      let { error } = await supabase.from("employees").insert(payload);
+      if (error && error.message.includes("column")) {
+        const basePayload = parsedImportRows.map((r) => ({
+          organization_id: targetOrgId!,
+          full_name: r.full_name,
+          email: r.email,
+          employee_id: r.employee_id,
+          department: r.department,
+          designation: r.designation,
+          phone: r.phone,
+          location: r.location,
+          is_active: true,
+        }));
+        ({ error } = await supabase.from("employees").insert(basePayload));
+      }
       if (error) throw error;
 
       setCsvStatus(`✅ Successfully imported ${payload.length} member records.`);
@@ -382,47 +428,62 @@ export const EmployeesPage: React.FC = () => {
       {/* Add Employee Modal */}
       {showAddModal && (
         <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
-            <h2 className="text-xl font-bold text-slate-900">Add New Employee</h2>
-            <form onSubmit={handleCreateEmployee} className="space-y-3">
-              <div>
-                <label className="text-xs font-semibold text-slate-700">Full Name *</label>
-                <Input
-                  required
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  placeholder="Dr. Jane Doe"
-                />
-              </div>
-              <div>
-                <label className="text-xs font-semibold text-slate-700">Verified Email *</label>
-                <Input
-                  required
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="jane@hospital.org"
-                />
-              </div>
-              <div>
-                <label className="text-xs font-semibold text-slate-700">Employee ID / Code</label>
-                <Input
-                  value={employeeId}
-                  onChange={(e) => setEmployeeId(e.target.value)}
-                  placeholder="EMP-1024"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-2">
+          <div className="bg-[var(--app-surface)] rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-[var(--app-border)] space-y-4 max-h-[90vh] overflow-y-auto themed-scrollbar">
+            <h2 className="font-display text-xl font-bold text-[var(--app-text)]">
+              Add New Member
+            </h2>
+            <form onSubmit={handleCreateEmployee} className="space-y-3 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs font-semibold text-slate-700">Department</label>
+                  <label className="font-semibold text-[var(--app-text)] block mb-1">
+                    Full Name *
+                  </label>
+                  <Input
+                    required
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    placeholder="Dr. Jane Doe"
+                  />
+                </div>
+                <div>
+                  <label className="font-semibold text-[var(--app-text)] block mb-1">
+                    Email Address *
+                  </label>
+                  <Input
+                    required
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="jane@hospital.org"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="font-semibold text-[var(--app-text)] block mb-1">
+                    Employee Code
+                  </label>
+                  <Input
+                    value={employeeId}
+                    onChange={(e) => setEmployeeId(e.target.value)}
+                    placeholder="EMP-1024"
+                  />
+                </div>
+                <div>
+                  <label className="font-semibold text-[var(--app-text)] block mb-1">
+                    Department
+                  </label>
                   <Input
                     value={department}
                     onChange={(e) => setDepartment(e.target.value)}
                     placeholder="Cardiology"
                   />
                 </div>
-                <div>
-                  <label className="text-xs font-semibold text-slate-700">Designation</label>
+                <div className="col-span-2 sm:col-span-1">
+                  <label className="font-semibold text-[var(--app-text)] block mb-1">
+                    Designation
+                  </label>
                   <Input
                     value={designation}
                     onChange={(e) => setDesignation(e.target.value)}
@@ -431,21 +492,95 @@ export const EmployeesPage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="pt-3 flex items-center justify-end gap-2 border-t border-slate-100">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="font-semibold text-[var(--app-text)] block mb-1">
+                    Date of Birth
+                  </label>
+                  <Input
+                    type="date"
+                    value={dateOfBirth}
+                    onChange={(e) => setDateOfBirth(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <label className="font-semibold text-[var(--app-text)] block mb-1">
+                    Blood Group
+                  </label>
+                  <select
+                    value={bloodGroup}
+                    onChange={(e) => setBloodGroup(e.target.value)}
+                    className="w-full h-10 px-2.5 border border-[var(--app-border)] bg-[var(--app-surface)] rounded-md text-xs"
+                  >
+                    <option value="O+">O+</option>
+                    <option value="O-">O-</option>
+                    <option value="A+">A+</option>
+                    <option value="A-">A-</option>
+                    <option value="B+">B+</option>
+                    <option value="B-">B-</option>
+                    <option value="AB+">AB+</option>
+                    <option value="AB-">AB-</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="font-semibold text-[var(--app-text)] block mb-1">
+                    Mobile Number
+                  </label>
+                  <Input
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="+91 98765 43210"
+                  />
+                </div>
+                <div>
+                  <label className="font-semibold text-[var(--app-text)] block mb-1">
+                    Emergency Mobile
+                  </label>
+                  <Input
+                    value={emergencyPhone}
+                    onChange={(e) => setEmergencyPhone(e.target.value)}
+                    placeholder="+91 98765 00001"
+                  />
+                </div>
+                <div>
+                  <label className="font-semibold text-[var(--app-text)] block mb-1">
+                    Office Phone
+                  </label>
+                  <Input
+                    value={officePhone}
+                    onChange={(e) => setOfficePhone(e.target.value)}
+                    placeholder="022-40001234"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="font-semibold text-[var(--app-text)] block mb-1">Address</label>
+                <Input
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                  placeholder="Street, City, State, PIN"
+                />
+              </div>
+
+              <div className="pt-3 flex items-center justify-end gap-2 border-t border-[var(--app-border)]">
                 <Button
                   type="button"
                   variant="outline"
                   onClick={() => setShowAddModal(false)}
-                  className="text-xs h-10 px-4 rounded-lg border-slate-200 text-slate-700 hover:bg-slate-50"
+                  className="text-xs h-10 px-4 rounded-xl"
                 >
                   Cancel
                 </Button>
                 <Button
                   type="submit"
                   disabled={saving}
-                  className="bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs h-10 px-4 rounded-lg shadow-xs"
+                  className="bg-[var(--app-accent)] hover:bg-[var(--app-accent-hover)] text-white font-medium text-xs h-10 px-4 rounded-xl shadow-xs"
                 >
-                  {saving ? "Saving..." : "Create Employee"}
+                  {saving ? "Saving..." : "Create Member"}
                 </Button>
               </div>
             </form>
