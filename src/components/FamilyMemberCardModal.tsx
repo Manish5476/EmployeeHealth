@@ -104,18 +104,18 @@ export const FamilyMemberCardModal: React.FC<FamilyMemberCardModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="w-full max-w-lg rounded-2xl bg-[#111827] border border-white/10 shadow-2xl overflow-hidden text-slate-100">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.08]">
+    <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+      <div className="w-full max-w-lg rounded-2xl bg-[var(--app-surface)] border border-[var(--app-border)] shadow-2xl overflow-hidden text-[var(--app-text)]">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--app-border)]">
           <div className="flex items-center gap-2.5">
-            <div className="h-8 w-8 rounded-xl bg-teal-500/15 border border-teal-500/30 flex items-center justify-center text-teal-400">
+            <div className="h-8 w-8 rounded-xl bg-[var(--app-accent-soft)] flex items-center justify-center text-[var(--app-accent-text)]">
               <HeartPulse className="h-4 w-4" />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-white">
+              <h3 className="text-sm font-bold text-[var(--app-text)]">
                 {editingMember ? "Edit Family Dependent Card" : "Add Family Dependent Card"}
               </h3>
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[11px] text-[var(--app-text-muted)]">
                 Generates linked CR80 dependent badge ({editingMember?.dependentCode || `${parent.employeeId}-F${nextIndex}`})
               </p>
             </div>
@@ -123,7 +123,7 @@ export const FamilyMemberCardModal: React.FC<FamilyMemberCardModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/5 cursor-pointer"
+            className="p-1.5 rounded-lg text-[var(--app-text-muted)] hover:text-[var(--app-text)] hover:bg-[var(--app-surface-2)] cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
@@ -131,13 +131,13 @@ export const FamilyMemberCardModal: React.FC<FamilyMemberCardModalProps> = ({
 
         <form onSubmit={handleSubmit} className="p-5 space-y-4 max-h-[82vh] overflow-y-auto">
           {/* Linked Primary Reference Box */}
-          <div className="rounded-xl bg-teal-500/10 border border-teal-500/25 px-3.5 py-2.5 flex items-center gap-3">
-            <Link2 className="h-4 w-4 text-teal-400 shrink-0" />
+          <div className="rounded-xl bg-[var(--app-accent-soft)] border border-[var(--app-accent)]/25 px-3.5 py-2.5 flex items-center gap-3">
+            <Link2 className="h-4 w-4 text-[var(--app-accent)] shrink-0" />
             <div className="min-w-0 text-xs">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-teal-300 block">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--app-accent-text)] block">
                 Linked Primary Reference (Inherited)
               </span>
-              <span className="font-semibold text-white truncate block">
+              <span className="font-semibold text-[var(--app-text)] truncate block">
                 Primary Holder: {parent.fullName} ({parent.employeeId} · {parent.department})
               </span>
             </div>
@@ -156,24 +156,26 @@ export const FamilyMemberCardModal: React.FC<FamilyMemberCardModalProps> = ({
               handlePhotoFile(e.dataTransfer.files?.[0]);
             }}
             className={`rounded-xl border border-dashed p-3.5 flex items-center gap-4 transition-colors ${
-              dragOver ? "border-teal-400 bg-teal-500/10" : "border-white/15 bg-white/[0.02]"
+              dragOver
+                ? "border-[var(--app-accent)] bg-[var(--app-accent-soft)]"
+                : "border-[var(--app-border)] bg-[var(--app-surface-2)]/60"
             }`}
           >
-            <div className="h-16 w-16 rounded-2xl bg-slate-800 border-2 border-teal-500/40 overflow-hidden flex items-center justify-center shrink-0">
+            <div className="h-16 w-16 rounded-2xl bg-[var(--app-surface)] border-2 border-[var(--app-accent)]/40 overflow-hidden flex items-center justify-center shrink-0">
               {photoDataUrl ? (
                 <img src={photoDataUrl} alt="Dependent preview" className="h-full w-full object-cover" />
               ) : (
-                <User className="h-7 w-7 text-slate-400" />
+                <User className="h-7 w-7 text-[var(--app-text-muted)]" />
               )}
             </div>
             <div className="flex-1 min-w-0 space-y-1.5">
-              <p className="text-xs font-semibold text-white">Family Member Photo</p>
-              <p className="text-[11px] text-slate-400">
+              <p className="text-xs font-semibold text-[var(--app-text)]">Family Member Photo</p>
+              <p className="text-[11px] text-[var(--app-text-muted)]">
                 Drag &amp; drop portrait image or choose a file.
               </p>
               <div className="flex items-center gap-2">
-                <label className="cursor-pointer inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/15 text-[11px] font-medium text-white">
-                  <Upload className="h-3 w-3 text-teal-400" />
+                <label className="cursor-pointer inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--app-surface)] hover:bg-[var(--app-border)]/40 border border-[var(--app-border)] text-[11px] font-medium text-[var(--app-text)]">
+                  <Upload className="h-3 w-3 text-[var(--app-accent)]" />
                   <span>{photoDataUrl ? "Replace Photo" : "Upload Photo"}</span>
                   <input
                     type="file"
@@ -186,7 +188,7 @@ export const FamilyMemberCardModal: React.FC<FamilyMemberCardModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setPhotoDataUrl(null)}
-                    className="text-[11px] text-rose-400 hover:text-rose-300 cursor-pointer"
+                    className="text-[11px] text-rose-600 hover:text-rose-500 cursor-pointer"
                   >
                     Remove
                   </button>
@@ -197,7 +199,7 @@ export const FamilyMemberCardModal: React.FC<FamilyMemberCardModalProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="sm:col-span-2">
-              <label className="text-[11px] font-semibold text-slate-300 block mb-1">
+              <label className="text-[11px] font-semibold text-[var(--app-text-muted)] block mb-1">
                 Full Name *
               </label>
               <input
@@ -206,18 +208,18 @@ export const FamilyMemberCardModal: React.FC<FamilyMemberCardModalProps> = ({
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder="e.g., Priya Kumar"
-                className="w-full h-9 px-3 rounded-xl bg-[#0B1120] border border-white/10 text-xs text-white focus:outline-none focus:border-teal-400"
+                className="w-full h-9 px-3 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] text-xs text-[var(--app-text)] focus:outline-none focus:border-[var(--app-accent)]"
               />
             </div>
 
             <div>
-              <label className="text-[11px] font-semibold text-slate-300 block mb-1">
+              <label className="text-[11px] font-semibold text-[var(--app-text-muted)] block mb-1">
                 Relationship *
               </label>
               <select
                 value={relation}
                 onChange={(e) => setRelation(e.target.value as FamilyRelation)}
-                className="w-full h-9 px-3 rounded-xl bg-[#0B1120] border border-white/10 text-xs text-white focus:outline-none focus:border-teal-400"
+                className="w-full h-9 px-3 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] text-xs text-[var(--app-text)] focus:outline-none focus:border-[var(--app-accent)]"
               >
                 {RELATIONS.map((rel) => (
                   <option key={rel} value={rel}>
@@ -228,13 +230,13 @@ export const FamilyMemberCardModal: React.FC<FamilyMemberCardModalProps> = ({
             </div>
 
             <div>
-              <label className="text-[11px] font-semibold text-slate-300 block mb-1">
+              <label className="text-[11px] font-semibold text-[var(--app-text-muted)] block mb-1">
                 Blood Group *
               </label>
               <select
                 value={bloodGroup}
                 onChange={(e) => setBloodGroup(e.target.value)}
-                className="w-full h-9 px-3 rounded-xl bg-[#0B1120] border border-white/10 text-xs text-white focus:outline-none focus:border-teal-400"
+                className="w-full h-9 px-3 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] text-xs text-[var(--app-text)] focus:outline-none focus:border-[var(--app-accent)]"
               >
                 {BLOOD_GROUPS.map((bg) => (
                   <option key={bg} value={bg}>
@@ -245,32 +247,32 @@ export const FamilyMemberCardModal: React.FC<FamilyMemberCardModalProps> = ({
             </div>
 
             <div>
-              <label className="text-[11px] font-semibold text-slate-300 block mb-1">
+              <label className="text-[11px] font-semibold text-[var(--app-text-muted)] block mb-1">
                 Date of Birth
               </label>
               <input
                 type="date"
                 value={dateOfBirth}
                 onChange={(e) => setDateOfBirth(e.target.value)}
-                className="w-full h-9 px-3 rounded-xl bg-[#0B1120] border border-white/10 text-xs text-white focus:outline-none focus:border-teal-400"
+                className="w-full h-9 px-3 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] text-xs text-[var(--app-text)] focus:outline-none focus:border-[var(--app-accent)]"
               />
             </div>
 
             <div>
-              <label className="text-[11px] font-semibold text-slate-300 block mb-1">
-                Emergency Contact
+              <label className="text-[11px] font-semibold text-[var(--app-text-muted)] block mb-1">
+                Emergency Number
               </label>
               <input
                 type="text"
                 value={emergencyContact}
                 onChange={(e) => setEmergencyContact(e.target.value)}
                 placeholder="+91 9876543211"
-                className="w-full h-9 px-3 rounded-xl bg-[#0B1120] border border-white/10 text-xs text-white focus:outline-none focus:border-teal-400"
+                className="w-full h-9 px-3 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] text-xs text-[var(--app-text)] focus:outline-none focus:border-[var(--app-accent)]"
               />
             </div>
 
             <div className="sm:col-span-2">
-              <label className="text-[11px] font-semibold text-slate-300 block mb-1">
+              <label className="text-[11px] font-semibold text-[var(--app-text-muted)] block mb-1">
                 Medical Notes / Allergies
               </label>
               <input
@@ -278,23 +280,23 @@ export const FamilyMemberCardModal: React.FC<FamilyMemberCardModalProps> = ({
                 value={medicalNotes}
                 onChange={(e) => setMedicalNotes(e.target.value)}
                 placeholder="e.g., Penicillin allergy · Mild asthma"
-                className="w-full h-9 px-3 rounded-xl bg-[#0B1120] border border-white/10 text-xs text-white focus:outline-none focus:border-teal-400"
+                className="w-full h-9 px-3 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] text-xs text-[var(--app-text)] focus:outline-none focus:border-[var(--app-accent)]"
               />
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-2 pt-2 border-t border-white/[0.08]">
+          <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--app-border)]">
             <Button
               type="button"
               variant="outline"
               onClick={onClose}
-              className="border-white/10 bg-transparent text-slate-300 hover:bg-white/5 text-xs h-9 rounded-xl"
+              className="border-[var(--app-border)] text-[var(--app-text)] text-xs h-9 rounded-xl"
             >
               Cancel
             </Button>
             <Button
               type="submit"
-              className="bg-[#14B8A6] hover:bg-[#0D9488] text-slate-950 font-bold text-xs h-9 px-4 rounded-xl cursor-pointer"
+              className="bg-[var(--app-accent)] hover:bg-[var(--app-accent-hover)] text-white font-semibold text-xs h-9 px-4 rounded-xl cursor-pointer"
             >
               {editingMember ? "Save Dependent Card" : "Create Dependent Card"}
             </Button>

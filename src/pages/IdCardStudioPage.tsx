@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+﻿import React, { useState, useEffect } from "react";
 import { QRCodeSVG, QRCodeCanvas } from "qrcode.react";
 import {
   CreditCard,
@@ -991,13 +991,19 @@ export const IdCardStudioPage: React.FC = () => {
             <h3 className="font-extrabold text-sm sm:text-base leading-tight truncate">
               {fam.fullName}
             </h3>
-            <p className="text-[10.5px] font-semibold truncate" style={{ color: famPalette.subText }}>
+            <p className="text-[10px] font-semibold truncate" style={{ color: famPalette.subText }}>
               {fam.relation} · DOB: {fam.dateOfBirth || "N/A"}
             </p>
-            <p className="text-[10px] font-mono truncate" style={{ color: famPalette.muted }}>
+            <p className="text-[9.5px] font-mono truncate" style={{ color: famPalette.muted }}>
               ID: {fam.dependentCode}
             </p>
-            <p className="text-[9px] truncate opacity-80">{fam.medicalNotes}</p>
+            <p
+              className="text-[9.5px] font-mono font-bold truncate"
+              style={{ color: familyTheme === "pearl" ? "#E11D48" : "#FDA4AF" }}
+            >
+              SOS: {fam.emergencyContact || "1800-123-456"}
+            </p>
+            <p className="text-[8.5px] truncate opacity-80">{fam.medicalNotes}</p>
           </div>
 
           {/* Compact QR */}
@@ -1184,7 +1190,7 @@ export const IdCardStudioPage: React.FC = () => {
     >
       <div className="text-[9px] font-bold uppercase tracking-wider text-rose-300 flex justify-between">
         <span>Emergency Medical Scan</span>
-        <span className="font-mono text-slate-300">DPDP 2023</span>
+        <span className="font-mono text-[var(--app-text)]">DPDP 2023</span>
       </div>
       <div className="flex items-center gap-2.5 my-auto">
         <div className="p-1 rounded-lg bg-white shrink-0">
@@ -1200,7 +1206,7 @@ export const IdCardStudioPage: React.FC = () => {
           </div>
         </div>
       </div>
-      <div className="text-[8px] pt-0.5 border-t border-white/20 flex justify-between text-slate-300">
+      <div className="text-[8px] pt-0.5 border-t border-white/20 flex justify-between text-[var(--app-text)]">
         <span>Return to {orgName}</span>
         <span>{emp.employee_id}</span>
       </div>
@@ -1222,7 +1228,7 @@ export const IdCardStudioPage: React.FC = () => {
   const activePrintEntries = printEntries.slice(printStartIdx, printStartIdx + printBatchSize);
 
   return (
-    <div className="bg-[#0B1120] text-slate-100 min-h-[calc(100vh-4rem)] -m-4 sm:-m-6 p-4 sm:p-6 print:m-0 print:p-0 print:bg-white print:text-slate-900">
+    <div className="space-y-5 max-w-[1440px] mx-auto text-[var(--app-text)] print:m-0 print:p-0 print:bg-white print:text-slate-900">
       <div id="studio-interactive-ui" className="max-w-[1440px] mx-auto space-y-5">
         {/* Hidden QR Canvases for Instantaneous Native Canvas Export */}
         <div className="sr-only pointer-events-none" aria-hidden="true">
@@ -1249,16 +1255,16 @@ export const IdCardStudioPage: React.FC = () => {
         </div>
 
         {/* TOP HEADER BAR (Dark Pro Studio) */}
-        <header className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-[#111827] border border-white/[0.08] rounded-2xl px-4 py-3 shadow-lg">
+        <header className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-[var(--app-surface)] border border-[var(--app-border)] shadow-2xs rounded-2xl px-4 py-3 shadow-lg">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="h-9 w-9 rounded-xl bg-teal-500/15 border border-teal-500/30 flex items-center justify-center text-[#14B8A6] shrink-0">
+            <div className="h-9 w-9 rounded-xl bg-teal-500/15 border border-teal-500/30 flex items-center justify-center text-[var(--app-accent)] shrink-0">
               <CreditCard className="h-5 w-5" />
             </div>
             <div className="min-w-0">
-              <h1 className="text-base sm:text-lg font-bold text-white tracking-tight truncate">
+              <h1 className="text-base sm:text-lg font-bold text-[var(--app-text)] tracking-tight truncate">
                 CR80 Health ID Studio
               </h1>
-              <p className="text-[11px] text-slate-400 truncate">
+              <p className="text-[11px] text-[var(--app-text-muted)] truncate">
                 85.6 × 54 mm physical card production · 3D flip inspection · Primary &amp; Dependent IDs
               </p>
             </div>
@@ -1266,14 +1272,14 @@ export const IdCardStudioPage: React.FC = () => {
 
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
             {/* 300 DPI | 600 DPI Segmented Toggle */}
-            <div className="flex items-center rounded-xl bg-[#0B1120] border border-white/[0.08] p-0.5 text-xs">
+            <div className="flex items-center rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] p-0.5 text-xs">
               <button
                 type="button"
                 onClick={() => setDpiOption(300)}
                 className={`px-3 py-1.5 rounded-lg font-semibold transition-colors cursor-pointer ${
                   dpiOption === 300
-                    ? "bg-[#14B8A6] text-slate-950"
-                    : "text-slate-400 hover:text-white"
+                    ? "bg-[var(--app-accent)] text-white"
+                    : "text-[var(--app-text-muted)] hover:text-white"
                 }`}
               >
                 300 DPI
@@ -1283,8 +1289,8 @@ export const IdCardStudioPage: React.FC = () => {
                 onClick={() => setDpiOption(600)}
                 className={`px-3 py-1.5 rounded-lg font-semibold transition-colors cursor-pointer ${
                   dpiOption === 600
-                    ? "bg-[#14B8A6] text-slate-950"
-                    : "text-slate-400 hover:text-white"
+                    ? "bg-[var(--app-accent)] text-white"
+                    : "text-[var(--app-text-muted)] hover:text-white"
                 }`}
               >
                 600 DPI
@@ -1294,9 +1300,9 @@ export const IdCardStudioPage: React.FC = () => {
             <Button
               variant="outline"
               onClick={() => handleTriggerPrint("single")}
-              className="border-white/15 bg-transparent hover:bg-white/5 text-slate-200 text-xs h-9 px-3.5 rounded-xl flex items-center gap-1.5 cursor-pointer"
+              className="border-white/15 bg-transparent hover:bg-white/5 text-[var(--app-text)] text-xs h-9 px-3.5 rounded-xl flex items-center gap-1.5 cursor-pointer"
             >
-              <Printer className="h-3.5 w-3.5 text-slate-400" />
+              <Printer className="h-3.5 w-3.5 text-[var(--app-text-muted)]" />
               <span>Print Single</span>
             </Button>
 
@@ -1304,7 +1310,7 @@ export const IdCardStudioPage: React.FC = () => {
             <Button
               onClick={handleBulkZipExport}
               disabled={bulkExporting || totalBatchSelected === 0}
-              className="bg-[#14B8A6] hover:bg-[#0D9488] text-slate-950 font-bold text-xs h-9 px-4 rounded-xl shadow-[0_0_20px_rgba(20,184,166,0.35)] flex items-center gap-2 cursor-pointer"
+              className="bg-[var(--app-accent)] hover:bg-[var(--app-accent-hover)] text-white font-semibold text-xs h-9 px-4 rounded-xl shadow-xs flex items-center gap-2 cursor-pointer"
             >
               <Archive className="h-3.5 w-3.5" />
               <span>
@@ -1333,14 +1339,14 @@ export const IdCardStudioPage: React.FC = () => {
         )}
 
         {/* Mobile Tab Switcher */}
-        <div className="md:hidden grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#111827] border border-white/[0.08]">
+        <div className="md:hidden grid grid-cols-3 gap-1 p-1 rounded-xl bg-[var(--app-surface)] border border-[var(--app-border)] shadow-2xs">
           {(["preview", "directory", "bulk"] as const).map((tab) => (
             <button
               key={tab}
               type="button"
               onClick={() => setMobileTab(tab)}
               className={`py-2 rounded-lg text-xs font-semibold capitalize ${
-                mobileTab === tab ? "bg-[#14B8A6] text-slate-950" : "text-slate-400"
+                mobileTab === tab ? "bg-[var(--app-accent)] text-white" : "text-[var(--app-text-muted)]"
               }`}
             >
               {tab === "bulk" ? "Export & Print" : tab}
@@ -1349,18 +1355,18 @@ export const IdCardStudioPage: React.FC = () => {
         </div>
 
         {/* 3-COLUMN PRO STUDIO WORKSPACE */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
           {/* LEFT PANEL: Directory & Family Manager (col-span-3) */}
           <div
-            className={`lg:col-span-3 space-y-4 ${
+            className={`xl:col-span-3 space-y-4 ${
               mobileTab !== "directory" ? "hidden md:block" : "block"
             }`}
           >
             {/* Primary Employee Directory */}
-            <div className="bg-[#111827] border border-white/[0.08] rounded-2xl p-4 space-y-3">
+            <div className="bg-[var(--app-surface)] border border-[var(--app-border)] shadow-2xs rounded-2xl p-4 space-y-3">
               <div className="flex items-center justify-between">
-                <h2 className="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-2">
-                  <Users className="h-3.5 w-3.5 text-[#14B8A6]" />
+                <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--app-text)] flex items-center gap-2">
+                  <Users className="h-3.5 w-3.5 text-[var(--app-accent)]" />
                   <span>Directory ({totalEmployeesCount})</span>
                 </h2>
                 <span className="text-[11px] font-mono text-teal-400">
@@ -1379,7 +1385,7 @@ export const IdCardStudioPage: React.FC = () => {
                     setDirPage(1);
                   }}
                   placeholder="Filter by name, ID, department..."
-                  className="w-full h-9 pl-8 pr-3 rounded-xl bg-[#0B1120] border border-white/[0.08] text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-[#14B8A6]"
+                  className="w-full h-9 pl-8 pr-3 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-[var(--app-accent)]"
                 />
               </div>
 
@@ -1390,7 +1396,7 @@ export const IdCardStudioPage: React.FC = () => {
                   setDepartmentFilter(e.target.value);
                   setDirPage(1);
                 }}
-                className="w-full h-8 px-2.5 rounded-xl bg-[#0B1120] border border-white/[0.08] text-xs text-slate-300 focus:outline-none focus:border-[#14B8A6]"
+                className="w-full h-8 px-2.5 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] text-xs text-[var(--app-text)] focus:outline-none focus:border-[var(--app-accent)]"
               >
                 <option value="all">All Departments ({totalEmployeesCount})</option>
                 {departments.map((dept) => (
@@ -1404,14 +1410,14 @@ export const IdCardStudioPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleSelectAll}
-                  className="text-[#14B8A6] hover:underline font-medium cursor-pointer"
+                  className="text-[var(--app-accent)] hover:underline font-medium cursor-pointer"
                 >
                   Select Page ({filteredEmps.length})
                 </button>
                 <button
                   type="button"
                   onClick={handleClearSelection}
-                  className="text-slate-400 hover:text-white cursor-pointer"
+                  className="text-[var(--app-text-muted)] hover:text-white cursor-pointer"
                 >
                   Clear Selection
                 </button>
@@ -1438,8 +1444,8 @@ export const IdCardStudioPage: React.FC = () => {
                         }}
                         className={`p-2.5 rounded-xl border transition-all cursor-pointer flex items-center gap-2.5 ${
                           isViewing
-                            ? "bg-teal-500/10 border-[#14B8A6]/60"
-                            : "bg-[#0B1120]/70 border-white/[0.05] hover:border-white/15"
+                            ? "bg-teal-500/10 border-[var(--app-accent)]/60"
+                            : "bg-[var(--app-surface-2)]/60 border-[var(--app-border)] hover:border-[var(--app-accent)]/40"
                         }`}
                       >
                         <button
@@ -1448,34 +1454,34 @@ export const IdCardStudioPage: React.FC = () => {
                             e.stopPropagation();
                             handleToggleSelect(emp.id);
                           }}
-                          className="text-slate-400 hover:text-[#14B8A6] shrink-0 cursor-pointer"
+                          className="text-[var(--app-text-muted)] hover:text-[var(--app-accent)] shrink-0 cursor-pointer"
                         >
                           {isChecked ? (
-                            <CheckSquare className="h-4 w-4 text-[#14B8A6]" />
+                            <CheckSquare className="h-4 w-4 text-[var(--app-accent)]" />
                           ) : (
                             <Square className="h-4 w-4" />
                           )}
                         </button>
 
-                        <div className="h-8 w-8 rounded-lg bg-slate-800 border border-white/10 flex items-center justify-center text-[11px] font-bold text-slate-200 shrink-0">
+                        <div className="h-8 w-8 rounded-lg bg-slate-800 border border-white/10 flex items-center justify-center text-[11px] font-bold text-[var(--app-text)] shrink-0">
                           {emp.full_name.slice(0, 2).toUpperCase()}
                         </div>
 
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center justify-between gap-1">
-                            <span className="text-xs font-semibold text-white truncate">
+                            <span className="text-xs font-semibold text-[var(--app-text)] truncate">
                               {emp.full_name}
                             </span>
                             <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 shrink-0">
                               {emp.blood_group || "O+"}
                             </span>
                           </div>
-                          <div className="flex items-center gap-1.5 mt-0.5 text-[10px] text-slate-400">
+                          <div className="flex items-center gap-1.5 mt-0.5 text-[10px] text-[var(--app-text-muted)]">
                             <span className="font-mono truncate">{emp.employee_id}</span>
                             <span>·</span>
                             <span className="truncate">{emp.department || "General"}</span>
                             {famCount > 0 && (
-                              <span className="ml-auto px-1.5 py-0.2 rounded bg-teal-500/15 text-[#14B8A6] font-semibold shrink-0">
+                              <span className="ml-auto px-1.5 py-0.2 rounded bg-teal-500/15 text-[var(--app-accent)] font-semibold shrink-0">
                                 {famCount} Family
                               </span>
                             )}
@@ -1488,24 +1494,24 @@ export const IdCardStudioPage: React.FC = () => {
               </div>
 
               {/* Directory Pagination Bar */}
-              <div className="pt-2 border-t border-white/[0.06] flex items-center justify-between gap-2 text-[11px]">
+              <div className="pt-2 border-t border-[var(--app-border)] flex items-center justify-between gap-2 text-[11px]">
                 <div className="flex items-center gap-1">
                   <button
                     type="button"
                     disabled={dirPage <= 1 || loading}
                     onClick={() => setDirPage((p) => Math.max(1, p - 1))}
-                    className="px-2 py-1 rounded-lg bg-[#0B1120] border border-white/10 text-slate-300 disabled:opacity-40 hover:border-white/25 cursor-pointer"
+                    className="px-2 py-1 rounded-lg bg-[var(--app-surface-2)] border border-[var(--app-border)] text-[var(--app-text)] disabled:opacity-40 hover:border-white/25 cursor-pointer"
                   >
                     Prev
                   </button>
-                  <span className="px-1.5 font-mono text-slate-400">
+                  <span className="px-1.5 font-mono text-[var(--app-text-muted)]">
                     {dirPage}/{totalDirPages}
                   </span>
                   <button
                     type="button"
                     disabled={dirPage >= totalDirPages || loading}
                     onClick={() => setDirPage((p) => Math.min(totalDirPages, p + 1))}
-                    className="px-2 py-1 rounded-lg bg-[#0B1120] border border-white/10 text-slate-300 disabled:opacity-40 hover:border-white/25 cursor-pointer"
+                    className="px-2 py-1 rounded-lg bg-[var(--app-surface-2)] border border-[var(--app-border)] text-[var(--app-text)] disabled:opacity-40 hover:border-white/25 cursor-pointer"
                   >
                     Next
                   </button>
@@ -1517,7 +1523,7 @@ export const IdCardStudioPage: React.FC = () => {
                     setDirPage(1);
                   }}
                   aria-label="Employees per page"
-                  className="h-7 px-1.5 rounded-lg bg-[#0B1120] border border-white/10 text-[10.5px] text-slate-300"
+                  className="h-7 px-1.5 rounded-lg bg-[var(--app-surface-2)] border border-[var(--app-border)] text-[10.5px] text-[var(--app-text)]"
                 >
                   <option value={10}>10 / pg</option>
                   <option value={25}>25 / pg</option>
@@ -1528,14 +1534,14 @@ export const IdCardStudioPage: React.FC = () => {
 
             {/* LINKED FAMILY MEMBERS SECTION */}
             {selectedEmp && (
-              <div className="bg-[#111827] border border-white/[0.08] rounded-2xl p-4 space-y-3">
+              <div className="bg-[var(--app-surface)] border border-[var(--app-border)] shadow-2xs rounded-2xl p-4 space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <div className="min-w-0">
-                    <h2 className="text-xs font-bold uppercase tracking-wider text-slate-200 flex items-center gap-1.5">
-                      <HeartPulse className="h-3.5 w-3.5 text-[#14B8A6]" />
+                    <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--app-text)] flex items-center gap-1.5">
+                      <HeartPulse className="h-3.5 w-3.5 text-[var(--app-accent)]" />
                       <span className="truncate">Family Dependents</span>
                     </h2>
-                    <p className="text-[10px] text-slate-400 truncate">
+                    <p className="text-[10px] text-[var(--app-text-muted)] truncate">
                       Linked to {selectedEmp.full_name} ({selectedEmp.employee_id})
                     </p>
                   </div>
@@ -1545,7 +1551,7 @@ export const IdCardStudioPage: React.FC = () => {
                       setEditingFamily(null);
                       setFamilyModalOpen(true);
                     }}
-                    className="px-2.5 py-1.5 rounded-lg bg-[#14B8A6]/15 hover:bg-[#14B8A6]/25 border border-[#14B8A6]/35 text-[#14B8A6] text-[11px] font-semibold flex items-center gap-1 shrink-0 cursor-pointer"
+                    className="px-2.5 py-1.5 rounded-lg bg-[#14B8A6]/15 hover:bg-[#14B8A6]/25 border border-[var(--app-accent)]/35 text-[var(--app-accent)] text-[11px] font-semibold flex items-center gap-1 shrink-0 cursor-pointer"
                   >
                     <Plus className="h-3 w-3" />
                     <span>Add</span>
@@ -1572,8 +1578,8 @@ export const IdCardStudioPage: React.FC = () => {
                           }}
                           className={`p-2.5 rounded-xl border transition-all cursor-pointer flex items-center gap-2 ${
                             isViewing
-                              ? "bg-teal-500/15 border-[#14B8A6]"
-                              : "bg-[#0B1120]/70 border-white/[0.06] hover:border-white/15"
+                              ? "bg-teal-500/15 border-[var(--app-accent)]"
+                              : "bg-[var(--app-surface-2)]/60 border-[var(--app-border)] hover:border-[var(--app-accent)]/40"
                           }`}
                         >
                           <button
@@ -1582,10 +1588,10 @@ export const IdCardStudioPage: React.FC = () => {
                               e.stopPropagation();
                               handleToggleFamilySelect(fam.id);
                             }}
-                            className="text-slate-400 hover:text-[#14B8A6] shrink-0 cursor-pointer"
+                            className="text-[var(--app-text-muted)] hover:text-[var(--app-accent)] shrink-0 cursor-pointer"
                           >
                             {isChecked ? (
-                              <CheckSquare className="h-4 w-4 text-[#14B8A6]" />
+                              <CheckSquare className="h-4 w-4 text-[var(--app-accent)]" />
                             ) : (
                               <Square className="h-4 w-4" />
                             )}
@@ -1601,14 +1607,14 @@ export const IdCardStudioPage: React.FC = () => {
 
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center justify-between gap-1">
-                              <span className="text-xs font-semibold text-white truncate">
+                              <span className="text-xs font-semibold text-[var(--app-text)] truncate">
                                 {fam.fullName}
                               </span>
                               <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 shrink-0">
                                 {fam.bloodGroup}
                               </span>
                             </div>
-                            <div className="flex items-center gap-1.5 text-[10px] text-slate-400">
+                            <div className="flex items-center gap-1.5 text-[10px] text-[var(--app-text-muted)]">
                               <span className="text-teal-300 font-semibold">{fam.relation}</span>
                               <span>·</span>
                               <span className="font-mono truncate">{fam.dependentCode}</span>
@@ -1623,7 +1629,7 @@ export const IdCardStudioPage: React.FC = () => {
                               setFamilyModalOpen(true);
                             }}
                             title="Edit dependent"
-                            className="p-1 rounded-md text-slate-400 hover:text-white hover:bg-white/10 shrink-0 cursor-pointer"
+                            className="p-1 rounded-md text-[var(--app-text-muted)] hover:text-white hover:bg-white/10 shrink-0 cursor-pointer"
                           >
                             <Pencil className="h-3 w-3" />
                           </button>
@@ -1636,9 +1642,9 @@ export const IdCardStudioPage: React.FC = () => {
             )}
 
             {/* Organization Branding Card */}
-            <div className="bg-[#111827] border border-white/[0.08] rounded-2xl p-4 space-y-2.5">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-2">
-                <Building className="h-3.5 w-3.5 text-[#14B8A6]" />
+            <div className="bg-[var(--app-surface)] border border-[var(--app-border)] shadow-2xs rounded-2xl p-4 space-y-2.5">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--app-text)] flex items-center gap-2">
+                <Building className="h-3.5 w-3.5 text-[var(--app-accent)]" />
                 <span>Organization Branding</span>
               </h2>
               <input
@@ -1646,7 +1652,7 @@ export const IdCardStudioPage: React.FC = () => {
                 value={orgName}
                 onChange={(e) => handleOrgNameChange(e.target.value)}
                 placeholder="Company / Organization Name"
-                className="w-full h-8 px-2.5 rounded-xl bg-[#0B1120] border border-white/[0.08] text-xs text-white focus:outline-none focus:border-[#14B8A6]"
+                className="w-full h-8 px-2.5 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] text-xs text-white focus:outline-none focus:border-[var(--app-accent)]"
               />
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
@@ -1657,17 +1663,17 @@ export const IdCardStudioPage: React.FC = () => {
                       className="h-8 w-8 rounded-lg object-contain bg-white p-0.5 shrink-0"
                     />
                   ) : (
-                    <div className="h-8 w-8 rounded-lg bg-[#0B1120] border border-white/10 flex items-center justify-center text-slate-500 shrink-0">
+                    <div className="h-8 w-8 rounded-lg bg-[var(--app-surface-2)] border border-[var(--app-border)] flex items-center justify-center text-slate-500 shrink-0">
                       <Building className="h-3.5 w-3.5" />
                     </div>
                   )}
-                  <span className="text-[11px] text-slate-400 truncate">
+                  <span className="text-[11px] text-[var(--app-text-muted)] truncate">
                     {orgLogoDataUrl ? "Logo active" : "No logo"}
                   </span>
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
                   <label className="cursor-pointer inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/15 text-[11px] font-medium text-white">
-                    <Upload className="h-3 w-3 text-[#14B8A6]" />
+                    <Upload className="h-3 w-3 text-[var(--app-accent)]" />
                     <span>{orgLogoDataUrl ? "Change" : "Upload"}</span>
                     <input type="file" accept="image/*" onChange={handleOrgLogoUpload} className="hidden" />
                   </label>
@@ -1687,19 +1693,19 @@ export const IdCardStudioPage: React.FC = () => {
 
           {/* CENTER PANEL: 3D Inspection Stage (col-span-5) */}
           <div
-            className={`lg:col-span-5 space-y-4 ${
+            className={`xl:col-span-5 space-y-4 ${
               mobileTab !== "preview" ? "hidden md:block" : "block"
             }`}
           >
             {selectedEmp && (
               <>
                 {/* Top Floating Bar */}
-                <div className="flex flex-wrap items-center justify-between gap-2 bg-[#111827] border border-white/[0.08] rounded-2xl px-3.5 py-2.5 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2 bg-[var(--app-surface)] border border-[var(--app-border)] shadow-2xs rounded-2xl px-3.5 py-2.5 text-xs">
                   <div className="flex items-center gap-2">
                     <Badge
                       className={
                         isFamilyMode
-                          ? "bg-teal-500/20 text-[#14B8A6] border border-[#14B8A6]/40 text-[10px] font-bold"
+                          ? "bg-teal-500/20 text-[var(--app-accent)] border border-[var(--app-accent)]/40 text-[10px] font-bold"
                           : "bg-blue-500/20 text-blue-300 border border-blue-400/30 text-[10px] font-bold"
                       }
                     >
@@ -1722,7 +1728,7 @@ export const IdCardStudioPage: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => setCardDesign(cardDesign === "classic" ? "lanyard" : "classic")}
-                          className="ml-1 px-2 py-0.5 rounded-lg bg-[#0B1120] border border-white/10 text-[10px] font-semibold text-slate-300 hover:text-white cursor-pointer"
+                          className="ml-1 px-2 py-0.5 rounded-lg bg-[var(--app-surface-2)] border border-[var(--app-border)] text-[10px] font-semibold text-[var(--app-text)] hover:text-white cursor-pointer"
                         >
                           {cardDesign === "classic" ? "Classic CR80" : "Lanyard"}
                         </button>
@@ -1755,15 +1761,15 @@ export const IdCardStudioPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setViewMode(viewMode === "flip" ? "dual" : "flip")}
-                    className="px-2.5 py-1 rounded-xl bg-[#0B1120] border border-white/10 text-slate-200 hover:text-white text-[11px] font-medium flex items-center gap-1.5 cursor-pointer"
+                    className="px-2.5 py-1 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] text-[var(--app-text)] hover:text-white text-[11px] font-medium flex items-center gap-1.5 cursor-pointer"
                   >
-                    <RotateCcw className="h-3 w-3 text-[#14B8A6]" />
+                    <RotateCcw className="h-3 w-3 text-[var(--app-accent)]" />
                     <span>{viewMode === "flip" ? "Side-by-Side View" : "Interactive 3D View"}</span>
                   </button>
                 </div>
 
                 {/* Dot-Grid Studio Stage with Radial Spotlight */}
-                <div className="relative rounded-2xl border border-white/[0.08] bg-[#0B1120] p-5 sm:p-7 overflow-hidden bg-[radial-gradient(rgba(255,255,255,0.08)_1px,transparent_1px)] [background-size:16px_16px]">
+                <div className="relative rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface)] p-4 sm:p-6 overflow-hidden bg-[radial-gradient(var(--app-border)_1px,transparent_1px)] [background-size:16px_16px]">
                   <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(20,184,166,0.14)_0%,transparent_65%)]" />
 
                   {viewMode === "flip" ? (
@@ -1798,39 +1804,67 @@ export const IdCardStudioPage: React.FC = () => {
                             {isFamilyMode ? (
                               renderFamilyCardFrontUI(activeFamilyMember)
                             ) : cardDesign === "lanyard" ? (
-                              <div className="w-full h-full rounded-[22px] bg-amber-500 text-slate-900 p-3.5 flex flex-col justify-between border-2 border-amber-400/50">
-                                <div className="mx-auto w-14 h-2.5 rounded-full bg-slate-900/20" />
-                                <div className="bg-white rounded-2xl p-3 space-y-2">
+                              <div className="w-full h-full rounded-[22px] bg-amber-500 text-slate-900 p-3.5 flex flex-col justify-between border-2 border-amber-600/30 shadow-xl">
+                                <div className="mx-auto w-14 h-2.5 rounded-full bg-slate-900/20 shrink-0" />
+                                <div className="bg-white rounded-2xl p-2.5 space-y-1.5 shadow-2xs">
                                   <div className="flex items-center gap-1.5 border-b border-slate-100 pb-1">
-                                    {orgLogoDataUrl && (
+                                    {orgLogoDataUrl ? (
                                       <img src={orgLogoDataUrl} alt={orgName} className="h-4 w-4 rounded object-contain" />
+                                    ) : (
+                                      <HeartPulse className="h-3.5 w-3.5 text-amber-600 shrink-0" />
                                     )}
-                                    <span className="text-[9px] font-black uppercase truncate">{orgName}</span>
+                                    <span className="text-[8.5px] font-black uppercase truncate">{orgName}</span>
                                   </div>
-                                  <h3 className="font-black text-base uppercase leading-tight truncate">
-                                    {selectedEmp.full_name}
-                                  </h3>
-                                  <p className="text-[9px] font-bold text-slate-500 uppercase truncate">
-                                    {selectedEmp.designation} · {selectedEmp.department}
-                                  </p>
+                                  <div className="flex items-start justify-between gap-2">
+                                    <div className="space-y-1">
+                                      <div className="h-7 w-7 rounded-full border-2 border-slate-900 flex items-center justify-center text-[8px] font-black">
+                                        {(validUntil || "2028").slice(0, 4)}
+                                      </div>
+                                      <span className="inline-block px-2 py-0.5 rounded-full bg-rose-600 text-white text-[9.5px] font-extrabold">
+                                        {selectedEmp.blood_group || "O+"}
+                                      </span>
+                                    </div>
+                                    <div className="w-16 aspect-[4/4.5] rounded-xl bg-slate-100 border border-slate-200 flex flex-col items-center justify-center text-slate-500 shrink-0">
+                                      <User className="h-6 w-6 text-slate-600" />
+                                      <span className="text-[6.5px] font-mono uppercase">Photo</span>
+                                    </div>
+                                  </div>
+                                  <div>
+                                    <h3 className="font-black text-sm uppercase leading-tight truncate">
+                                      {selectedEmp.full_name}
+                                    </h3>
+                                    <p className="text-[8.5px] font-bold text-slate-500 uppercase truncate">
+                                      {selectedEmp.designation} · {selectedEmp.department}
+                                    </p>
+                                  </div>
                                 </div>
                                 <div className="grid grid-cols-12 gap-2 flex-1 mt-2">
-                                  <div className="col-span-7 bg-white rounded-2xl p-2.5 text-[9px] flex flex-col justify-between">
+                                  <div className="col-span-7 bg-white rounded-2xl p-2 text-[8.5px] flex flex-col justify-between shadow-2xs">
                                     <div>
                                       <span className="text-slate-500 block">ID Number:</span>
                                       <span className="font-extrabold">{selectedEmp.employee_id}</span>
                                     </div>
                                     <div>
                                       <span className="text-slate-500 block">Mobile:</span>
-                                      <span className="font-bold truncate block">{selectedEmp.phone || "N/A"}</span>
+                                      <span className="font-bold truncate block">
+                                        {selectedEmp.phone || "Not listed"}
+                                      </span>
                                     </div>
                                     <div>
-                                      <span className="text-slate-500 block">DOB:</span>
-                                      <span className="font-bold">{selectedEmp.date_of_birth || "N/A"}</span>
+                                      <span className="text-rose-600 font-semibold block">Emergency SOS:</span>
+                                      <span className="font-extrabold text-rose-700 truncate block">
+                                        {selectedEmp.emergency_phone || "1800-123-456"}
+                                      </span>
                                     </div>
                                   </div>
-                                  <div className="col-span-5 bg-white rounded-2xl p-1.5 flex items-center justify-center">
-                                    <QRCodeSVG value={activeQrTargetUrl} size={74} level="Q" fgColor="#0f172a" />
+                                  <div className="col-span-5 flex flex-col items-center justify-between">
+                                    <div className="bg-white rounded-2xl p-1.5 w-full aspect-square flex items-center justify-center shadow-2xs">
+                                      <QRCodeSVG value={activeQrTargetUrl} size={68} level="Q" fgColor="#0f172a" />
+                                    </div>
+                                    <div className="flex items-center gap-1 text-white font-black text-base leading-none pb-0.5 select-none">
+                                      <span>↖</span>
+                                      <span>↖</span>
+                                    </div>
                                   </div>
                                 </div>
                               </div>
@@ -1886,9 +1920,15 @@ export const IdCardStudioPage: React.FC = () => {
                                     <p className="text-xs text-blue-300 truncate">
                                       {selectedEmp.designation} · {selectedEmp.department}
                                     </p>
-                                    <p className="text-[10px] font-mono opacity-75 truncate">
+                                    <p className="text-[10px] font-mono opacity-80 truncate">
                                       ID: {selectedEmp.employee_id}
                                       {selectedEmp.date_of_birth ? ` · DOB: ${selectedEmp.date_of_birth}` : ""}
+                                    </p>
+                                    <p className="text-[9.5px] font-mono opacity-85 truncate">
+                                      Mob: {selectedEmp.phone || "Not listed"}
+                                    </p>
+                                    <p className="text-[9.5px] font-mono font-bold text-rose-400 truncate">
+                                      SOS: {selectedEmp.emergency_phone || "1800-123-456"}
                                     </p>
                                   </div>
                                 </div>
@@ -1914,7 +1954,7 @@ export const IdCardStudioPage: React.FC = () => {
                               renderFamilyCardBackUI(activeFamilyMember)
                             ) : (
                               <div className="w-full h-full rounded-2xl bg-slate-950 text-slate-100 border border-blue-500/35 p-4 sm:p-5 flex flex-col justify-between">
-                                <div className="flex justify-between text-[9px] font-mono text-slate-400">
+                                <div className="flex justify-between text-[9px] font-mono text-[var(--app-text-muted)]">
                                   <span>EMERGENCY MEDICAL DOSSIER</span>
                                   <span>DPDP 2023</span>
                                 </div>
@@ -1952,17 +1992,17 @@ export const IdCardStudioPage: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => setIsFlipped(!isFlipped)}
-                          className="px-3 py-1 rounded-full bg-[#111827] border border-white/15 text-[11px] font-semibold text-slate-200 hover:border-[#14B8A6] flex items-center gap-1.5 cursor-pointer"
+                          className="px-3 py-1 rounded-full bg-[var(--app-surface)] border border-[var(--app-border)] text-[11px] font-semibold text-[var(--app-text)] hover:border-[var(--app-accent)] flex items-center gap-1.5 cursor-pointer"
                         >
-                          <RotateCcw className="h-3 w-3 text-[#14B8A6]" />
+                          <RotateCcw className="h-3 w-3 text-[var(--app-accent)]" />
                           <span>Flip 3D</span>
                         </button>
                         <button
                           type="button"
                           onClick={() => setIsFlipped(true)}
-                          className="px-3 py-1 rounded-full bg-[#111827] border border-white/15 text-[11px] font-semibold text-slate-300 hover:text-white flex items-center gap-1.5 cursor-pointer"
+                          className="px-3 py-1 rounded-full bg-[var(--app-surface)] border border-[var(--app-border)] text-[11px] font-semibold text-[var(--app-text)] hover:text-white flex items-center gap-1.5 cursor-pointer"
                         >
-                          <Eye className="h-3 w-3 text-slate-400" />
+                          <Eye className="h-3 w-3 text-[var(--app-text-muted)]" />
                           <span>View Back</span>
                         </button>
                       </div>
@@ -2015,7 +2055,7 @@ export const IdCardStudioPage: React.FC = () => {
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   <Button
                     onClick={handleDownloadCombined}
-                    className="sm:col-span-3 bg-[#14B8A6] hover:bg-[#0D9488] text-slate-950 font-bold text-xs h-10 rounded-xl flex items-center justify-center gap-2 cursor-pointer"
+                    className="sm:col-span-3 bg-[var(--app-accent)] hover:bg-[var(--app-accent-hover)] text-white font-semibold text-xs h-10 rounded-xl flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <FileDown className="h-4 w-4" />
                     <span>Download Front &amp; Back (Combined PNG)</span>
@@ -2023,31 +2063,31 @@ export const IdCardStudioPage: React.FC = () => {
                   <Button
                     variant="outline"
                     onClick={handleDownloadBothFiles}
-                    className="border-white/15 bg-[#111827] hover:bg-white/5 text-slate-200 text-xs h-9 rounded-xl cursor-pointer"
+                    className="border-white/15 bg-[#111827] hover:bg-white/5 text-[var(--app-text)] text-xs h-9 rounded-xl cursor-pointer"
                   >
                     Both (2 PNGs)
                   </Button>
                   <Button
                     variant="outline"
                     onClick={() => handleSingleExportPng("front")}
-                    className="border-white/15 bg-[#111827] hover:bg-white/5 text-slate-200 text-xs h-9 rounded-xl cursor-pointer"
+                    className="border-white/15 bg-[#111827] hover:bg-white/5 text-[var(--app-text)] text-xs h-9 rounded-xl cursor-pointer"
                   >
                     Front Only
                   </Button>
                   <Button
                     variant="outline"
                     onClick={() => handleSingleExportPng("back")}
-                    className="border-white/15 bg-[#111827] hover:bg-white/5 text-slate-200 text-xs h-9 rounded-xl cursor-pointer"
+                    className="border-white/15 bg-[#111827] hover:bg-white/5 text-[var(--app-text)] text-xs h-9 rounded-xl cursor-pointer"
                   >
                     Back Only
                   </Button>
                 </div>
 
                 {/* Compact Merged Security & QR Links Panel */}
-                <div className="bg-[#111827] border border-white/[0.08] rounded-2xl p-4 space-y-3">
+                <div className="bg-[var(--app-surface)] border border-[var(--app-border)] shadow-2xs rounded-2xl p-4 space-y-3">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-bold text-white flex items-center gap-2">
-                      <ShieldCheck className="h-4 w-4 text-[#14B8A6]" />
+                      <ShieldCheck className="h-4 w-4 text-[var(--app-accent)]" />
                       <span>Security &amp; Public QR Emergency Link</span>
                     </span>
                     <Badge className="bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[10px]">
@@ -2060,7 +2100,7 @@ export const IdCardStudioPage: React.FC = () => {
                       type="text"
                       readOnly
                       value={activeQrTargetUrl}
-                      className="flex-1 h-8 px-2.5 rounded-lg bg-[#0B1120] border border-white/10 font-mono text-[10.5px] text-slate-300 truncate"
+                      className="flex-1 h-8 px-2.5 rounded-lg bg-[var(--app-surface-2)] border border-[var(--app-border)] font-mono text-[10.5px] text-[var(--app-text)] truncate"
                     />
                     <button
                       type="button"
@@ -2071,7 +2111,7 @@ export const IdCardStudioPage: React.FC = () => {
                       }}
                       className="h-8 px-2.5 rounded-lg bg-white/10 hover:bg-white/15 text-xs text-white flex items-center gap-1 cursor-pointer"
                     >
-                      {copiedLink ? <Check className="h-3.5 w-3.5 text-[#14B8A6]" /> : <Copy className="h-3.5 w-3.5" />}
+                      {copiedLink ? <Check className="h-3.5 w-3.5 text-[var(--app-accent)]" /> : <Copy className="h-3.5 w-3.5" />}
                     </button>
                     <a
                       href={activeQrTargetUrl}
@@ -2083,10 +2123,10 @@ export const IdCardStudioPage: React.FC = () => {
                     </a>
                   </div>
 
-                  <div className="flex items-center justify-between pt-2 border-t border-white/[0.06] text-[11px]">
-                    <span className="text-slate-400">
+                  <div className="flex items-center justify-between pt-2 border-t border-[var(--app-border)] text-[11px]">
+                    <span className="text-[var(--app-text-muted)]">
                       128-bit pgcrypto Token:{" "}
-                      <strong className="text-slate-200 font-mono">
+                      <strong className="text-[var(--app-text)] font-mono">
                         {rawToken ? `${rawToken.slice(0, 12)}…` : "Active"}
                       </strong>
                     </span>
@@ -2094,7 +2134,7 @@ export const IdCardStudioPage: React.FC = () => {
                       type="button"
                       onClick={handleIssueToken}
                       disabled={issuing}
-                      className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/15 text-[#14B8A6] font-semibold flex items-center gap-1 cursor-pointer"
+                      className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/15 text-[var(--app-accent)] font-semibold flex items-center gap-1 cursor-pointer"
                     >
                       <RefreshCw className={`h-3 w-3 ${issuing ? "animate-spin" : ""}`} />
                       <span>Reissue Token</span>
@@ -2107,18 +2147,18 @@ export const IdCardStudioPage: React.FC = () => {
 
           {/* RIGHT PANEL: Tabbed Export & Print Studio (col-span-4) */}
           <div
-            className={`lg:col-span-4 space-y-4 ${
+            className={`xl:col-span-4 space-y-4 ${
               mobileTab !== "bulk" ? "hidden md:block" : "block"
             }`}
           >
-            <div className="bg-[#111827] border border-white/[0.08] rounded-2xl p-4 space-y-4">
+            <div className="bg-[var(--app-surface)] border border-[var(--app-border)] shadow-2xs rounded-2xl p-4 space-y-4">
               {/* Tabbed Switcher */}
-              <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#0B1120] border border-white/[0.08]">
+              <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)]">
                 <button
                   type="button"
                   onClick={() => setRightTab("zip")}
                   className={`py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
-                    rightTab === "zip" ? "bg-[#14B8A6] text-slate-950" : "text-slate-400 hover:text-white"
+                    rightTab === "zip" ? "bg-[var(--app-accent)] text-white" : "text-[var(--app-text-muted)] hover:text-white"
                   }`}
                 >
                   <Archive className="h-3.5 w-3.5" />
@@ -2128,7 +2168,7 @@ export const IdCardStudioPage: React.FC = () => {
                   type="button"
                   onClick={() => setRightTab("print")}
                   className={`py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
-                    rightTab === "print" ? "bg-[#14B8A6] text-slate-950" : "text-slate-400 hover:text-white"
+                    rightTab === "print" ? "bg-[var(--app-accent)] text-white" : "text-[var(--app-text-muted)] hover:text-white"
                   }`}
                 >
                   <Printer className="h-3.5 w-3.5" />
@@ -2140,10 +2180,10 @@ export const IdCardStudioPage: React.FC = () => {
                 <div className="space-y-4">
                   {/* Quick Filter Toggle */}
                   <div>
-                    <label className="text-[11px] font-semibold text-slate-400 block mb-1.5">
+                    <label className="text-[11px] font-semibold text-[var(--app-text-muted)] block mb-1.5">
                       Batch Scope
                     </label>
-                    <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#0B1120] border border-white/[0.08] text-[11px]">
+                    <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] text-[11px]">
                       {(
                         [
                           { id: "all", label: "All Selected" },
@@ -2157,8 +2197,8 @@ export const IdCardStudioPage: React.FC = () => {
                           onClick={() => setBatchFilter(opt.id)}
                           className={`py-1.5 rounded-lg font-semibold cursor-pointer ${
                             batchFilter === opt.id
-                              ? "bg-white/10 text-[#14B8A6]"
-                              : "text-slate-400 hover:text-white"
+                              ? "bg-white/10 text-[var(--app-accent)]"
+                              : "text-[var(--app-text-muted)] hover:text-white"
                           }`}
                         >
                           {opt.label}
@@ -2169,7 +2209,7 @@ export const IdCardStudioPage: React.FC = () => {
 
                   {/* Layout Options */}
                   <div>
-                    <label className="text-[11px] font-semibold text-slate-400 block mb-1.5">
+                    <label className="text-[11px] font-semibold text-[var(--app-text-muted)] block mb-1.5">
                       ZIP Package Layout
                     </label>
                     <div className="grid grid-cols-2 gap-2 text-xs">
@@ -2187,8 +2227,8 @@ export const IdCardStudioPage: React.FC = () => {
                           onClick={() => setBulkZipFormat(fmt.id)}
                           className={`py-2 px-3 rounded-xl border text-left font-medium cursor-pointer ${
                             bulkZipFormat === fmt.id
-                              ? "bg-teal-500/15 border-[#14B8A6] text-[#14B8A6]"
-                              : "bg-[#0B1120] border-white/[0.08] text-slate-300 hover:border-white/20"
+                              ? "bg-teal-500/15 border-[var(--app-accent)] text-[var(--app-accent)]"
+                              : "bg-[var(--app-surface-2)] border-[var(--app-border)] text-[var(--app-text)] hover:border-white/20"
                           }`}
                         >
                           {fmt.label}
@@ -2198,22 +2238,22 @@ export const IdCardStudioPage: React.FC = () => {
                   </div>
 
                   {/* Include Family Toggle */}
-                  <label className="flex items-center justify-between p-3 rounded-xl bg-[#0B1120] border border-white/[0.08] cursor-pointer">
-                    <span className="text-xs font-medium text-slate-200">
+                  <label className="flex items-center justify-between p-3 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] cursor-pointer">
+                    <span className="text-xs font-medium text-[var(--app-text)]">
                       Include Selected Family Cards ({selectedFamilyList.length})
                     </span>
                     <input
                       type="checkbox"
                       checked={includeFamilyInBulk}
                       onChange={(e) => setIncludeFamilyInBulk(e.target.checked)}
-                      className="h-4 w-4 accent-[#14B8A6] cursor-pointer"
+                      className="h-4 w-4 accent-[var(--app-accent)] cursor-pointer"
                     />
                   </label>
 
                   <Button
                     onClick={handleBulkZipExport}
                     disabled={bulkExporting || totalBatchSelected === 0}
-                    className="w-full bg-[#14B8A6] hover:bg-[#0D9488] text-slate-950 font-bold text-xs h-10 rounded-xl shadow-[0_0_20px_rgba(20,184,166,0.25)] cursor-pointer"
+                    className="w-full bg-[var(--app-accent)] hover:bg-[var(--app-accent-hover)] text-white font-semibold text-xs h-10 rounded-xl shadow-xs cursor-pointer"
                   >
                     <Download className="h-4 w-4 mr-2" />
                     {bulkExporting
@@ -2225,43 +2265,43 @@ export const IdCardStudioPage: React.FC = () => {
                 <div className="space-y-3">
                   {/* Visual 2x5 A4 Grid Preview Thumbnails */}
                   <div className="grid grid-cols-3 gap-2">
-                    <div className="p-2 rounded-xl bg-[#0B1120] border border-white/10 text-center space-y-1">
+                    <div className="p-2 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] text-center space-y-1">
                       <div className="grid grid-cols-2 gap-1 mx-auto w-10">
                         {Array.from({ length: 6 }).map((_, i) => (
                           <div key={i} className="h-1.5 rounded-xs bg-[#14B8A6]/40" />
                         ))}
                       </div>
-                      <span className="text-[9px] text-slate-400 block">Row Pair</span>
+                      <span className="text-[9px] text-[var(--app-text-muted)] block">Row Pair</span>
                     </div>
-                    <div className="p-2 rounded-xl bg-[#0B1120] border border-white/10 text-center space-y-1">
+                    <div className="p-2 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] text-center space-y-1">
                       <div className="grid grid-cols-2 gap-1 mx-auto w-10">
                         {Array.from({ length: 10 }).map((_, i) => (
                           <div key={i} className="h-1 rounded-xs bg-slate-500/60" />
                         ))}
                       </div>
-                      <span className="text-[9px] text-slate-400 block">10-Up Front</span>
+                      <span className="text-[9px] text-[var(--app-text-muted)] block">10-Up Front</span>
                     </div>
-                    <div className="p-2 rounded-xl bg-[#0B1120] border border-white/10 text-center space-y-1">
+                    <div className="p-2 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] text-center space-y-1">
                       <div className="grid grid-cols-2 gap-1 mx-auto w-10">
                         {Array.from({ length: 10 }).map((_, i) => (
                           <div key={i} className="h-1 rounded-xs bg-slate-600/60" />
                         ))}
                       </div>
-                      <span className="text-[9px] text-slate-400 block">Duplex Back</span>
+                      <span className="text-[9px] text-[var(--app-text-muted)] block">Duplex Back</span>
                     </div>
                   </div>
 
                   {/* Paginated Print Batch Range (Handles 1,000+ Cards Safely) */}
-                  <div className="p-3 rounded-xl bg-[#0B1120] border border-white/[0.08] space-y-2">
+                  <div className="p-3 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] space-y-2">
                     <div className="flex items-center justify-between text-[11px]">
-                      <span className="font-semibold text-slate-300">Print Batch Range</span>
+                      <span className="font-semibold text-[var(--app-text)]">Print Batch Range</span>
                       <select
                         value={printBatchSize}
                         onChange={(e) => {
                           setPrintBatchSize(Number(e.target.value) as 20 | 50 | 100);
                           setPrintBatchPage(1);
                         }}
-                        className="h-6 px-1.5 rounded-md bg-[#111827] border border-white/10 text-[10.5px] text-slate-300"
+                        className="h-6 px-1.5 rounded-md bg-[var(--app-surface)] border border-[var(--app-border)] text-[10.5px] text-[var(--app-text)]"
                       >
                         <option value={20}>20 cards / batch</option>
                         <option value={50}>50 cards / batch</option>
@@ -2273,7 +2313,7 @@ export const IdCardStudioPage: React.FC = () => {
                         type="button"
                         disabled={safePrintBatchPage <= 1}
                         onClick={() => setPrintBatchPage((p) => Math.max(1, p - 1))}
-                        className="px-2 py-1 rounded-lg bg-[#111827] border border-white/10 text-slate-300 disabled:opacity-40 cursor-pointer"
+                        className="px-2 py-1 rounded-lg bg-[var(--app-surface)] border border-[var(--app-border)] text-[var(--app-text)] disabled:opacity-40 cursor-pointer"
                       >
                         Prev Batch
                       </button>
@@ -2285,7 +2325,7 @@ export const IdCardStudioPage: React.FC = () => {
                         type="button"
                         disabled={safePrintBatchPage >= totalPrintBatches}
                         onClick={() => setPrintBatchPage((p) => Math.min(totalPrintBatches, p + 1))}
-                        className="px-2 py-1 rounded-lg bg-[#111827] border border-white/10 text-slate-300 disabled:opacity-40 cursor-pointer"
+                        className="px-2 py-1 rounded-lg bg-[var(--app-surface)] border border-[var(--app-border)] text-[var(--app-text)] disabled:opacity-40 cursor-pointer"
                       >
                         Next Batch
                       </button>
@@ -2295,7 +2335,7 @@ export const IdCardStudioPage: React.FC = () => {
                   <Button
                     onClick={() => handleTriggerPrint("10up-both")}
                     disabled={activePrintEntries.length === 0}
-                    className="w-full bg-[#14B8A6] hover:bg-[#0D9488] text-slate-950 font-bold text-xs h-10 rounded-xl cursor-pointer"
+                    className="w-full bg-[var(--app-accent)] hover:bg-[var(--app-accent-hover)] text-white font-semibold text-xs h-10 rounded-xl cursor-pointer"
                   >
                     <Layers className="h-4 w-4 mr-2" />
                     Front + Back Batch {safePrintBatchPage} ({activePrintEntries.length})
@@ -2304,7 +2344,7 @@ export const IdCardStudioPage: React.FC = () => {
                     variant="outline"
                     onClick={() => handleTriggerPrint("10up-fronts")}
                     disabled={activePrintEntries.length === 0}
-                    className="w-full border-white/15 bg-[#0B1120] hover:bg-white/5 text-slate-200 text-xs h-9 rounded-xl cursor-pointer"
+                    className="w-full border-white/15 bg-[#0B1120] hover:bg-white/5 text-[var(--app-text)] text-xs h-9 rounded-xl cursor-pointer"
                   >
                     Print Fronts Sheet (Batch {safePrintBatchPage})
                   </Button>
@@ -2312,7 +2352,7 @@ export const IdCardStudioPage: React.FC = () => {
                     variant="outline"
                     onClick={() => handleTriggerPrint("10up-backs")}
                     disabled={activePrintEntries.length === 0}
-                    className="w-full border-white/15 bg-[#0B1120] hover:bg-white/5 text-slate-200 text-xs h-9 rounded-xl cursor-pointer"
+                    className="w-full border-white/15 bg-[#0B1120] hover:bg-white/5 text-[var(--app-text)] text-xs h-9 rounded-xl cursor-pointer"
                   >
                     Print Backs Duplex (Batch {safePrintBatchPage})
                   </Button>
@@ -2320,14 +2360,14 @@ export const IdCardStudioPage: React.FC = () => {
               )}
 
               {/* Collapsible CR80 Specifications Accordion */}
-              <div className="pt-2 border-t border-white/[0.08]">
+              <div className="pt-2 border-t border-[var(--app-border)]">
                 <button
                   type="button"
                   onClick={() => setSpecsOpen(!specsOpen)}
-                  className="w-full flex items-center justify-between text-xs font-semibold text-slate-300 hover:text-white py-1 cursor-pointer"
+                  className="w-full flex items-center justify-between text-xs font-semibold text-[var(--app-text)] hover:text-white py-1 cursor-pointer"
                 >
                   <span className="flex items-center gap-1.5">
-                    <Sparkles className="h-3.5 w-3.5 text-[#14B8A6]" />
+                    <Sparkles className="h-3.5 w-3.5 text-[var(--app-accent)]" />
                     <span>CR80 Specifications</span>
                   </span>
                   <ChevronDown
@@ -2335,11 +2375,11 @@ export const IdCardStudioPage: React.FC = () => {
                   />
                 </button>
                 {specsOpen && (
-                  <div className="mt-2 p-3 rounded-xl bg-[#0B1120] border border-white/[0.06] text-[11px] font-mono text-slate-400 space-y-1">
+                  <div className="mt-2 p-3 rounded-xl bg-[#0B1120] border border-[var(--app-border)] text-[11px] font-mono text-[var(--app-text-muted)] space-y-1">
                     <div>Dimensions: 85.60 × 53.98 mm</div>
                     <div>Corner Radius: 3.18 mm (1/8 in)</div>
                     <div>Aspect Ratio: 1.586 (ISO/IEC 7810)</div>
-                    <div className="text-[#14B8A6]">
+                    <div className="text-[var(--app-accent)]">
                       Resolution:{" "}
                       {dpiOption === 600
                         ? "2024 × 1276 px @ 600 DPI"

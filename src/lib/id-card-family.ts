@@ -304,10 +304,15 @@ export async function drawFamilyCardToCanvas(
 
     ctx.fillStyle = pal.muted;
     ctx.font = `bold ${20 * scale}px monospace`;
-    ctx.fillText(`ID: ${member.dependentCode}`, infoX, 282 * scale);
+    ctx.fillText(`ID: ${member.dependentCode}`, infoX, 278 * scale);
 
-    ctx.font = `${17 * scale}px sans-serif`;
-    ctx.fillText(member.medicalNotes || "No acute alerts logged", infoX, 326 * scale, 450 * scale);
+    ctx.fillStyle = theme === "pearl" ? "#E11D48" : "#FDA4AF";
+    ctx.font = `bold ${18 * scale}px monospace`;
+    ctx.fillText(`SOS: ${member.emergencyContact || "1800-123-456"}`, infoX, 314 * scale, 450 * scale);
+
+    ctx.fillStyle = pal.muted;
+    ctx.font = `${16 * scale}px sans-serif`;
+    ctx.fillText(member.medicalNotes || "No acute alerts logged", infoX, 350 * scale, 450 * scale);
 
     // Compact Scannable QR Code on Right
     const qrBox = 188 * scale;
