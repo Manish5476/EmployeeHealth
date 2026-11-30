@@ -86,8 +86,8 @@ export const HospitalQueuePage: React.FC = () => {
         </div>
       )}
 
-      {/* Applications Table */}
-      <div className="bg-[var(--app-surface)] rounded-2xl border border-[var(--app-border)] shadow-2xs overflow-hidden">
+      {/* Desktop Applications Table */}
+      <div className="hidden md:block bg-[var(--app-surface)] rounded-2xl border border-[var(--app-border)] shadow-2xs overflow-hidden">
         <div className="h-[calc(100vh-290px)] min-h-[260px] overflow-y-auto overflow-x-auto themed-scrollbar">
         <table className="w-full text-left border-collapse text-sm">
           <thead className="sticky top-0 z-10 bg-[var(--app-surface-2)] border-b border-[var(--app-border)]">
@@ -162,6 +162,68 @@ export const HospitalQueuePage: React.FC = () => {
           </tbody>
         </table>
         </div>
+      </div>
+
+      {/* Mobile Card View */}
+      <div className="md:hidden space-y-3">
+        {loading ? (
+          <div className="p-6 text-center text-xs text-[var(--app-text-muted)]">
+            Loading applications...
+          </div>
+        ) : applications.length === 0 ? (
+          <div className="p-6 text-center text-xs text-[var(--app-text-muted)]">
+            No hospital staff applications pending.
+          </div>
+        ) : (
+          applications.map((app) => (
+            <div
+              key={app.id}
+              className="bg-[var(--app-surface)] border border-[var(--app-border)] rounded-2xl p-4 space-y-3 shadow-2xs text-xs"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <div className="font-bold text-sm text-[var(--app-text)]">
+                    {app.hospital_name}
+                  </div>
+                  <div className="font-mono text-[11px] text-[var(--app-text-muted)] mt-0.5">
+                    License: {app.medical_license_number}
+                  </div>
+                </div>
+                <Badge
+                  variant="outline"
+                  className={
+                    app.status === "approved"
+                      ? "bg-emerald-500/10 text-emerald-700 border-emerald-500/30 text-[10px]"
+                      : app.status === "rejected"
+                        ? "bg-rose-500/10 text-rose-700 border-rose-500/30 text-[10px]"
+                        : "bg-amber-500/10 text-amber-700 border-amber-500/30 text-[10px]"
+                  }
+                >
+                  {app.status}
+                </Badge>
+              </div>
+              {app.status === "pending" && (
+                <div className="flex items-center gap-2 pt-2 border-t border-[var(--app-border)]">
+                  <Button
+                    size="sm"
+                    onClick={() => handleUpdateStatus(app.id, "approved")}
+                    className="flex-1 bg-emerald-700 hover:bg-emerald-800 text-white h-9 text-xs font-bold rounded-xl"
+                  >
+                    Approve
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => handleUpdateStatus(app.id, "rejected")}
+                    className="flex-1 border-rose-300 text-rose-700 hover:bg-rose-50 h-9 text-xs font-bold rounded-xl"
+                  >
+                    Reject
+                  </Button>
+                </div>
+              )}
+            </div>
+          ))
+        )}
       </div>
     </div>
   );

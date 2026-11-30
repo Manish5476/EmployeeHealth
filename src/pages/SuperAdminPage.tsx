@@ -451,24 +451,24 @@ export const SuperAdminPage: React.FC = () => {
         </div>
       )}
 
-      {/* Admin Section Tabs */}
-      <div className="flex items-center gap-2 border-b border-[var(--app-border)] pb-1">
+      {/* Segmented Pill Tabs */}
+      <div className="inline-flex max-w-full overflow-x-auto scrollbar-none gap-1 p-1 rounded-2xl bg-[var(--app-surface-2)] border border-[var(--app-border)]">
         <button
           onClick={() => setActiveTab("logins")}
-          className={`px-4 py-2 text-xs font-semibold rounded-t-xl border-b-2 transition-colors cursor-pointer ${
+          className={`px-3.5 py-2 text-xs rounded-xl whitespace-nowrap flex items-center gap-2 transition-all cursor-pointer ${
             activeTab === "logins"
-              ? "border-[var(--app-accent)] text-[var(--app-accent-text)] bg-[var(--app-surface)]"
-              : "border-transparent text-[var(--app-text-muted)] hover:text-[var(--app-text)]"
+              ? "bg-[var(--app-surface)] text-[var(--app-text)] font-semibold shadow-2xs"
+              : "text-[var(--app-text-muted)] hover:text-[var(--app-text)] font-medium"
           }`}
         >
-          Login &amp; Access Control ({employees.length})
+          <span>Login &amp; Access Control ({employees.length})</span>
         </button>
         <button
           onClick={() => setActiveTab("approvals")}
-          className={`px-4 py-2 text-xs font-semibold rounded-t-xl border-b-2 transition-colors flex items-center gap-2 cursor-pointer ${
+          className={`px-3.5 py-2 text-xs rounded-xl whitespace-nowrap flex items-center gap-2 transition-all cursor-pointer ${
             activeTab === "approvals"
-              ? "border-[var(--app-accent)] text-[var(--app-accent-text)] bg-[var(--app-surface)]"
-              : "border-transparent text-[var(--app-text-muted)] hover:text-[var(--app-text)]"
+              ? "bg-[var(--app-surface)] text-[var(--app-text)] font-semibold shadow-2xs"
+              : "text-[var(--app-text-muted)] hover:text-[var(--app-text)] font-medium"
           }`}
         >
           <span>Profile Change Approvals</span>
@@ -538,8 +538,8 @@ export const SuperAdminPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Employee Login Management Roster Table */}
-      <div className="bg-[var(--app-surface)] rounded-2xl border border-[var(--app-border)] shadow-2xs overflow-hidden">
+      {/* Desktop Employee Login Management Roster Table */}
+      <div className="hidden md:block bg-[var(--app-surface)] rounded-2xl border border-[var(--app-border)] shadow-2xs overflow-hidden">
         <div className="h-[calc(100vh-340px)] min-h-[260px] overflow-y-auto overflow-x-auto themed-scrollbar">
           <table className="w-full text-left text-xs text-[var(--app-text-muted)]">
             <thead className="sticky top-0 z-10 bg-[var(--app-surface-2)] text-[var(--app-text-muted)] uppercase tracking-wider text-[11px] font-bold border-b border-[var(--app-border)]">
@@ -694,6 +694,99 @@ export const SuperAdminPage: React.FC = () => {
             </tbody>
           </table>
         </div>
+      </div>
+
+      {/* Mobile Card View for Login & Access Control */}
+      <div className="md:hidden space-y-3">
+        {loading ? (
+          <div className="p-6 text-center text-xs text-[var(--app-text-muted)]">
+            Loading employee roster...
+          </div>
+        ) : filteredEmployees.length === 0 ? (
+          <div className="p-6 text-center text-xs text-[var(--app-text-muted)]">
+            No matching employees found.
+          </div>
+        ) : (
+          filteredEmployees.map((emp) => (
+            <div
+              key={emp.id}
+              className="bg-[var(--app-surface)] border border-[var(--app-border)] rounded-2xl p-4 space-y-3 shadow-2xs"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="font-bold text-sm text-[var(--app-text)] truncate">
+                    {emp.full_name}
+                  </div>
+                  <div className="text-[11px] text-[var(--app-text-muted)] truncate">
+                    {emp.email}
+                  </div>
+                  <div className="text-[11px] font-mono text-[var(--app-text-muted)] mt-0.5">
+                    {emp.employee_id} · {emp.department}
+                  </div>
+                </div>
+                {emp.is_active ? (
+                  emp.user_id ? (
+                    <Badge className="bg-emerald-600 text-white text-[10px] shrink-0">
+                      Login Allowed
+                    </Badge>
+                  ) : (
+                    <Badge
+                      variant="outline"
+                      className="text-amber-700 border-amber-300 bg-amber-50 text-[10px] shrink-0"
+                    >
+                      Needs Setup
+                    </Badge>
+                  )
+                ) : (
+                  <Badge className="bg-rose-600 text-white text-[10px] shrink-0">Blocked</Badge>
+                )}
+              </div>
+
+              <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--app-border)]">
+                <select
+                  value={emp.role}
+                  disabled={!emp.user_id}
+                  onChange={(e) => handleRoleChange(emp, e.target.value as UserRole)}
+                  className="text-xs px-2.5 py-1.5 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-2)] text-[var(--app-text)] disabled:opacity-50"
+                >
+                  <option value="employee">Employee</option>
+                  <option value="hr">HR Operations</option>
+                  <option value="org_admin">Org Admin</option>
+                  <option value="hospital_viewer">Hospital Staff</option>
+                  {currentUserRole === "super_admin" && (
+                    <option value="super_admin">Super Admin</option>
+                  )}
+                </select>
+
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => handleToggleLoginAccess(emp)}
+                    className={`text-xs h-8 px-2.5 rounded-xl ${
+                      emp.is_active
+                        ? "text-rose-600 border-rose-200"
+                        : "text-emerald-600 border-emerald-200"
+                    }`}
+                  >
+                    {emp.is_active ? "Block" : "Allow"}
+                  </Button>
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      setProvisionEmp(emp);
+                      setNewPassword("Pass" + Math.floor(100000 + Math.random() * 900000) + "!");
+                      setProvisionResult(null);
+                    }}
+                    className="bg-[var(--app-accent)] hover:bg-[var(--app-accent-hover)] text-white text-xs h-8 px-2.5 rounded-xl"
+                  >
+                    {emp.user_id ? "Reset PW" : "Set Login"}
+                  </Button>
+                </div>
+              </div>
+            </div>
+          ))
+        )}
       </div>
         </>
       )}

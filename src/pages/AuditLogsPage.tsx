@@ -118,32 +118,38 @@ export const AuditLogsPage: React.FC = () => {
         </Button>
       </div>
 
-      {/* Tabs */}
-      <div className="flex border-b border-slate-200 space-x-2">
+      {/* Segmented Pill Tabs */}
+      <div className="inline-flex max-w-full overflow-x-auto scrollbar-none gap-1 p-1 rounded-2xl bg-[var(--app-surface-2)] border border-[var(--app-border)]">
         <button
           onClick={() => setActiveTab("admin")}
-          className={`py-2.5 px-3.5 text-xs font-medium border-b-2 min-h-[40px] flex items-center gap-2 transition-colors ${
+          className={`px-3.5 py-2 text-xs rounded-xl whitespace-nowrap flex items-center gap-2 transition-all cursor-pointer ${
             activeTab === "admin"
-              ? "border-blue-600 text-blue-700 font-semibold"
-              : "border-transparent text-slate-500 hover:text-slate-900 hover:border-slate-300"
+              ? "bg-[var(--app-surface)] text-[var(--app-text)] font-semibold shadow-2xs"
+              : "text-[var(--app-text-muted)] hover:text-[var(--app-text)] font-medium"
           }`}
         >
-          <ShieldCheck className="h-3.5 w-3.5" /> Admin Health Reads ({adminLogs.length})
+          <ShieldCheck
+            className={`h-3.5 w-3.5 ${activeTab === "admin" ? "text-[var(--app-accent)]" : ""}`}
+          />
+          <span>Admin Health Reads ({adminLogs.length})</span>
         </button>
         <button
           onClick={() => setActiveTab("qr")}
-          className={`py-2.5 px-3.5 text-xs font-medium border-b-2 min-h-[40px] flex items-center gap-2 transition-colors ${
+          className={`px-3.5 py-2 text-xs rounded-xl whitespace-nowrap flex items-center gap-2 transition-all cursor-pointer ${
             activeTab === "qr"
-              ? "border-blue-600 text-blue-700 font-semibold"
-              : "border-transparent text-slate-500 hover:text-slate-900 hover:border-slate-300"
+              ? "bg-[var(--app-surface)] text-[var(--app-text)] font-semibold shadow-2xs"
+              : "text-[var(--app-text-muted)] hover:text-[var(--app-text)] font-medium"
           }`}
         >
-          <Activity className="h-3.5 w-3.5" /> Emergency QR Scans ({qrLogs.length})
+          <Activity
+            className={`h-3.5 w-3.5 ${activeTab === "qr" ? "text-[var(--app-accent)]" : ""}`}
+          />
+          <span>Emergency QR Scans ({qrLogs.length})</span>
         </button>
       </div>
 
-      {/* Table */}
-      <div className="bg-[var(--app-surface)] rounded-2xl border border-[var(--app-border)] shadow-2xs overflow-hidden">
+      {/* Desktop Table */}
+      <div className="hidden md:block bg-[var(--app-surface)] rounded-2xl border border-[var(--app-border)] shadow-2xs overflow-hidden">
         <div className="h-[calc(100vh-310px)] min-h-[260px] overflow-y-auto overflow-x-auto themed-scrollbar">
         {activeTab === "admin" ? (
           <table className="w-full text-left border-collapse text-sm">
@@ -243,6 +249,71 @@ export const AuditLogsPage: React.FC = () => {
           </table>
         )}
         </div>
+      </div>
+
+      {/* Mobile Card View */}
+      <div className="md:hidden space-y-3">
+        {loading ? (
+          <div className="p-6 text-center text-xs text-[var(--app-text-muted)]">
+            Loading audit ledger...
+          </div>
+        ) : activeTab === "admin" ? (
+          adminLogs.length === 0 ? (
+            <div className="p-6 text-center text-xs text-[var(--app-text-muted)]">
+              No administrative health access logs recorded yet.
+            </div>
+          ) : (
+            adminLogs.map((log) => (
+              <div
+                key={log.id}
+                className="bg-[var(--app-surface)] border border-[var(--app-border)] rounded-2xl p-4 space-y-2 shadow-2xs text-xs"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-[11px] text-[var(--app-text-muted)]">
+                    {new Date(log.accessed_at).toLocaleString()}
+                  </span>
+                  <Badge variant="outline" className="text-[10px]">
+                    24h Window
+                  </Badge>
+                </div>
+                <p className="font-medium text-[var(--app-text)]">{log.reason}</p>
+                <div className="text-[11px] font-mono text-[var(--app-text-muted)] truncate">
+                  Admin: {log.admin_user_id.slice(0, 8)}… · Target: {log.target_user_id?.slice(0, 8) || "Unlinked"}
+                </div>
+              </div>
+            ))
+          )
+        ) : qrLogs.length === 0 ? (
+          <div className="p-6 text-center text-xs text-[var(--app-text-muted)]">
+            No emergency QR scans logged yet.
+          </div>
+        ) : (
+          qrLogs.map((log) => (
+            <div
+              key={log.id}
+              className="bg-[var(--app-surface)] border border-[var(--app-border)] rounded-2xl p-4 space-y-2 shadow-2xs text-xs"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-[11px] text-[var(--app-text-muted)]">
+                  {new Date(log.created_at).toLocaleString()}
+                </span>
+                {log.access_granted ? (
+                  <Badge className="bg-emerald-600 text-white text-[10px]">Disclosed</Badge>
+                ) : (
+                  <Badge variant="outline" className="text-rose-600 border-rose-300 text-[10px]">
+                    Denied
+                  </Badge>
+                )}
+              </div>
+              <div className="font-medium text-[var(--app-text)]">
+                {log.reason || "Public Scan"} · IP: {log.request_ip || "127.0.0.1"}
+              </div>
+              <div className="text-[11px] text-[var(--app-text-muted)] truncate">
+                {log.device_info || "Mobile Browser"}
+              </div>
+            </div>
+          ))
+        )}
       </div>
     </div>
   );
