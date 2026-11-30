@@ -922,6 +922,7 @@ export const IdCardStudioPage: React.FC = () => {
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
       {/* Hidden QR Canvases for Instantaneous Native Canvas Export */}
+      <div id="studio-interactive-ui" className="space-y-6">
       <div className="sr-only pointer-events-none" aria-hidden="true">
         {employees.map((emp) => (
           <QRCodeCanvas
@@ -1861,6 +1862,7 @@ export const IdCardStudioPage: React.FC = () => {
           </div>
         </div>
       )}
+      </div>
 
       {/* PRINT CONTAINER (Only visible in Print Window Dialog) */}
       <style>{`
@@ -1869,18 +1871,21 @@ export const IdCardStudioPage: React.FC = () => {
             size: A4 portrait;
             margin: 10mm;
           }
-          html, body, #root {
+          html, body, #root, #root > div, #root > div > div, #main-content, #main-content > div {
+            display: block !important;
             height: auto !important;
+            min-height: 0 !important;
             overflow: visible !important;
             background: #ffffff !important;
             margin: 0 !important;
             padding: 0 !important;
+            max-width: none !important;
           }
           aside, header, nav {
             display: none !important;
           }
-          body * {
-            visibility: hidden !important;
+          #studio-interactive-ui {
+            display: none !important;
           }
           #print-deck-container, #print-deck-container * {
             visibility: visible !important;
@@ -1890,9 +1895,7 @@ export const IdCardStudioPage: React.FC = () => {
           }
           #print-deck-container {
             display: block !important;
-            position: fixed !important;
-            left: 0 !important;
-            top: 0 !important;
+            position: static !important;
             width: 100% !important;
             background: #ffffff !important;
             margin: 0 !important;
@@ -1901,6 +1904,8 @@ export const IdCardStudioPage: React.FC = () => {
           .a4-page-break {
             page-break-after: always;
             break-after: page;
+            break-inside: avoid;
+            padding-top: 2mm;
           }
           .a4-page-break:last-child {
             page-break-after: auto;

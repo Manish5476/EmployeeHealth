@@ -464,18 +464,32 @@ export const EmployeeDetailPage: React.FC = () => {
 
     setSavingItem(true);
     try {
-      const { error } = await supabase.rpc("save_employee_health_record", {
-        _employee_id: employee.id,
-        _record_type: "allergy",
-        _payload: {
+      const canDirectWrite = !employee.user_id || employee.user_id === user?.id;
+      if (canDirectWrite && healthData.profile?.id) {
+        const { error } = await supabase.from("allergies").insert({
+          employee_id: employee.id,
+          owner_user_id: employee.user_id || null,
+          organization_id: employee.organization_id,
+          medical_profile_id: healthData.profile.id,
           kind: algKind,
           allergen: algName.trim(),
           severity: algSeverity,
           reaction: algReaction.trim() || null,
-        },
-      });
-
-      if (error) throw error;
+        });
+        if (error) throw error;
+      } else {
+        const { error } = await supabase.rpc("save_employee_health_record", {
+          _employee_id: employee.id,
+          _record_type: "allergy",
+          _payload: {
+            kind: algKind,
+            allergen: algName.trim(),
+            severity: algSeverity,
+            reaction: algReaction.trim() || null,
+          },
+        });
+        if (error) throw error;
+      }
 
       setShowAddAllergyModal(false);
       setAlgName("");
@@ -497,17 +511,30 @@ export const EmployeeDetailPage: React.FC = () => {
 
     setSavingItem(true);
     try {
-      const { error } = await supabase.rpc("save_employee_health_record", {
-        _employee_id: employee.id,
-        _record_type: "condition",
-        _payload: {
+      const canDirectWrite = !employee.user_id || employee.user_id === user?.id;
+      if (canDirectWrite && healthData.profile?.id) {
+        const { error } = await supabase.from("conditions").insert({
+          employee_id: employee.id,
+          owner_user_id: employee.user_id || null,
+          organization_id: employee.organization_id,
+          medical_profile_id: healthData.profile.id,
           condition_name: condName.trim(),
           diagnosis_date: condDate || null,
           notes: condNotes.trim() || null,
-        },
-      });
-
-      if (error) throw error;
+        });
+        if (error) throw error;
+      } else {
+        const { error } = await supabase.rpc("save_employee_health_record", {
+          _employee_id: employee.id,
+          _record_type: "condition",
+          _payload: {
+            condition_name: condName.trim(),
+            diagnosis_date: condDate || null,
+            notes: condNotes.trim() || null,
+          },
+        });
+        if (error) throw error;
+      }
 
       setShowAddConditionModal(false);
       setCondName("");
@@ -530,17 +557,30 @@ export const EmployeeDetailPage: React.FC = () => {
 
     setSavingItem(true);
     try {
-      const { error } = await supabase.rpc("save_employee_health_record", {
-        _employee_id: employee.id,
-        _record_type: "medication",
-        _payload: {
+      const canDirectWrite = !employee.user_id || employee.user_id === user?.id;
+      if (canDirectWrite && healthData.profile?.id) {
+        const { error } = await supabase.from("medications").insert({
+          employee_id: employee.id,
+          owner_user_id: employee.user_id || null,
+          organization_id: employee.organization_id,
+          medical_profile_id: healthData.profile.id,
           name: medName.trim(),
           dose: medDose.trim() || null,
           frequency: medFreq.trim() || null,
-        },
-      });
-
-      if (error) throw error;
+        });
+        if (error) throw error;
+      } else {
+        const { error } = await supabase.rpc("save_employee_health_record", {
+          _employee_id: employee.id,
+          _record_type: "medication",
+          _payload: {
+            name: medName.trim(),
+            dose: medDose.trim() || null,
+            frequency: medFreq.trim() || null,
+          },
+        });
+        if (error) throw error;
+      }
 
       setShowAddMedicationModal(false);
       setMedName("");
@@ -563,18 +603,31 @@ export const EmployeeDetailPage: React.FC = () => {
 
     setSavingItem(true);
     try {
-      const { error } = await supabase.rpc("save_employee_health_record", {
-        _employee_id: employee.id,
-        _record_type: "contact",
-        _payload: {
+      const canDirectWrite = !employee.user_id || employee.user_id === user?.id;
+      if (canDirectWrite) {
+        const { error } = await supabase.from("emergency_contacts").insert({
+          employee_id: employee.id,
+          owner_user_id: employee.user_id || null,
+          organization_id: employee.organization_id,
           name: contactName.trim(),
           relation: contactRelation,
           phone: contactPhone.trim(),
           priority_order: healthData.contacts.length + 1,
-        },
-      });
-
-      if (error) throw error;
+        });
+        if (error) throw error;
+      } else {
+        const { error } = await supabase.rpc("save_employee_health_record", {
+          _employee_id: employee.id,
+          _record_type: "contact",
+          _payload: {
+            name: contactName.trim(),
+            relation: contactRelation,
+            phone: contactPhone.trim(),
+            priority_order: healthData.contacts.length + 1,
+          },
+        });
+        if (error) throw error;
+      }
 
       setShowAddContactModal(false);
       setContactName("");
@@ -596,15 +649,23 @@ export const EmployeeDetailPage: React.FC = () => {
 
     setSavingItem(true);
     try {
-      const { error } = await supabase.rpc("save_employee_health_record", {
-        _employee_id: employee.id,
-        _record_type: "blood_group",
-        _payload: {
-          blood_group: newBloodGroup,
-        },
-      });
-
-      if (error) throw error;
+      const canDirectWrite = !employee.user_id || employee.user_id === user?.id;
+      if (canDirectWrite && healthData.profile?.id) {
+        const { error } = await supabase
+          .from("medical_profiles")
+          .update({ blood_group: newBloodGroup })
+          .eq("id", healthData.profile.id);
+        if (error) throw error;
+      } else {
+        const { error } = await supabase.rpc("save_employee_health_record", {
+          _employee_id: employee.id,
+          _record_type: "blood_group",
+          _payload: {
+            blood_group: newBloodGroup,
+          },
+        });
+        if (error) throw error;
+      }
 
       setShowBloodGroupModal(false);
       setFeedbackMessage("✅ Blood group updated.");
