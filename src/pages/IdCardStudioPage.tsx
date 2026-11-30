@@ -1,41 +1,35 @@
-﻿import React, { useState, useEffect } from "react";
-import { QRCodeSVG, QRCodeCanvas } from "qrcode.react";
+﻿import React, { useState, useEffect, useCallback, useRef } from "react";
+import { QRCodeSVG } from "qrcode.react";
 import {
-  CreditCard,
-  Download,
-  Printer,
-  RefreshCw,
-  Search,
-  ShieldCheck,
-  Building,
-  User,
-  HeartPulse,
-  CheckCircle2,
-  CheckSquare,
-  Square,
-  Layers,
-  Eye,
-  Radio,
-  FileDown,
-  X,
-  RotateCcw,
-  ExternalLink,
-  Copy,
-  Check,
   Archive,
-  Upload,
-  Users,
-  Plus,
-  Pencil,
+  Camera,
+  Check,
   ChevronDown,
+  Copy,
+  Download,
+  Grid2x2,
+  KeyRound,
+  Layers,
+  Moon,
+  PackageCheck,
+  Plus,
+  QrCode,
+  RefreshCw,
+  Rotate3d,
+  Ruler,
+  Search,
+  ShieldPlus,
+  Smartphone,
   Sparkles,
-  ArrowUpLeft,
+  Sun,
+  Trash2,
+  Upload,
+  Link2,
 } from "lucide-react";
-import { SimpleZipBuilder } from "@/lib/zip-builder";
+import "@/styles/id-card-studio.css";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { SimpleZipBuilder } from "@/lib/zip-builder";
 import { FamilyMemberCardModal } from "@/components/FamilyMemberCardModal";
 import {
   type FamilyMemberCardItem,
@@ -45,185 +39,176 @@ import {
   saveStoredFamilyMembers,
   getFamilyQrUrl,
   getFamilyThemePalette,
-  drawFamilyCardToCanvas,
-  drawFamilyCombinedCardToCanvas,
 } from "@/lib/id-card-family";
+import {
+  EMPLOYEE_CARD_THEMES,
+  type EmployeeCardThemeKey,
+} from "@/lib/id-card-themes";
+import {
+  EmployeeCardFrontFace,
+  EmployeeCardBackFace,
+  FamilyCardFrontFace,
+  FamilyCardBackFace,
+  type CardOrientation,
+  type StudioEmployeeCardData,
+} from "@/components/studio/Cr80CardFaces";
+import {
+  renderCr80CardCanvas,
+  renderCombinedCr80Canvas,
+  type StudioCanvasItem,
+} from "@/lib/id-card-canvas";
+import {
+  A4PrintSheetView,
+  type A4SheetMode,
+} from "@/components/studio/A4PrintSheetView";
+import {
+  PhoneEmergencySimulatorModal,
+  type PhonePreviewTarget,
+} from "@/components/studio/PhoneEmergencySimulatorModal";
 
-export interface EmployeeOption {
-  id: string;
-  full_name: string;
-  employee_id: string;
-  department: string;
-  designation: string;
-  user_id: string | null;
-  blood_group?: string;
-  card_number?: string;
-  valid_until?: string;
-  active_token?: string;
-  phone?: string | null;
-  office_phone?: string | null;
-  emergency_phone?: string | null;
-  date_of_birth?: string | null;
-  address?: string | null;
+type WorkspaceMode = "studio" | "print";
+type InspectorTab = "properties" | "security" | "bulk";
+type ViewMode = "3d" | "sbs";
+type StageLighting = "dark" | "daylight";
+type BulkScopeFilter = "all" | "employees" | "family";
+type ZipLayoutMode = "combined" | "separate" | "fronts" | "backs";
+
+function getInitials(name: string): string {
+  return (
+    name
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((s) => s[0]?.toUpperCase() || "")
+      .join("") || "ID"
+  );
 }
 
-type StudioPrintMode = "single" | "10up-fronts" | "10up-backs" | "10up-both";
-type BatchEntityFilter = "all" | "employees" | "family";
+function getEmployeeQrUrl(emp: StudioEmployeeCardData, customToken?: string | null): string {
+  const code = customToken || emp.employee_id || emp.id;
+  const isLocalhost =
+    typeof window !== "undefined" &&
+    (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
+  const baseUrl =
+    typeof window === "undefined"
+      ? "https://app.example.com/"
+      : isLocalhost
+        ? "https://manish5476.github.io/EmployeeHealth/"
+        : `${window.location.origin}${
+            window.location.pathname.endsWith("/")
+              ? window.location.pathname
+              : window.location.pathname + "/"
+          }`;
+  return `${baseUrl}#/e/${encodeURIComponent(code)}`;
+}
+
+async function canvasToUint8Array(canvas: HTMLCanvasElement): Promise<Uint8Array> {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (!blob) {
+        reject(new Error("Canvas toBlob failed"));
+        return;
+      }
+      blob.arrayBuffer().then((buf) => resolve(new Uint8Array(buf))).catch(reject);
+    }, "image/png");
+  });
+}
 
 export const IdCardStudioPage: React.FC = () => {
   const { organizationId, loading: authLoading } = useAuth();
-  const [employees, setEmployees] = useState<EmployeeOption[]>([]);
-  const [selectedEmp, setSelectedEmp] = useState<EmployeeOption | null>(null);
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
-  // Family Member (Dependent) State
+  // Directory & Family Data
+  const [employees, setEmployees] = useState<StudioEmployeeCardData[]>([]);
+  const [loading, setLoading] = useState(true);
   const [familyMembers, setFamilyMembers] = useState<FamilyMemberCardItem[]>(() =>
     loadStoredFamilyMembers(),
   );
+
+  // Active Target on Stage
+  const [activeTarget, setActiveTarget] = useState<{
+    type: "employee" | "family";
+    id: string;
+  }>({ type: "employee", id: "" });
+
+  // Batch Selection Sets
+  const [selectedEmpIds, setSelectedEmpIds] = useState<Set<string>>(new Set());
   const [selectedFamilyIds, setSelectedFamilyIds] = useState<Set<string>>(new Set());
-  const [activeCardTarget, setActiveCardTarget] = useState<"employee" | "family">("employee");
-  const [selectedFamilyId, setSelectedFamilyId] = useState<string | null>(null);
-  const [familyTheme, setFamilyTheme] = useState<FamilyTheme>("emerald");
-  const [familyModalOpen, setFamilyModalOpen] = useState(false);
-  const [editingFamily, setEditingFamily] = useState<FamilyMemberCardItem | null>(null);
 
-  const [loading, setLoading] = useState(true);
-  const [issuing, setIssuing] = useState(false);
-  const [rawToken, setRawToken] = useState<string | null>(null);
-  const [cardNumber, setCardNumber] = useState<string>("CR80-PENDING");
-  const [validUntil, setValidUntil] = useState<string>("2028-12-31");
-  const [dpiOption, setDpiOption] = useState<300 | 600>(300);
+  // Directory Filters
   const [search, setSearch] = useState("");
-  const [departmentFilter, setDepartmentFilter] = useState("all");
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [departmentFilter, setDepartmentFilter] = useState("ALL");
 
-  // Card Appearance & Interactive 3D Controls
+  // Studio Workspace & View States
+  const [workspaceMode, setWorkspaceMode] = useState<WorkspaceMode>("studio");
+  const [inspectorTab, setInspectorTab] = useState<InspectorTab>("properties");
+  const [viewMode, setViewMode] = useState<ViewMode>("3d");
+  const [orientation, setOrientation] = useState<CardOrientation>("landscape");
+  const [stageLighting, setStageLighting] = useState<StageLighting>("dark");
+  const [dpi, setDpi] = useState<300 | 600>(300);
   const [isFlipped, setIsFlipped] = useState(false);
-  const [viewMode, setViewMode] = useState<"flip" | "dual">("flip");
-  const [cardTheme, setCardTheme] = useState<"navy" | "slate" | "white">("navy");
-  const [cardDesign, setCardDesign] = useState<"classic" | "lanyard">("classic");
 
-  // Organization Branding
-  const [orgName, setOrgName] = useState<string>(
-    () => localStorage.getItem("eh_org_branding_name") || "Family Health ID",
+  // Luxury Material Themes
+  const [empTheme, setEmpTheme] = useState<EmployeeCardThemeKey>("carbon");
+  const [famTheme, setFamTheme] = useState<FamilyTheme>("emerald");
+
+  // Bulk & A4 Print States
+  const [bulkFilter, setBulkFilter] = useState<BulkScopeFilter>("all");
+  const [zipLayout, setZipLayout] = useState<ZipLayoutMode>("combined");
+  const [a4Mode, setA4Mode] = useState<A4SheetMode>("both");
+  const [a4CropMarks, setA4CropMarks] = useState(true);
+  const [zipBusy, setZipBusy] = useState(false);
+
+  // Security & Token State
+  const [tokensByEmpId, setTokensByEmpId] = useState<Record<string, string>>({});
+  const [reissueConfirmOpen, setReissueConfirmOpen] = useState(false);
+  const [issuingToken, setIssuingToken] = useState(false);
+  const [copiedUrl, setCopiedUrl] = useState(false);
+
+  // Modals & Toast
+  const [familyModalOpen, setFamilyModalOpen] = useState(false);
+  const [familyModalParent, setFamilyModalParent] = useState<StudioEmployeeCardData | null>(null);
+  const [editingFamily, setEditingFamily] = useState<FamilyMemberCardItem | null>(null);
+  const [phoneModalOpen, setPhoneModalOpen] = useState(false);
+  const [toastMsg, setToastMsg] = useState<{ text: string; kind: "success" | "info" | "error" } | null>(
+    null,
   );
-  const [orgLogoDataUrl, setOrgLogoDataUrl] = useState<string | null>(
-    () => localStorage.getItem("eh_org_branding_logo"),
-  );
 
-  // Right Studio Tabs & Export Options
-  const [rightTab, setRightTab] = useState<"zip" | "print">("zip");
-  const [specsOpen, setSpecsOpen] = useState(false);
-  const [mobileTab, setMobileTab] = useState<"preview" | "directory" | "bulk">("preview");
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const sceneRef = useRef<HTMLDivElement | null>(null);
+  const photoInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Bulk Export State
-  const [bulkExporting, setBulkExporting] = useState(false);
-  const [bulkProgress, setBulkProgress] = useState<{
-    current: number;
-    total: number;
-    empName: string;
-  } | null>(null);
-  const [bulkZipFormat, setBulkZipFormat] = useState<"combined" | "separate" | "fronts" | "backs">(
-    "combined",
-  );
-  const [includeFamilyInBulk, setIncludeFamilyInBulk] = useState(true);
-  const [batchFilter, setBatchFilter] = useState<BatchEntityFilter>("all");
-  const [printMode, setPrintMode] = useState<StudioPrintMode>("10up-both");
-  const [copiedLink, setCopiedLink] = useState(false);
+  const showToast = useCallback((text: string, kind: "success" | "info" | "error" = "info") => {
+    setToastMsg({ text, kind });
+  }, []);
 
-  // Scalability Pagination (1,000+ employees): Directory & Print Batching
-  const [dirPage, setDirPage] = useState(1);
-  const [dirPageSize, setDirPageSize] = useState<10 | 25 | 50>(25);
-  const [totalEmployeesCount, setTotalEmployeesCount] = useState(0);
-  const [departments, setDepartments] = useState<string[]>([]);
-  const [printBatchSize, setPrintBatchSize] = useState<20 | 50 | 100>(20);
-  const [printBatchPage, setPrintBatchPage] = useState(1);
-
-  const handleOrgNameChange = (value: string) => {
-    setOrgName(value);
-    localStorage.setItem("eh_org_branding_name", value);
-  };
-
-  const handleOrgLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        setOrgLogoDataUrl(reader.result);
-        localStorage.setItem("eh_org_branding_logo", reader.result);
-      }
-    };
-    reader.readAsDataURL(file);
-    e.target.value = "";
-  };
-
-  const clearOrgLogo = () => {
-    setOrgLogoDataUrl(null);
-    localStorage.removeItem("eh_org_branding_logo");
-  };
-
-  // Load distinct departments once for filter dropdown
   useEffect(() => {
-    if (authLoading) return;
-    let cancelled = false;
-    const loadDepts = async () => {
-      let q = supabase
-        .from("employees")
-        .select("department")
-        .eq("is_active", true)
-        .is("deleted_at", null);
-      if (organizationId) q = q.eq("organization_id", organizationId);
-      const { data } = await q;
-      if (cancelled || !data) return;
-      const unique = Array.from(
-        new Set(data.map((r) => r.department).filter((d): d is string => Boolean(d))),
-      ).sort();
-      setDepartments(unique);
-    };
-    void loadDepts();
-    return () => {
-      cancelled = true;
-    };
-  }, [organizationId, authLoading]);
+    if (!toastMsg) return;
+    const t = setTimeout(() => setToastMsg(null), 3200);
+    return () => clearTimeout(t);
+  }, [toastMsg]);
 
-  // Fetch paginated active employees + seed sample family members under Bob Kumar (EMP-102)
+  // Load Employees, Medical Blood Groups & Family Members from Supabase
   useEffect(() => {
     if (authLoading) return;
     let cancelled = false;
 
-    const loadEmps = async () => {
+    const loadDirectory = async () => {
       setLoading(true);
       try {
-        const from = (dirPage - 1) * dirPageSize;
-        const to = from + dirPageSize - 1;
-
         let query = supabase
           .from("employees")
-          .select("*", { count: "exact" })
+          .select("*")
           .eq("is_active", true)
           .is("deleted_at", null)
-          .order("full_name")
-          .range(from, to);
+          .order("full_name");
 
         if (organizationId) {
           query = query.eq("organization_id", organizationId);
         }
-        if (departmentFilter !== "all") {
-          query = query.eq("department", departmentFilter);
-        }
-        const trimmedSearch = search.trim();
-        if (trimmedSearch) {
-          query = query.or(
-            `full_name.ilike.%${trimmedSearch}%,employee_id.ilike.%${trimmedSearch}%,department.ilike.%${trimmedSearch}%,designation.ilike.%${trimmedSearch}%`,
-          );
-        }
 
-        const { data, count, error } = await query;
+        const { data, error } = await query;
         if (error) throw error;
         if (cancelled) return;
-
-        setTotalEmployeesCount(count ?? data?.length ?? 0);
 
         if (data && data.length > 0) {
           const empIds = data.map((e) => e.id);
@@ -240,45 +225,147 @@ export const IdCardStudioPage: React.FC = () => {
             if (m.owner_user_id && m.blood_group) bloodByUserId.set(m.owner_user_id, m.blood_group);
           });
 
-          const mapped: EmployeeOption[] = data.map((e) => ({
-            ...e,
-            blood_group:
-              bloodByEmpId.get(e.id) || (e.user_id && bloodByUserId.get(e.user_id)) || e.blood_group || "O+",
-            card_number: `CR80-${e.employee_id || "NEW"}`,
-            valid_until: "2028-12-31",
-          }));
+          // Also load active id_cards
+          const cardByEmpId = new Map<string, { card_number: string; valid_until: string }>();
+          try {
+            const { data: cardRows } = await supabase
+              .from("id_cards")
+              .select("employee_id, card_number, expires_at, status")
+              .in("employee_id", empIds)
+              .eq("status", "active")
+              .order("created_at", { ascending: false });
+
+            cardRows?.forEach((c) => {
+              if (c.employee_id && !cardByEmpId.has(c.employee_id)) {
+                cardByEmpId.set(c.employee_id, {
+                  card_number: c.card_number,
+                  valid_until: c.expires_at ? c.expires_at.slice(0, 10) : "2028-12-31",
+                });
+              }
+            });
+          } catch {
+            // ignore optional card metadata errors
+          }
+
+          const mapped: StudioEmployeeCardData[] = data.map((e) => {
+            const cardMeta = cardByEmpId.get(e.id);
+            return {
+              ...e,
+              blood_group:
+                bloodByEmpId.get(e.id) ||
+                (e.user_id && bloodByUserId.get(e.user_id)) ||
+                (e as { blood_group?: string }).blood_group ||
+                "O+",
+              card_number: cardMeta?.card_number || `CR80-${e.employee_id || "NEW"}`,
+              valid_until: cardMeta?.valid_until || "2028-12-31",
+            };
+          });
 
           setEmployees(mapped);
-          setSelectedEmp((prev) => {
-            if (prev && mapped.some((m) => m.id === prev.id)) return prev;
-            const bobEmp =
-              mapped.find((e) => e.employee_id === "EMP-102") ||
-              mapped.find((e) => e.full_name.toLowerCase().includes("bob")) ||
-              mapped[0];
-            return bobEmp;
-          });
-          setSelectedIds((prev) => {
-            if (prev.size > 0) return prev;
-            return new Set(mapped.map((e) => e.id));
-          });
 
-          const bobRef =
+          const defaultEmp =
             mapped.find((e) => e.employee_id === "EMP-102") ||
             mapped.find((e) => e.full_name.toLowerCase().includes("bob")) ||
             mapped[0];
 
-          // Pre-load 2 realistic family members under Bob Kumar (EMP-102) if none stored yet
+          setActiveTarget((prev) =>
+            prev.id && (mapped.some((e) => e.id === prev.id) || prev.type === "family")
+              ? prev
+              : { type: "employee", id: defaultEmp.id },
+          );
+          setSelectedEmpIds((prev) => (prev.size > 0 ? prev : new Set(mapped.map((e) => e.id))));
+
+          // Load family_members from Supabase and merge with localStorage
+          let dbFamilyRows: FamilyMemberCardItem[] = [];
+          try {
+            const { data: fmData } = await supabase
+              .from("family_members")
+              .select(
+                "id, employee_id, full_name, relation, blood_group, date_of_birth, phone, dependent_code, medical_notes, card_number, valid_until",
+              )
+              .in("employee_id", empIds)
+              .is("deleted_at", null)
+              .order("created_at", { ascending: true });
+
+            if (Array.isArray(fmData) && fmData.length > 0) {
+              const empMap = new Map(mapped.map((e) => [e.id, e]));
+              const perEmpCount = new Map<string, number>();
+              dbFamilyRows = fmData.map((row: Record<string, unknown>) => {
+                const parentEmp = empMap.get(String(row.employee_id || ""));
+                const parentEmpCode = parentEmp?.employee_id || "EMP";
+                const nextIdx = (perEmpCount.get(parentEmpCode) || 0) + 1;
+                perEmpCount.set(parentEmpCode, nextIdx);
+                const depCode =
+                  (row.dependent_code as string | null) || `${parentEmpCode}-F${nextIdx}`;
+                const relRaw = String(row.relation || "Dependent");
+                const relLabel = (relRaw.charAt(0).toUpperCase() +
+                  relRaw.slice(1).toLowerCase()) as FamilyMemberCardItem["relation"];
+                return {
+                  id: String(row.id),
+                  parentId: String(row.employee_id || parentEmp?.id || ""),
+                  parentEmployeeId: parentEmpCode,
+                  parentName: parentEmp?.full_name || "Employee",
+                  parentDepartment: parentEmp?.department || "Operations",
+                  dependentCode: depCode,
+                  cardNumber: (row.card_number as string | null) || `CR80-${depCode}`,
+                  validUntil: row.valid_until
+                    ? String(row.valid_until).slice(0, 10)
+                    : "2028-12-31",
+                  fullName: String(row.full_name || "Dependent"),
+                  relation: ["Spouse", "Child", "Father", "Mother", "Dependent"].includes(relLabel)
+                    ? relLabel
+                    : "Dependent",
+                  bloodGroup: (row.blood_group as string | null) || "O+",
+                  dateOfBirth: (row.date_of_birth as string | null) || "1995-01-01",
+                  medicalNotes:
+                    (row.medical_notes as string | null) || "No acute alerts logged",
+                  emergencyContact:
+                    (row.phone as string | null) ||
+                    parentEmp?.emergency_phone ||
+                    parentEmp?.phone ||
+                    "1800-123-456",
+                  photoDataUrl: null,
+                };
+              });
+            }
+          } catch {
+            // fallback to localStorage
+          }
+
           setFamilyMembers((prev) => {
+            if (dbFamilyRows.length > 0) {
+              const prevByCode = new Map(prev.map((p) => [p.dependentCode, p]));
+              const merged = dbFamilyRows.map((dbItem) => {
+                const localMatch = prevByCode.get(dbItem.dependentCode);
+                return localMatch
+                  ? {
+                      ...dbItem,
+                      photoDataUrl: localMatch.photoDataUrl ?? dbItem.photoDataUrl,
+                      activeToken: localMatch.activeToken,
+                    }
+                  : dbItem;
+              });
+              const dbCodes = new Set(dbFamilyRows.map((d) => d.dependentCode));
+              const localOnly = prev.filter((p) => !dbCodes.has(p.dependentCode));
+              const combined = [...merged, ...localOnly];
+              saveStoredFamilyMembers(combined);
+              setSelectedFamilyIds((fPrev) =>
+                fPrev.size > 0 ? fPrev : new Set(combined.map((f) => f.id)),
+              );
+              return combined;
+            }
             if (prev.length > 0) {
-              setSelectedFamilyIds((fPrev) => (fPrev.size > 0 ? fPrev : new Set(prev.map((f) => f.id))));
+              setSelectedFamilyIds((fPrev) =>
+                fPrev.size > 0 ? fPrev : new Set(prev.map((f) => f.id)),
+              );
               return prev;
             }
             const seeded = buildDefaultBobFamily(
-              bobRef.id,
-              bobRef.employee_id || "EMP-102",
-              bobRef.full_name || "Bob Kumar",
-              bobRef.department || "Operations",
-              bobRef.emergency_phone || bobRef.phone || "+91 9876543211",
+              defaultEmp.id,
+              defaultEmp.employee_id || "EMP-102",
+              defaultEmp.full_name || "Bob Kumar",
+              defaultEmp.department || "Operations",
+              defaultEmp.emergency_phone || defaultEmp.phone || "+91 9876543211",
             );
             saveStoredFamilyMembers(seeded);
             setSelectedFamilyIds(new Set(seeded.map((f) => f.id)));
@@ -288,111 +375,172 @@ export const IdCardStudioPage: React.FC = () => {
           setEmployees([]);
         }
       } catch (err) {
-        console.error("Failed to load employees:", err);
+        console.error("Failed to load directory:", err);
+        showToast("Failed to load employee directory.", "error");
       } finally {
         if (!cancelled) setLoading(false);
       }
     };
 
-    void loadEmps();
+    void loadDirectory();
     return () => {
       cancelled = true;
     };
-  }, [organizationId, authLoading, dirPage, dirPageSize, search, departmentFilter]);
+  }, [organizationId, authLoading, showToast]);
 
-  // Load active card details when target employee changes
+  // Active Context Derivation
+  const activeFamily =
+    activeTarget.type === "family"
+      ? familyMembers.find((f) => f.id === activeTarget.id) || null
+      : null;
+
+  const activeEmployee: StudioEmployeeCardData | null = activeFamily
+    ? employees.find(
+        (e) => e.id === activeFamily.parentId || e.employee_id === activeFamily.parentEmployeeId,
+      ) ||
+      employees[0] ||
+      null
+    : employees.find((e) => e.id === activeTarget.id) || employees[0] || null;
+
+  const isFamilyMode = activeTarget.type === "family" && activeFamily !== null;
+  const activeToken = activeEmployee ? tokensByEmpId[activeEmployee.id] || null : null;
+
+  const activeQrUrl = isFamilyMode && activeFamily
+    ? getFamilyQrUrl(activeFamily)
+    : activeEmployee
+      ? getEmployeeQrUrl(activeEmployee, activeToken)
+      : "";
+
+  // Update CSS glow variable to match active card finish
   useEffect(() => {
-    if (!selectedEmp) return;
-    const loadCardAndToken = async () => {
-      try {
-        const { data: card } = await supabase
-          .from("id_cards")
-          .select("id, card_number, valid_until, status")
-          .eq("employee_id", selectedEmp.id)
-          .eq("status", "active")
-          .order("created_at", { ascending: false })
-          .limit(1)
-          .maybeSingle();
+    if (!stageRef.current) return;
+    const glow = isFamilyMode
+      ? famTheme === "burgundy"
+        ? "rgba(244, 63, 94, 0.20)"
+        : famTheme === "pearl"
+          ? "rgba(245, 158, 11, 0.13)"
+          : "rgba(16, 185, 129, 0.20)"
+      : EMPLOYEE_CARD_THEMES[empTheme].stageGlow;
+    stageRef.current.style.setProperty("--stage-glow", glow);
+  }, [isFamilyMode, empTheme, famTheme]);
 
-        if (card) {
-          setCardNumber(card.card_number);
-          setValidUntil(card.valid_until || "2028-12-31");
-        } else {
-          setCardNumber(`CR80-${selectedEmp.employee_id || "7810"}`);
-          setValidUntil("2028-12-31");
-        }
-      } catch (e) {
-        console.warn("Card load error:", e);
+  // 3D Tilt Mouse Physics
+  const handleSceneMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    const el = sceneRef.current;
+    const stage = stageRef.current;
+    if (!el || !stage) return;
+    const rect = el.getBoundingClientRect();
+    const x = (e.clientX - rect.left) / rect.width;
+    const y = (e.clientY - rect.top) / rect.height;
+    stage.style.setProperty("--tilt-y", `${((x - 0.5) * 15).toFixed(2)}deg`);
+    stage.style.setProperty("--tilt-x", `${((0.5 - y) * 13).toFixed(2)}deg`);
+    stage.style.setProperty("--glare-x", `${(x * 100).toFixed(1)}%`);
+    stage.style.setProperty("--glare-y", `${(y * 100).toFixed(1)}%`);
+    stage.style.setProperty("--glare-opacity", "1");
+  };
+
+  const handleSceneMouseLeave = () => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    stage.style.setProperty("--tilt-x", "0deg");
+    stage.style.setProperty("--tilt-y", "0deg");
+    stage.style.setProperty("--glare-opacity", "0");
+  };
+
+  // Batch Selection Lists
+  const selectedEmployeesList = employees.filter((e) => selectedEmpIds.has(e.id));
+  const selectedFamilyList = familyMembers.filter((f) => selectedFamilyIds.has(f.id));
+  const allSelectedCount = selectedEmployeesList.length + selectedFamilyList.length;
+
+  const getScopedCanvasItems = useCallback(
+    (scope: BulkScopeFilter): StudioCanvasItem[] => {
+      const items: StudioCanvasItem[] = [];
+      if (scope === "all" || scope === "employees") {
+        selectedEmployeesList.forEach((emp) => {
+          items.push({
+            kind: "employee",
+            emp,
+            qrUrl: getEmployeeQrUrl(emp, tokensByEmpId[emp.id] || null),
+          });
+        });
       }
-    };
-    loadCardAndToken();
-  }, [selectedEmp?.id]);
+      if (scope === "all" || scope === "family") {
+        selectedFamilyList.forEach((fam) => {
+          const parent =
+            employees.find((e) => e.id === fam.parentId || e.employee_id === fam.parentEmployeeId) ||
+            employees[0];
+          if (parent) {
+            items.push({
+              kind: "family",
+              emp: parent,
+              fam,
+              qrUrl: getFamilyQrUrl(fam),
+            });
+          }
+        });
+      }
+      return items;
+    },
+    [selectedEmployeesList, selectedFamilyList, employees, tokensByEmpId],
+  );
 
-  // Token Issuance / Reissue RPC
-  const handleIssueToken = async () => {
-    if (!selectedEmp) return;
-    setIssuing(true);
-    setStatusMessage(null);
+  const scopedItemsCount = getScopedCanvasItems(bulkFilter).length;
+
+  // Token Rotation via Supabase RPC
+  const handleConfirmReissueToken = async () => {
+    if (!activeEmployee) return;
+    setIssuingToken(true);
     try {
       const { data, error } = await supabase.rpc("issue_qr_token", {
-        _employee_id: selectedEmp.id,
+        _employee_id: activeEmployee.id,
       });
       if (error) throw error;
       if (data?.raw_token) {
-        setRawToken(data.raw_token);
-        if (activeCardTarget === "family" && activeFamilyMember) {
+        setTokensByEmpId((prev) => ({ ...prev, [activeEmployee.id]: data.raw_token }));
+        if (isFamilyMode && activeFamily) {
           const updated = familyMembers.map((f) =>
-            f.id === activeFamilyMember.id ? { ...f, activeToken: data.raw_token } : f,
+            f.id === activeFamily.id ? { ...f, activeToken: data.raw_token } : f,
           );
           setFamilyMembers(updated);
           saveStoredFamilyMembers(updated);
         }
-        setStatusMessage(
-          `New 128-bit cryptographic token issued for ${
-            activeCardTarget === "family" && activeFamilyMember
-              ? activeFamilyMember.fullName
-              : selectedEmp.full_name
-          }.`,
+        setReissueConfirmOpen(false);
+        showToast(
+          `Rotated 128-bit cryptographic token for ${
+            isFamilyMode && activeFamily ? activeFamily.fullName : activeEmployee.full_name
+          }`,
+          "success",
         );
       }
-    } catch (err: unknown) {
-      setStatusMessage(`Issuance failed: ${(err as Error).message}`);
+    } catch (err) {
+      showToast(`Token rotation failed: ${(err as Error).message}`, "error");
     } finally {
-      setIssuing(false);
+      setIssuingToken(false);
     }
   };
 
-  const getEmployeeQrUrl = (emp: EmployeeOption, customToken?: string | null) => {
-    const code =
-      customToken ||
-      (emp.id === selectedEmp?.id && rawToken ? rawToken : emp.employee_id || emp.id);
-    const isLocalhost =
-      window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
-    const baseUrl = isLocalhost
-      ? "https://manish5476.github.io/EmployeeHealth/"
-      : `${window.location.origin}${
-          window.location.pathname.endsWith("/")
-            ? window.location.pathname
-            : window.location.pathname + "/"
-        }`;
-    return `${baseUrl}#/e/${code}`;
+  // Property Updates
+  const updateActiveEmployeeField = <K extends keyof StudioEmployeeCardData>(
+    field: K,
+    value: StudioEmployeeCardData[K],
+  ) => {
+    if (!activeEmployee) return;
+    setEmployees((prev) =>
+      prev.map((e) => (e.id === activeEmployee.id ? { ...e, [field]: value } : e)),
+    );
   };
 
-  const activeFamilyMember =
-    familyMembers.find((f) => f.id === selectedFamilyId) || null;
-  const isFamilyMode = activeCardTarget === "family" && activeFamilyMember !== null;
-
-  const activeQrTargetUrl = isFamilyMode
-    ? getFamilyQrUrl(activeFamilyMember)
-    : selectedEmp
-      ? getEmployeeQrUrl(selectedEmp, rawToken)
-      : "";
-
-  const activeEmpFamilyList = selectedEmp
-    ? familyMembers.filter(
-        (f) => f.parentId === selectedEmp.id || f.parentEmployeeId === selectedEmp.employee_id,
-      )
-    : [];
+  const updateActiveFamilyField = <K extends keyof FamilyMemberCardItem>(
+    field: K,
+    value: FamilyMemberCardItem[K],
+  ) => {
+    if (!activeFamily) return;
+    setFamilyMembers((prev) => {
+      const next = prev.map((f) => (f.id === activeFamily.id ? { ...f, [field]: value } : f));
+      saveStoredFamilyMembers(next);
+      return next;
+    });
+  };
 
   const handleSaveFamilyMember = (member: FamilyMemberCardItem) => {
     setFamilyMembers((prev) => {
@@ -401,2233 +549,1554 @@ export const IdCardStudioPage: React.FC = () => {
       saveStoredFamilyMembers(next);
       return next;
     });
-    setSelectedFamilyIds((prev) => {
-      const next = new Set(prev);
-      next.add(member.id);
-      return next;
-    });
-    setSelectedFamilyId(member.id);
-    setActiveCardTarget("family");
-    setStatusMessage(`Saved dependent card for ${member.fullName} (${member.dependentCode}).`);
-  };
+    setSelectedFamilyIds((prev) => new Set(prev).add(member.id));
+    setActiveTarget({ type: "family", id: member.id });
+    setIsFlipped(false);
+    showToast(`Saved dependent card ${member.dependentCode} for ${member.fullName}`, "success");
 
-  // Directory & Batch Selection Helpers (Paginated)
-  const totalDirPages = Math.max(1, Math.ceil(totalEmployeesCount / dirPageSize));
-  const filteredEmps = employees;
-
-  const selectedEmployeesList = employees.filter((e) => selectedIds.has(e.id));
-  const selectedFamilyList = familyMembers.filter((f) => selectedFamilyIds.has(f.id));
-
-  const effectiveBatchEmployees =
-    batchFilter === "family" ? [] : selectedEmployeesList;
-  const effectiveBatchFamily =
-    !includeFamilyInBulk || batchFilter === "employees" ? [] : selectedFamilyList;
-  const totalBatchSelected = effectiveBatchEmployees.length + effectiveBatchFamily.length;
-
-  const handleToggleSelect = (id: string) => {
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  };
-
-  const handleToggleFamilySelect = (id: string) => {
-    setSelectedFamilyIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  };
-
-  const handleSelectAll = () => {
-    setSelectedIds(new Set(filteredEmps.map((e) => e.id)));
-    setSelectedFamilyIds(new Set(familyMembers.map((f) => f.id)));
-  };
-
-  const handleClearSelection = () => {
-    setSelectedIds(new Set());
-    setSelectedFamilyIds(new Set());
-  };
-
-  // Classic & Lanyard Employee Canvas Generators
-  const drawLanyardCardToCanvas = async (
-    side: "front" | "back",
-    emp: EmployeeOption,
-    cardNum: string,
-    validDate: string,
-    dpi: 300 | 600,
-  ): Promise<HTMLCanvasElement> => {
-    const scale = dpi === 600 ? 2 : 1;
-    const width = 638 * scale;
-    const height = 1012 * scale;
-    const canvas = document.createElement("canvas");
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("Could not acquire 2D canvas context");
-
-    ctx.fillStyle = "#F5A623";
-    ctx.fillRect(0, 0, width, height);
-
-    ctx.fillStyle = "rgba(15, 23, 42, 0.22)";
-    ctx.beginPath();
-    ctx.roundRect(width / 2 - 68 * scale, 26 * scale, 136 * scale, 22 * scale, 11 * scale);
-    ctx.fill();
-
-    const yearText = (validDate || "2028").slice(0, 4);
-
-    if (side === "front") {
-      ctx.fillStyle = "#FFFFFF";
-      ctx.beginPath();
-      ctx.roundRect(38 * scale, 78 * scale, width - 76 * scale, 470 * scale, 26 * scale);
-      ctx.fill();
-
-      ctx.fillStyle = "#0F172A";
-      ctx.font = `900 ${18 * scale}px sans-serif`;
-      ctx.fillText((orgName || "FAMILY HEALTH ID").toUpperCase(), 66 * scale, 122 * scale, width - 132 * scale);
-
-      ctx.strokeStyle = "#0F172A";
-      ctx.lineWidth = 3 * scale;
-      ctx.beginPath();
-      ctx.arc(96 * scale, 178 * scale, 28 * scale, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.font = `bold ${16 * scale}px sans-serif`;
-      ctx.textAlign = "center";
-      ctx.fillText(yearText, 96 * scale, 184 * scale);
-      ctx.textAlign = "left";
-
-      ctx.fillStyle = "#E11D48";
-      ctx.beginPath();
-      ctx.roundRect(140 * scale, 160 * scale, 72 * scale, 36 * scale, 18 * scale);
-      ctx.fill();
-      ctx.fillStyle = "#FFFFFF";
-      ctx.font = `bold ${18 * scale}px sans-serif`;
-      ctx.textAlign = "center";
-      ctx.fillText(emp.blood_group || "O+", 176 * scale, 184 * scale);
-      ctx.textAlign = "left";
-
-      ctx.fillStyle = "#E2E8F0";
-      ctx.beginPath();
-      ctx.roundRect(width - 260 * scale, 146 * scale, 192 * scale, 210 * scale, 20 * scale);
-      ctx.fill();
-      ctx.fillStyle = "#475569";
-      ctx.font = `bold ${48 * scale}px sans-serif`;
-      ctx.textAlign = "center";
-      const initials = (emp.full_name || "EMP")
-        .split(" ")
-        .map((n) => n[0])
-        .slice(0, 2)
-        .join("")
-        .toUpperCase();
-      ctx.fillText(initials, width - 164 * scale, 266 * scale);
-      ctx.textAlign = "left";
-
-      ctx.fillStyle = "#0F172A";
-      ctx.font = `900 ${40 * scale}px sans-serif`;
-      ctx.fillText((emp.full_name || "EMPLOYEE").toUpperCase(), 66 * scale, 434 * scale, width - 132 * scale);
-      ctx.fillStyle = "#64748B";
-      ctx.font = `bold ${18 * scale}px sans-serif`;
-      ctx.fillText(
-        `${emp.designation || "Staff"} · ${emp.department || "General"}`.toUpperCase(),
-        66 * scale,
-        482 * scale,
-        width - 132 * scale,
-      );
-
-      ctx.fillStyle = "#FFFFFF";
-      ctx.beginPath();
-      ctx.roundRect(38 * scale, 578 * scale, 310 * scale, 368 * scale, 24 * scale);
-      ctx.fill();
-      ctx.fillStyle = "#64748B";
-      ctx.font = `bold ${16 * scale}px sans-serif`;
-      ctx.fillText("ID Number:", 64 * scale, 634 * scale);
-      ctx.fillStyle = "#0F172A";
-      ctx.font = `bold ${22 * scale}px sans-serif`;
-      ctx.fillText(emp.employee_id || cardNum, 64 * scale, 666 * scale, 260 * scale);
-      ctx.fillStyle = "#64748B";
-      ctx.font = `bold ${16 * scale}px sans-serif`;
-      ctx.fillText("Mobile:", 64 * scale, 724 * scale);
-      ctx.fillStyle = "#0F172A";
-      ctx.font = `bold ${19 * scale}px sans-serif`;
-      ctx.fillText(emp.phone || "Not listed", 64 * scale, 754 * scale, 260 * scale);
-      ctx.fillStyle = "#64748B";
-      ctx.font = `bold ${16 * scale}px sans-serif`;
-      ctx.fillText("Office / DOB:", 64 * scale, 812 * scale);
-      ctx.fillStyle = "#0F172A";
-      ctx.font = `bold ${18 * scale}px sans-serif`;
-      ctx.fillText(
-        emp.office_phone || emp.date_of_birth || "Family Portal",
-        64 * scale,
-        842 * scale,
-        260 * scale,
-      );
-
-      ctx.fillStyle = "#FFFFFF";
-      ctx.beginPath();
-      ctx.roundRect(374 * scale, 578 * scale, 226 * scale, 226 * scale, 24 * scale);
-      ctx.fill();
-      const qrCanvasElem = document.getElementById(`qr-canvas-${emp.id}`) as HTMLCanvasElement | null;
-      if (qrCanvasElem) {
-        ctx.drawImage(qrCanvasElem, 392 * scale, 596 * scale, 190 * scale, 190 * scale);
-      }
-    } else {
-      ctx.fillStyle = "#0F172A";
-      ctx.font = `900 ${46 * scale}px sans-serif`;
-      ctx.fillText("TERM AND", 50 * scale, 152 * scale);
-      ctx.fillText("CONDITION", 50 * scale, 204 * scale);
-      ctx.font = `600 ${19 * scale}px sans-serif`;
-      ctx.fillText("• Present at facility entry & triage.", 50 * scale, 290 * scale);
-      ctx.fillText("• Scan QR for blood group & SOS.", 50 * scale, 340 * scale);
-      ctx.fillText(`• Return to ${orgName || "HR Ops"} if found.`, 50 * scale, 390 * scale);
-
-      ctx.fillStyle = "#FFFFFF";
-      ctx.beginPath();
-      ctx.roundRect(38 * scale, 824 * scale, width - 76 * scale, 134 * scale, 24 * scale);
-      ctx.fill();
-      ctx.fillStyle = "#0F172A";
-      ctx.font = `bold ${20 * scale}px sans-serif`;
-      ctx.fillText(`SOS: ${emp.emergency_phone || "1800-123-456"}`, 66 * scale, 892 * scale);
-      ctx.fillText(`Office: ${emp.office_phone || orgName}`, 66 * scale, 926 * scale);
-    }
-    return canvas;
-  };
-
-  const drawCardToCanvas = async (
-    side: "front" | "back",
-    emp: EmployeeOption,
-    cardNum: string,
-    validDate: string,
-    dpi: 300 | 600,
-    theme: "navy" | "slate" | "white",
-    design: "classic" | "lanyard" = cardDesign,
-  ): Promise<HTMLCanvasElement> => {
-    if (design === "lanyard") {
-      return drawLanyardCardToCanvas(side, emp, cardNum, validDate, dpi);
-    }
-    const scale = dpi === 600 ? 2 : 1;
-    const width = 1012 * scale;
-    const height = 638 * scale;
-    const canvas = document.createElement("canvas");
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("Could not acquire 2D canvas context");
-
-    if (theme === "navy") {
-      const grad = ctx.createLinearGradient(0, 0, width, height);
-      grad.addColorStop(0, "#081325");
-      grad.addColorStop(0.5, "#0F264A");
-      grad.addColorStop(1, "#0B192C");
-      ctx.fillStyle = grad;
-    } else if (theme === "slate") {
-      const grad = ctx.createLinearGradient(0, 0, width, height);
-      grad.addColorStop(0, "#0F172A");
-      grad.addColorStop(1, "#1E293B");
-      ctx.fillStyle = grad;
-    } else {
-      ctx.fillStyle = "#FFFFFF";
-    }
-    ctx.fillRect(0, 0, width, height);
-
-    ctx.strokeStyle = theme === "white" ? "rgba(0,0,0,0.03)" : "rgba(255,255,255,0.04)";
-    ctx.lineWidth = 1 * scale;
-    for (let x = 0; x < width; x += 30 * scale) {
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, height);
-      ctx.stroke();
-    }
-
-    if (side === "front") {
-      ctx.fillStyle = theme === "white" ? "#F1F5F9" : "rgba(255, 255, 255, 0.05)";
-      ctx.fillRect(16 * scale, 16 * scale, width - 32 * scale, 84 * scale);
-
-      let titleOffsetX = 45 * scale;
-      if (orgLogoDataUrl) {
-        try {
-          const logoImg = await new Promise<HTMLImageElement>((resolve, reject) => {
-            const img = new Image();
-            img.onload = () => resolve(img);
-            img.onerror = reject;
-            img.src = orgLogoDataUrl;
-          });
-          ctx.fillStyle = "#FFFFFF";
-          ctx.beginPath();
-          ctx.roundRect(45 * scale, 28 * scale, 56 * scale, 56 * scale, 10 * scale);
-          ctx.fill();
-          ctx.drawImage(logoImg, 49 * scale, 32 * scale, 48 * scale, 48 * scale);
-          titleOffsetX = 114 * scale;
-        } catch {
-          // ignore invalid image
+    void (async () => {
+      try {
+        const { data: res, error } = await supabase.rpc("upsert_studio_family_dependent", {
+          _employee_id: member.parentId,
+          _dependent_code: member.dependentCode,
+          _full_name: member.fullName,
+          _relation: member.relation.toLowerCase(),
+          _blood_group: member.bloodGroup,
+          _date_of_birth: member.dateOfBirth || null,
+          _medical_notes: member.medicalNotes || null,
+          _phone: member.emergencyContact || null,
+          _card_number: member.cardNumber || null,
+          _valid_until: member.validUntil || null,
+        });
+        if (!error && res && typeof res === "object" && "id" in res) {
+          const dbId = String((res as { id: string }).id);
+          if (dbId && dbId !== member.id) {
+            setFamilyMembers((prev) => {
+              const updated = prev.map((f) => (f.id === member.id ? { ...f, id: dbId } : f));
+              saveStoredFamilyMembers(updated);
+              return updated;
+            });
+            setActiveTarget({ type: "family", id: dbId });
+          }
         }
+      } catch (err) {
+        console.warn("Failed to sync family dependent to Supabase:", err);
       }
+    })();
+  };
 
-      ctx.fillStyle = theme === "white" ? "#0F172A" : "#FFFFFF";
-      ctx.font = `bold ${28 * scale}px sans-serif`;
-      ctx.fillText((orgName || "FAMILY HEALTH ID").toUpperCase(), titleOffsetX, 62 * scale, 650 * scale);
-      ctx.fillStyle = theme === "white" ? "#2563EB" : "#14B8A6";
-      ctx.font = `bold ${14 * scale}px monospace`;
-      ctx.fillText("CR80 IDENTITY · ISO/IEC 7810 ID-1", titleOffsetX, 86 * scale);
+  const handleDeleteActiveFamily = () => {
+    if (!activeFamily) return;
+    const deletedName = activeFamily.fullName;
+    const parentId = activeFamily.parentId;
+    setFamilyMembers((prev) => {
+      const next = prev.filter((f) => f.id !== activeFamily.id);
+      saveStoredFamilyMembers(next);
+      return next;
+    });
+    setSelectedFamilyIds((prev) => {
+      const next = new Set(prev);
+      next.delete(activeFamily.id);
+      return next;
+    });
+    setActiveTarget({ type: "employee", id: parentId });
+    showToast(`Removed dependent card for ${deletedName}`, "info");
+  };
 
-      ctx.fillStyle = "#E11D48";
-      ctx.beginPath();
-      ctx.roundRect(width - 195 * scale, 32 * scale, 160 * scale, 54 * scale, 12 * scale);
-      ctx.fill();
-      ctx.fillStyle = "#FFFFFF";
-      ctx.font = `bold ${13 * scale}px sans-serif`;
-      ctx.fillText("BLOOD TYPE", width - 179 * scale, 54 * scale);
-      ctx.font = `bold ${26 * scale}px sans-serif`;
-      ctx.fillText(emp.blood_group || "O+", width - 179 * scale, 78 * scale);
-
-      // Gold Chip
-      ctx.fillStyle = "#D97706";
-      ctx.beginPath();
-      ctx.roundRect(45 * scale, 125 * scale, 84 * scale, 68 * scale, 10 * scale);
-      ctx.fill();
-
-      // Photo Box
-      ctx.fillStyle = theme === "white" ? "#E2E8F0" : "#1E293B";
-      ctx.beginPath();
-      ctx.roundRect(45 * scale, 220 * scale, 210 * scale, 260 * scale, 16 * scale);
-      ctx.fill();
-      ctx.fillStyle = theme === "white" ? "#64748B" : "#94A3B8";
-      ctx.font = `bold ${60 * scale}px sans-serif`;
-      ctx.textAlign = "center";
-      ctx.fillText(
-        (emp.full_name || "EMP").slice(0, 2).toUpperCase(),
-        150 * scale,
-        365 * scale,
-      );
-      ctx.textAlign = "left";
-
-      ctx.fillStyle = theme === "white" ? "#0F172A" : "#FFFFFF";
-      ctx.font = `900 ${42 * scale}px sans-serif`;
-      ctx.fillText(emp.full_name || "Employee", 290 * scale, 270 * scale, 670 * scale);
-      ctx.fillStyle = theme === "white" ? "#2563EB" : "#38BDF8";
-      ctx.font = `bold ${24 * scale}px sans-serif`;
-      ctx.fillText(`${emp.designation || "Staff"} · ${emp.department || "General"}`, 290 * scale, 315 * scale);
-      ctx.fillStyle = theme === "white" ? "#475569" : "#CBD5E1";
-      ctx.font = `bold ${20 * scale}px monospace`;
-      ctx.fillText(`ID: ${emp.employee_id || "EMP-0000"}${emp.date_of_birth ? ` · DOB: ${emp.date_of_birth}` : ""}`, 290 * scale, 362 * scale);
-      if (emp.phone || emp.office_phone) {
-        ctx.font = `${18 * scale}px monospace`;
-        ctx.fillText(
-          `${emp.phone ? `Mob: ${emp.phone}` : ""}${emp.phone && emp.office_phone ? " · " : ""}${emp.office_phone ? `Off: ${emp.office_phone}` : ""}`,
-          290 * scale,
-          400 * scale,
-        );
+  // Photo Upload Handler
+  const handlePhotoUploadChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const dataUrl = typeof ev.target?.result === "string" ? ev.target.result : null;
+      if (!dataUrl) return;
+      if (isFamilyMode && activeFamily) {
+        updateActiveFamilyField("photoDataUrl", dataUrl);
+      } else if (activeEmployee) {
+        updateActiveEmployeeField("photo_url", dataUrl);
       }
-
-      ctx.fillStyle = theme === "white" ? "#64748B" : "#94A3B8";
-      ctx.font = `bold ${16 * scale}px monospace`;
-      ctx.fillText(cardNum, 45 * scale, height - 38 * scale);
-      ctx.fillText(`EXP: ${validDate}`, width - 195 * scale, height - 38 * scale);
-    } else {
-      ctx.fillStyle = "#FFFFFF";
-      ctx.beginPath();
-      ctx.roundRect(45 * scale, 200 * scale, 220 * scale, 220 * scale, 16 * scale);
-      ctx.fill();
-      const qrCanvasElem = document.getElementById(`qr-canvas-${emp.id}`) as HTMLCanvasElement | null;
-      if (qrCanvasElem) {
-        ctx.drawImage(qrCanvasElem, 55 * scale, 210 * scale, 200 * scale, 200 * scale);
-      }
-      ctx.fillStyle = theme === "white" ? "#E11D48" : "#FB7185";
-      ctx.font = `bold ${22 * scale}px sans-serif`;
-      ctx.fillText("EMERGENCY MEDICAL SCAN PROTOCOL", 295 * scale, 245 * scale);
-      ctx.fillStyle = theme === "white" ? "#1E293B" : "#F8FAFC";
-      ctx.font = `${18 * scale}px sans-serif`;
-      ctx.fillText(`SOS: ${emp.emergency_phone || "1800-123-456"}`, 295 * scale, 295 * scale);
-      ctx.fillText(`Office: ${emp.office_phone || orgName}`, 295 * scale, 330 * scale);
-      ctx.fillStyle = theme === "white" ? "#64748B" : "#94A3B8";
-      ctx.font = `${15 * scale}px monospace`;
-      ctx.fillText("DPDP Act 2023 · Verified Emergency Card", 45 * scale, height - 38 * scale);
-    }
-
-    return canvas;
+      showToast("Portrait photo updated on card", "success");
+    };
+    reader.readAsDataURL(file);
+    e.target.value = "";
   };
 
-  const drawCombinedCardToCanvas = async (
-    emp: EmployeeOption,
-    dpi: 300 | 600,
-    theme: "navy" | "slate" | "white",
-    design: "classic" | "lanyard" = cardDesign,
-  ): Promise<HTMLCanvasElement> => {
-    const scale = dpi === 600 ? 2 : 1;
-    const margin = 40 * scale;
-    const headerH = 90 * scale;
-    const footerH = 60 * scale;
-    const frontCanvas = await drawCardToCanvas("front", emp, emp.card_number || `CR80-${emp.employee_id}`, emp.valid_until || "2028-12-31", dpi, theme, design);
-    const backCanvas = await drawCardToCanvas("back", emp, emp.card_number || `CR80-${emp.employee_id}`, emp.valid_until || "2028-12-31", dpi, theme, design);
-    const cardW = frontCanvas.width;
-    const cardH = frontCanvas.height;
+  // Single PNG Export
+  const handleDownloadActivePng = async (mode: "front" | "back" | "combined") => {
+    if (!activeEmployee) return;
+    const item: StudioCanvasItem =
+      isFamilyMode && activeFamily
+        ? { kind: "family", emp: activeEmployee, fam: activeFamily, qrUrl: activeQrUrl }
+        : { kind: "employee", emp: activeEmployee, qrUrl: activeQrUrl };
 
-    const master = document.createElement("canvas");
-    master.width = cardW * 2 + margin * 3;
-    master.height = cardH + headerH + footerH + margin * 2;
-    const ctx = master.getContext("2d");
-    if (!ctx) throw new Error("Could not acquire master canvas context");
-
-    ctx.fillStyle = "#0B1120";
-    ctx.fillRect(0, 0, master.width, master.height);
-    ctx.fillStyle = "#FFFFFF";
-    ctx.font = `bold ${22 * scale}px sans-serif`;
-    ctx.fillText(`CR80 ID CARD · ${emp.full_name.toUpperCase()} (${emp.employee_id})`, margin, 46 * scale);
-    ctx.drawImage(frontCanvas, margin, headerH + margin, cardW, cardH);
-    ctx.drawImage(backCanvas, margin * 2 + cardW, headerH + margin, cardW, cardH);
-    return master;
-  };
-
-  const canvasToUint8Array = (canvas: HTMLCanvasElement): Uint8Array => {
-    const dataUrl = canvas.toDataURL("image/png");
-    const base64 = dataUrl.split(",")[1];
-    const binaryStr = atob(base64);
-    const bytes = new Uint8Array(binaryStr.length);
-    for (let i = 0; i < binaryStr.length; i++) bytes[i] = binaryStr.charCodeAt(i);
-    return bytes;
-  };
-
-  const handleSingleExportPng = async (side: "front" | "back") => {
-    if (isFamilyMode && activeFamilyMember) {
-      const canvas = await drawFamilyCardToCanvas(
-        side,
-        activeFamilyMember,
-        dpiOption,
-        familyTheme,
-        orgName,
-        orgLogoDataUrl,
-      );
-      const link = document.createElement("a");
-      link.download = `Dependent_${activeFamilyMember.dependentCode}_${side}_${dpiOption}DPI.png`;
-      link.href = canvas.toDataURL("image/png");
-      link.click();
-      return;
-    }
-    if (!selectedEmp) return;
-    const canvas = await drawCardToCanvas(side, selectedEmp, cardNumber, validUntil, dpiOption, cardTheme);
-    const link = document.createElement("a");
-    link.download = `IDCard_${selectedEmp.employee_id}_${side}_${dpiOption}DPI.png`;
-    link.href = canvas.toDataURL("image/png");
-    link.click();
-  };
-
-  const handleDownloadCombined = async () => {
-    if (isFamilyMode && activeFamilyMember) {
-      const master = await drawFamilyCombinedCardToCanvas(
-        activeFamilyMember,
-        dpiOption,
-        familyTheme,
-        orgName,
-        orgLogoDataUrl,
-      );
-      const link = document.createElement("a");
-      link.download = `${activeFamilyMember.dependentCode}_Combined_${dpiOption}DPI.png`;
-      link.href = master.toDataURL("image/png");
-      link.click();
-      return;
-    }
-    if (!selectedEmp) return;
-    const master = await drawCombinedCardToCanvas(selectedEmp, dpiOption, cardTheme);
-    const link = document.createElement("a");
-    link.download = `${selectedEmp.employee_id}_Combined_${dpiOption}DPI.png`;
-    link.href = master.toDataURL("image/png");
-    link.click();
-  };
-
-  const handleDownloadBothFiles = async () => {
-    await handleSingleExportPng("front");
-    setTimeout(() => void handleSingleExportPng("back"), 350);
-  };
-
-  const handleBulkZipExport = async () => {
-    if (totalBatchSelected === 0) return;
-    setBulkExporting(true);
-    const zip = new SimpleZipBuilder();
-    let completed = 0;
+    const idTag = item.kind === "employee" ? item.emp.employee_id : item.fam.dependentCode;
+    const nameTag = (item.kind === "employee" ? item.emp.full_name : item.fam.fullName).replace(
+      /\s+/g,
+      "_",
+    );
 
     try {
-      for (const emp of effectiveBatchEmployees) {
-        completed++;
-        setBulkProgress({ current: completed, total: totalBatchSelected, empName: emp.full_name });
-        const safeName = `${emp.employee_id}_${emp.full_name.replace(/[^a-zA-Z0-9]/g, "_")}`;
+      const canvas =
+        mode === "combined"
+          ? await renderCombinedCr80Canvas(item, orientation, dpi, empTheme, famTheme)
+          : await renderCr80CardCanvas(item, mode, orientation, dpi, empTheme, famTheme);
 
-        if (bulkZipFormat === "combined") {
-          const master = await drawCombinedCardToCanvas(emp, dpiOption, cardTheme);
-          zip.addFile(`employees/${safeName}_Combined.png`, canvasToUint8Array(master));
-        } else {
-          if (bulkZipFormat === "separate" || bulkZipFormat === "fronts") {
-            const front = await drawCardToCanvas("front", emp, emp.card_number || `CR80-${emp.employee_id}`, emp.valid_until || "2028-12-31", dpiOption, cardTheme);
-            zip.addFile(`employees/${safeName}_Front.png`, canvasToUint8Array(front));
-          }
-          if (bulkZipFormat === "separate" || bulkZipFormat === "backs") {
-            const back = await drawCardToCanvas("back", emp, emp.card_number || `CR80-${emp.employee_id}`, emp.valid_until || "2028-12-31", dpiOption, cardTheme);
-            zip.addFile(`employees/${safeName}_Back.png`, canvasToUint8Array(back));
-          }
-        }
-      }
+      const filename =
+        mode === "combined"
+          ? `${idTag}_${nameTag}_Combined_${dpi}dpi.png`
+          : `${idTag}_${nameTag}_${mode}_${dpi}dpi.png`;
 
-      for (const fam of effectiveBatchFamily) {
-        completed++;
-        setBulkProgress({ current: completed, total: totalBatchSelected, empName: `${fam.fullName} (${fam.relation})` });
-        const safeName = `${fam.dependentCode}_${fam.fullName.replace(/[^a-zA-Z0-9]/g, "_")}`;
-
-        if (bulkZipFormat === "combined") {
-          const master = await drawFamilyCombinedCardToCanvas(fam, dpiOption, familyTheme, orgName, orgLogoDataUrl);
-          zip.addFile(`dependents/${safeName}_Combined.png`, canvasToUint8Array(master));
-        } else {
-          if (bulkZipFormat === "separate" || bulkZipFormat === "fronts") {
-            const front = await drawFamilyCardToCanvas("front", fam, dpiOption, familyTheme, orgName, orgLogoDataUrl);
-            zip.addFile(`dependents/${safeName}_Front.png`, canvasToUint8Array(front));
-          }
-          if (bulkZipFormat === "separate" || bulkZipFormat === "backs") {
-            const back = await drawFamilyCardToCanvas("back", fam, dpiOption, familyTheme, orgName, orgLogoDataUrl);
-            zip.addFile(`dependents/${safeName}_Back.png`, canvasToUint8Array(back));
-          }
-        }
-      }
-
-      const blob = zip.buildBlob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `CR80_Health_ID_Batch_${totalBatchSelected}_Cards_${dpiOption}DPI.zip`;
-      a.click();
-      URL.revokeObjectURL(url);
-      setStatusMessage(`Exported ${totalBatchSelected} card(s) into a single ZIP package.`);
+      const link = document.createElement("a");
+      link.download = filename;
+      link.href = canvas.toDataURL("image/png");
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      showToast(`Downloaded ${filename}`, "success");
     } catch (err) {
-      console.error("Bulk ZIP export error:", err);
+      console.error(err);
+      showToast("PNG export failed.", "error");
+    }
+  };
+
+  // Bulk ZIP Export via SimpleZipBuilder
+  const handleBulkZipExport = async (overrideScope?: BulkScopeFilter) => {
+    const items = getScopedCanvasItems(overrideScope || bulkFilter);
+    if (items.length === 0) {
+      showToast("Select at least one card in the directory to export.", "error");
+      return;
+    }
+
+    setZipBusy(true);
+    showToast(`Packaging ${items.length} card(s) @ ${dpi} DPI into ZIP...`, "info");
+
+    try {
+      const zip = new SimpleZipBuilder();
+
+      for (const item of items) {
+        const folder = item.kind === "employee" ? "Employees" : "Family_Dependents";
+        const idTag = item.kind === "employee" ? item.emp.employee_id : item.fam.dependentCode;
+        const nameTag = (item.kind === "employee" ? item.emp.full_name : item.fam.fullName).replace(
+          /[^a-z0-9]/gi,
+          "_",
+        );
+
+        if (zipLayout === "combined") {
+          const c = await renderCombinedCr80Canvas(item, orientation, dpi, empTheme, famTheme);
+          zip.addFile(`${folder}/${idTag}_${nameTag}_Combined_${dpi}dpi.png`, await canvasToUint8Array(c));
+        } else if (zipLayout === "separate") {
+          const f = await renderCr80CardCanvas(item, "front", orientation, dpi, empTheme, famTheme);
+          const b = await renderCr80CardCanvas(item, "back", orientation, dpi, empTheme, famTheme);
+          zip.addFile(`${folder}/${idTag}_${nameTag}_Front_${dpi}dpi.png`, await canvasToUint8Array(f));
+          zip.addFile(`${folder}/${idTag}_${nameTag}_Back_${dpi}dpi.png`, await canvasToUint8Array(b));
+        } else if (zipLayout === "fronts") {
+          const f = await renderCr80CardCanvas(item, "front", orientation, dpi, empTheme, famTheme);
+          zip.addFile(`${folder}/${idTag}_${nameTag}_Front_${dpi}dpi.png`, await canvasToUint8Array(f));
+        } else {
+          const b = await renderCr80CardCanvas(item, "back", orientation, dpi, empTheme, famTheme);
+          zip.addFile(`${folder}/${idTag}_${nameTag}_Back_${dpi}dpi.png`, await canvasToUint8Array(b));
+        }
+      }
+
+      const blob = zip.toBlob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `CR80_Health_IDs_${items.length}_Cards_${dpi}dpi.zip`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      showToast(`Downloaded ZIP with ${items.length} card(s) (${dpi} DPI)`, "success");
+    } catch (err) {
+      console.error(err);
+      showToast("Failed to build ZIP archive.", "error");
     } finally {
-      setBulkExporting(false);
-      setBulkProgress(null);
+      setZipBusy(false);
     }
   };
 
-  const handleTriggerPrint = (mode: StudioPrintMode) => {
-    setPrintMode(mode);
-    setTimeout(() => window.print(), 250);
-  };
-
-  const famPalette = getFamilyThemePalette(familyTheme);
-
-  const renderFamilyCardFrontUI = (fam: FamilyMemberCardItem, compact = false) => (
-    <div
-      className="w-full h-full rounded-2xl overflow-hidden shadow-xl flex flex-col justify-between relative"
-      style={{
-        background: `linear-gradient(135deg, ${famPalette.bgStart} 0%, ${famPalette.bgMid} 55%, ${famPalette.bgEnd} 100%)`,
-        color: famPalette.text,
-        border: `1.5px solid ${famPalette.border}`,
-      }}
-    >
-      {/* Top-Left Accent Ribbon */}
-      <div
-        className="absolute top-0 left-0 h-1.5 w-28"
-        style={{ backgroundColor: famPalette.ribbon }}
-      />
-
-      <div className={compact ? "p-3 pb-1.5" : "p-4 pb-2"}>
-        {/* Header */}
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            {orgLogoDataUrl ? (
-              <img
-                src={orgLogoDataUrl}
-                alt={orgName}
-                className="h-5 w-5 rounded object-contain bg-white p-0.5 shrink-0"
-              />
-            ) : (
-              <HeartPulse className="h-4 w-4 shrink-0" style={{ color: famPalette.accent }} />
-            )}
-            <div className="min-w-0">
-              <span className="font-extrabold text-[11px] sm:text-xs tracking-wider uppercase block truncate">
-                Dependent Health ID
-              </span>
-              <span className="text-[8px] font-mono block truncate" style={{ color: famPalette.subText }}>
-                {orgName} · ISO/IEC 7810 ID-1
-              </span>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-1.5 shrink-0">
-            <span
-              className="px-2 py-0.5 rounded-lg text-[9px] font-black uppercase tracking-wider text-slate-950"
-              style={{ backgroundColor: famPalette.accent }}
-            >
-              {fam.relation}
-            </span>
-            <span className="px-2 py-0.5 rounded-lg bg-rose-600 text-white text-[10px] font-extrabold">
-              {fam.bloodGroup}
-            </span>
-          </div>
-        </div>
-
-        {/* Center Body */}
-        <div className="flex items-center gap-3 mt-2.5">
-          {/* Photo */}
-          <div
-            className="w-14 sm:w-16 aspect-[3/4] rounded-xl relative overflow-hidden flex items-center justify-center shrink-0"
-            style={{
-              backgroundColor: familyTheme === "pearl" ? "#E2E8F0" : "rgba(255,255,255,0.1)",
-              border: `2px solid ${famPalette.accent}`,
-            }}
-          >
-            {fam.photoDataUrl ? (
-              <img src={fam.photoDataUrl} alt={fam.fullName} className="w-full h-full object-cover" />
-            ) : (
-              <span className="font-bold text-sm">
-                {fam.fullName
-                  .split(" ")
-                  .map((n) => n[0])
-                  .slice(0, 2)
-                  .join("")
-                  .toUpperCase()}
-              </span>
-            )}
-            <span className="absolute bottom-1 right-1 h-2.5 w-2.5 rounded-full bg-emerald-400 border border-white" />
-          </div>
-
-          {/* Info */}
-          <div className="flex-1 min-w-0 space-y-0.5">
-            <h3 className="font-extrabold text-sm sm:text-base leading-tight truncate">
-              {fam.fullName}
-            </h3>
-            <p className="text-[10px] font-semibold truncate" style={{ color: famPalette.subText }}>
-              {fam.relation} · DOB: {fam.dateOfBirth || "N/A"}
-            </p>
-            <p className="text-[9.5px] font-mono truncate" style={{ color: famPalette.muted }}>
-              ID: {fam.dependentCode}
-            </p>
-            <p
-              className="text-[9.5px] font-mono font-bold truncate"
-              style={{ color: familyTheme === "pearl" ? "#E11D48" : "#FDA4AF" }}
-            >
-              SOS: {fam.emergencyContact || "1800-123-456"}
-            </p>
-            <p className="text-[8.5px] truncate opacity-80">{fam.medicalNotes}</p>
-          </div>
-
-          {/* Compact QR */}
-          <div className="bg-white p-1.5 rounded-xl shadow-md shrink-0">
-            <QRCodeSVG
-              value={getFamilyQrUrl(fam)}
-              size={compact ? 50 : 60}
-              level="Q"
-              fgColor="#0f172a"
-              bgColor="#ffffff"
-            />
-          </div>
-        </div>
-      </div>
-
-      {/* Primary Employee Reference Strip */}
-      <div
-        className="px-4 py-2 flex items-center justify-between text-[8.5px] font-mono"
-        style={{
-          backgroundColor: famPalette.stripBg,
-          borderTop: `1px solid ${famPalette.border}`,
-        }}
-      >
-        <div className="min-w-0 truncate">
-          <span className="opacity-70">PRIMARY HOLDER: </span>
-          <span className="font-bold">{fam.parentName.toUpperCase()}</span>
-        </div>
-        <div className="shrink-0 ml-2">
-          <span className="opacity-80">REF: {fam.parentEmployeeId} · </span>
-          <span className="font-bold">EXP: {fam.validUntil}</span>
-        </div>
-      </div>
-    </div>
-  );
-
-  const renderFamilyCardBackUI = (fam: FamilyMemberCardItem, compact = false) => (
-    <div
-      className="w-full h-full rounded-2xl overflow-hidden shadow-xl flex flex-col justify-between relative"
-      style={{
-        background: `linear-gradient(135deg, ${famPalette.bgStart} 0%, ${famPalette.bgMid} 55%, ${famPalette.bgEnd} 100%)`,
-        color: famPalette.text,
-        border: `1.5px solid ${famPalette.border}`,
-      }}
-    >
-      <div className={compact ? "p-3 space-y-2" : "p-4 space-y-2.5"}>
-        <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider">
-          <span style={{ color: famPalette.subText }}>Dependent Emergency Dossier</span>
-          <span className="font-mono opacity-75">DPDP 2023</span>
-        </div>
-
-        <div className="flex items-center gap-3.5 my-auto">
-          <div className="bg-white p-1.5 rounded-xl shadow-md shrink-0">
-            <QRCodeSVG
-              value={getFamilyQrUrl(fam)}
-              size={compact ? 64 : 82}
-              level="Q"
-              fgColor="#0f172a"
-              bgColor="#ffffff"
-            />
-          </div>
-          <div className="min-w-0 space-y-1 text-[10px]">
-            <p className="font-bold text-xs truncate">{fam.fullName}</p>
-            <p className="text-rose-400 font-bold">
-              Blood: {fam.bloodGroup} · {fam.relation}
-            </p>
-            <p className="opacity-85 truncate">{fam.medicalNotes}</p>
-            <p className="font-mono text-[9px]" style={{ color: famPalette.subText }}>
-              Primary: {fam.parentName} ({fam.parentEmployeeId})
-            </p>
-            <p className="font-mono text-[9px] opacity-85">SOS: {fam.emergencyContact}</p>
-          </div>
-        </div>
-      </div>
-
-      <div
-        className="px-4 py-1.5 flex items-center justify-between text-[8.5px] font-mono"
-        style={{
-          backgroundColor: famPalette.stripBg,
-          borderTop: `1px solid ${famPalette.border}`,
-        }}
-      >
-        <span>SERIAL: {fam.cardNumber}</span>
-        <span>{fam.parentDepartment}</span>
-      </div>
-    </div>
-  );
-
-  // Unified Print Card Helpers (Supports Employees + Family Dependents)
-  const renderPrintEmployeeFront = (emp: EmployeeOption) => {
-    if (cardDesign === "lanyard") {
-      return (
-        <div
-          className="w-[54mm] h-[85.6mm] rounded-[14px] p-2.5 flex flex-col justify-between"
-          style={{ backgroundColor: "#F59E0B", color: "#0F172A" }}
-        >
-          <div
-            className="mx-auto w-10 h-2 rounded-full shrink-0"
-            style={{ backgroundColor: "rgba(15,23,42,0.22)" }}
-          />
-          <div className="rounded-xl p-2 bg-white space-y-1">
-            <div className="flex items-center gap-1.5 border-b border-slate-100 pb-1">
-              {orgLogoDataUrl && (
-                <img src={orgLogoDataUrl} alt={orgName} className="h-3.5 w-3.5 rounded object-contain" />
-              )}
-              <span className="text-[7.5px] font-black uppercase truncate">{orgName}</span>
-            </div>
-            <div className="text-[10px] font-black uppercase truncate">{emp.full_name}</div>
-            <div className="text-[7.5px] font-bold text-slate-500 uppercase truncate">
-              {emp.designation} · {emp.department}
-            </div>
-          </div>
-          <div className="grid grid-cols-12 gap-1.5 flex-1 mt-1.5">
-            <div className="col-span-7 rounded-xl p-1.5 bg-white text-[7px] flex flex-col justify-between">
-              <div>
-                <div className="text-slate-500">ID:</div>
-                <div className="font-extrabold">{emp.employee_id}</div>
-              </div>
-              <div>
-                <div className="text-slate-500">Mob:</div>
-                <div className="font-bold truncate">{emp.phone || "N/A"}</div>
-              </div>
-              <div>
-                <div className="text-slate-500">DOB:</div>
-                <div className="font-bold">{emp.date_of_birth || "N/A"}</div>
-              </div>
-            </div>
-            <div className="col-span-5 bg-white rounded-xl p-1 flex items-center justify-center">
-              <QRCodeSVG value={getEmployeeQrUrl(emp)} size={48} level="Q" fgColor="#0f172a" />
-            </div>
-          </div>
-        </div>
+  // Primary Top CTA
+  const handlePrimaryExport = async () => {
+    const items = getScopedCanvasItems("all");
+    if (items.length === 0) {
+      showToast("Select at least one card in the directory to export.", "error");
+      return;
+    }
+    if (items.length === 1) {
+      const item = items[0];
+      const canvas = await renderCombinedCr80Canvas(item, orientation, dpi, empTheme, famTheme);
+      const idTag = item.kind === "employee" ? item.emp.employee_id : item.fam.dependentCode;
+      const nameTag = (item.kind === "employee" ? item.emp.full_name : item.fam.fullName).replace(
+        /\s+/g,
+        "_",
       );
+      const link = document.createElement("a");
+      link.download = `${idTag}_${nameTag}_Combined_${dpi}dpi.png`;
+      link.href = canvas.toDataURL("image/png");
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      showToast(`Exported ${idTag} at ${dpi} DPI`, "success");
+    } else {
+      await handleBulkZipExport("all");
     }
-
-    const bg =
-      cardTheme === "navy"
-        ? "linear-gradient(135deg, #09152B 0%, #10284E 60%, #173B6D 100%)"
-        : cardTheme === "slate"
-          ? "linear-gradient(135deg, #0F172A 0%, #1E293B 100%)"
-          : "#FFFFFF";
-    const text = cardTheme === "white" ? "#0F172A" : "#FFFFFF";
-
-    return (
-      <div
-        className="w-[85.6mm] h-[54mm] rounded-lg p-3 flex flex-col justify-between"
-        style={{ background: bg, color: text, border: "1px solid rgba(148,163,184,0.35)" }}
-      >
-        <div className="flex justify-between items-center text-[10px]">
-          <div className="flex items-center gap-1.5 min-w-0">
-            {orgLogoDataUrl && (
-              <img src={orgLogoDataUrl} alt={orgName} className="h-4 w-4 rounded object-contain bg-white p-0.5" />
-            )}
-            <span className="font-extrabold tracking-wider uppercase truncate">{orgName}</span>
-          </div>
-          <span className="font-bold px-1.5 py-0.5 rounded text-[9px] bg-rose-600 text-white">
-            {emp.blood_group || "O+"}
-          </span>
-        </div>
-        <div className="my-auto">
-          <div className="text-xs font-black truncate">{emp.full_name}</div>
-          <div className="text-[10px] opacity-80 truncate">
-            {emp.designation} · {emp.department}
-          </div>
-          <div className="text-[8.5px] font-mono opacity-75">
-            ID: {emp.employee_id}
-            {emp.date_of_birth ? ` · DOB: ${emp.date_of_birth}` : ""}
-          </div>
-        </div>
-        <div className="text-[8px] font-mono pt-1 border-t border-current/20 flex justify-between opacity-75">
-          <span>{emp.card_number || `CR80-${emp.employee_id}`}</span>
-          <span>EXP: {validUntil}</span>
-        </div>
-      </div>
-    );
   };
 
-  const renderPrintEmployeeBack = (emp: EmployeeOption) => (
-    <div
-      className="w-[85.6mm] h-[54mm] rounded-lg p-2.5 flex flex-col justify-between"
-      style={{
-        background: "linear-gradient(135deg, #09152B 0%, #10284E 100%)",
-        color: "#FFFFFF",
-      }}
-    >
-      <div className="text-[9px] font-bold uppercase tracking-wider text-rose-300 flex justify-between">
-        <span>Emergency Medical Scan</span>
-        <span className="font-mono text-[var(--app-text)]">DPDP 2023</span>
-      </div>
-      <div className="flex items-center gap-2.5 my-auto">
-        <div className="p-1 rounded-lg bg-white shrink-0">
-          <QRCodeSVG value={getEmployeeQrUrl(emp)} size={50} level="Q" fgColor="#0f172a" />
-        </div>
-        <div className="text-[8.5px] space-y-0.5 min-w-0">
-          <div className="font-bold truncate">{emp.full_name}</div>
-          <div className="font-mono text-rose-300 truncate">
-            SOS: {emp.emergency_phone || "1800-123-456"}
-          </div>
-          <div className="font-mono text-teal-300 truncate">
-            Office: {emp.office_phone || orgName}
-          </div>
-        </div>
-      </div>
-      <div className="text-[8px] pt-0.5 border-t border-white/20 flex justify-between text-[var(--app-text)]">
-        <span>Return to {orgName}</span>
-        <span>{emp.employee_id}</span>
-      </div>
-    </div>
+  // A4 Print Slots Renderer
+  const renderA4Slots = useCallback(
+    async (mode: A4SheetMode): Promise<string[]> => {
+      const items = getScopedCanvasItems("all");
+      const out: string[] = [];
+      for (const item of items) {
+        if (mode === "both") {
+          const f = await renderCr80CardCanvas(item, "front", "landscape", 300, empTheme, famTheme);
+          const b = await renderCr80CardCanvas(item, "back", "landscape", 300, empTheme, famTheme);
+          out.push(f.toDataURL("image/png"), b.toDataURL("image/png"));
+        } else if (mode === "fronts") {
+          const f = await renderCr80CardCanvas(item, "front", "landscape", 300, empTheme, famTheme);
+          out.push(f.toDataURL("image/png"));
+        } else {
+          const b = await renderCr80CardCanvas(item, "back", "landscape", 300, empTheme, famTheme);
+          out.push(b.toDataURL("image/png"));
+        }
+      }
+      return out;
+    },
+    [getScopedCanvasItems, empTheme, famTheme],
   );
 
-  type PrintCardEntry =
-    | { kind: "employee"; emp: EmployeeOption }
-    | { kind: "family"; fam: FamilyMemberCardItem };
+  // Filtered Directory
+  const departments = Array.from(
+    new Set(employees.map((e) => e.department).filter((d): d is string => Boolean(d))),
+  );
+  const q = search.trim().toLowerCase();
 
-  const printEntries: PrintCardEntry[] = [
-    ...effectiveBatchEmployees.map((emp) => ({ kind: "employee" as const, emp })),
-    ...effectiveBatchFamily.map((fam) => ({ kind: "family" as const, fam })),
-  ];
+  const visibleEmployees = employees.filter((emp) => {
+    if (departmentFilter !== "ALL" && emp.department !== departmentFilter) return false;
+    if (!q) return true;
+    const empMatches =
+      emp.full_name.toLowerCase().includes(q) ||
+      emp.employee_id.toLowerCase().includes(q) ||
+      (emp.department || "").toLowerCase().includes(q);
+    const kids = familyMembers.filter(
+      (f) => f.parentId === emp.id || f.parentEmployeeId === emp.employee_id,
+    );
+    const kidMatches = kids.some(
+      (k) =>
+        k.fullName.toLowerCase().includes(q) ||
+        k.dependentCode.toLowerCase().includes(q) ||
+        k.relation.toLowerCase().includes(q),
+    );
+    return empMatches || kidMatches;
+  });
 
-  const totalPrintBatches = Math.max(1, Math.ceil(printEntries.length / printBatchSize));
-  const safePrintBatchPage = Math.min(printBatchPage, totalPrintBatches);
-  const printStartIdx = (safePrintBatchPage - 1) * printBatchSize;
-  const activePrintEntries = printEntries.slice(printStartIdx, printStartIdx + printBatchSize);
+  // Phone Simulator Target
+  const phonePreviewTarget: PhonePreviewTarget | null = activeEmployee
+    ? isFamilyMode && activeFamily
+      ? {
+          isEmployee: false,
+          fullName: activeFamily.fullName,
+          idCode: activeFamily.dependentCode,
+          bloodGroup: activeFamily.bloodGroup,
+          photoUrl: activeFamily.photoDataUrl,
+          tokenPreview: (activeFamily.activeToken || activeFamily.dependentCode).slice(0, 14),
+          isActive: activeEmployee.is_active !== false,
+          relation: activeFamily.relation,
+          dob: activeFamily.dateOfBirth,
+          medicalNotes: activeFamily.medicalNotes,
+          parentName: activeEmployee.full_name,
+          parentEmployeeId: activeEmployee.employee_id,
+          department: activeEmployee.department || undefined,
+          location: activeEmployee.location,
+          emergencyPhone: activeFamily.emergencyContact || activeEmployee.emergency_phone || activeEmployee.phone,
+          emergencyUrl: activeQrUrl,
+        }
+      : {
+          isEmployee: true,
+          fullName: activeEmployee.full_name,
+          idCode: activeEmployee.employee_id,
+          bloodGroup: activeEmployee.blood_group || "O+",
+          photoUrl: activeEmployee.photo_url || null,
+          tokenPreview: (activeToken || activeEmployee.employee_id).slice(0, 14),
+          isActive: activeEmployee.is_active !== false,
+          parentName: activeEmployee.full_name,
+          parentEmployeeId: activeEmployee.employee_id,
+          department: activeEmployee.department || undefined,
+          location: activeEmployee.location,
+          emergencyPhone: activeEmployee.emergency_phone || activeEmployee.phone,
+          emergencyUrl: activeQrUrl,
+        }
+    : null;
+
+  const isPortrait = orientation === "portrait";
 
   return (
-    <div className="space-y-5 w-full text-[var(--app-text)] print:m-0 print:p-0 print:bg-white print:text-slate-900">
-      <div id="studio-interactive-ui" className="w-full space-y-5">
-        {/* Hidden QR Canvases for Instantaneous Native Canvas Export */}
-        <div className="sr-only pointer-events-none" aria-hidden="true">
-          {employees.map((emp) => (
-            <QRCodeCanvas
-              key={emp.id}
-              id={`qr-canvas-${emp.id}`}
-              value={getEmployeeQrUrl(emp)}
-              size={256}
-              level="Q"
-              includeMargin={false}
-            />
-          ))}
-          {familyMembers.map((fam) => (
-            <QRCodeCanvas
-              key={fam.id}
-              id={`qr-canvas-fam-${fam.id}`}
-              value={getFamilyQrUrl(fam)}
-              size={256}
-              level="Q"
-              includeMargin={false}
-            />
-          ))}
-        </div>
-
-        {/* TOP HEADER BAR (Dark Pro Studio) */}
-        <header className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-[var(--app-surface)] border border-[var(--app-border)] shadow-2xs rounded-2xl px-4 py-3 shadow-lg">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="h-9 w-9 rounded-xl bg-teal-500/15 border border-teal-500/30 flex items-center justify-center text-[var(--app-accent)] shrink-0">
-              <CreditCard className="h-5 w-5" />
-            </div>
-            <div className="min-w-0">
-              <h1 className="text-base sm:text-lg font-bold text-[var(--app-text)] tracking-tight truncate">
-                CR80 Health ID Studio
-              </h1>
-              <p className="text-[11px] text-[var(--app-text-muted)] truncate">
-                85.6 × 54 mm physical card production · 3D flip inspection · Primary &amp; Dependent IDs
-              </p>
-            </div>
+    <div
+      id="cr80-studio-shell"
+      className="-m-4 sm:-m-6 min-h-[calc(100vh-4rem)] lg:h-[calc(100vh-4rem)] flex flex-col bg-[#09090B] text-[#FAFAFA] lg:overflow-hidden"
+    >
+      {/* 1. SLIM TOP BAR (56px) */}
+      <header className="h-14 shrink-0 bg-[#111114] border-b border-white/[0.08] flex items-center justify-between px-3 sm:px-5 gap-3 z-40 no-print">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-teal-400 via-teal-500 to-emerald-600 flex items-center justify-center shadow-lg shadow-teal-500/20 shrink-0">
+            <ShieldPlus className="w-4 h-4 text-zinc-950 stroke-[2.5]" />
           </div>
-
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            {/* 300 DPI | 600 DPI Segmented Toggle */}
-            <div className="flex items-center rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] p-0.5 text-xs">
-              <button
-                type="button"
-                onClick={() => setDpiOption(300)}
-                className={`px-3 py-1.5 rounded-lg font-semibold transition-colors cursor-pointer ${
-                  dpiOption === 300
-                    ? "bg-[var(--app-accent)] text-white"
-                    : "text-[var(--app-text-muted)] hover:text-white"
-                }`}
-              >
-                300 DPI
-              </button>
-              <button
-                type="button"
-                onClick={() => setDpiOption(600)}
-                className={`px-3 py-1.5 rounded-lg font-semibold transition-colors cursor-pointer ${
-                  dpiOption === 600
-                    ? "bg-[var(--app-accent)] text-white"
-                    : "text-[var(--app-text-muted)] hover:text-white"
-                }`}
-              >
-                600 DPI
-              </button>
-            </div>
-
-            <Button
-              variant="outline"
-              onClick={() => handleTriggerPrint("single")}
-              className="border-white/15 bg-transparent hover:bg-white/5 text-[var(--app-text)] text-xs h-9 px-3.5 rounded-xl flex items-center gap-1.5 cursor-pointer"
-            >
-              <Printer className="h-3.5 w-3.5 text-[var(--app-text-muted)]" />
-              <span>Print Single</span>
-            </Button>
-
-            {/* Single Glowing Teal Primary CTA */}
-            <Button
-              onClick={handleBulkZipExport}
-              disabled={bulkExporting || totalBatchSelected === 0}
-              className="bg-[var(--app-accent)] hover:bg-[var(--app-accent-hover)] text-white font-semibold text-xs h-9 px-4 rounded-xl shadow-xs flex items-center gap-2 cursor-pointer"
-            >
-              <Archive className="h-3.5 w-3.5" />
-              <span>
-                {bulkExporting
-                  ? `Exporting (${bulkProgress?.current || 0}/${bulkProgress?.total || 0})...`
-                  : `Batch Export (${totalBatchSelected} Selected)`}
-              </span>
-            </Button>
-          </div>
-        </header>
-
-        {statusMessage && (
-          <div className="px-4 py-2.5 rounded-xl bg-teal-500/10 border border-teal-500/30 text-teal-300 text-xs flex items-center justify-between gap-2">
-            <span className="flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 shrink-0" />
-              {statusMessage}
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="font-bold text-[13px] sm:text-sm tracking-tight text-white truncate">
+              CR80 Health ID Studio
             </span>
-            <button
-              type="button"
-              onClick={() => setStatusMessage(null)}
-              className="text-teal-200 hover:text-white cursor-pointer"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
+            <span className="hidden md:inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-mono font-medium bg-white/[0.05] text-zinc-400 border border-white/[0.08]">
+              ISO/IEC 7810
+            </span>
           </div>
-        )}
-
-        {/* Mobile Tab Switcher */}
-        <div className="md:hidden grid grid-cols-3 gap-1 p-1 rounded-xl bg-[var(--app-surface)] border border-[var(--app-border)] shadow-2xs">
-          {(["preview", "directory", "bulk"] as const).map((tab) => (
-            <button
-              key={tab}
-              type="button"
-              onClick={() => setMobileTab(tab)}
-              className={`py-2 rounded-lg text-xs font-semibold capitalize ${
-                mobileTab === tab ? "bg-[var(--app-accent)] text-white" : "text-[var(--app-text-muted)]"
-              }`}
-            >
-              {tab === "bulk" ? "Export & Print" : tab}
-            </button>
-          ))}
         </div>
 
-        {/* 3-COLUMN PRO STUDIO WORKSPACE */}
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-          {/* LEFT PANEL: Directory & Family Manager (col-span-3) */}
-          <div
-            className={`xl:col-span-3 space-y-4 ${
-              mobileTab !== "directory" ? "hidden md:block" : "block"
+        {/* Center Workspace Mode Switcher */}
+        <div className="flex items-center p-0.5 rounded-lg bg-[#09090B] border border-white/[0.08]">
+          <button
+            type="button"
+            onClick={() => setWorkspaceMode("studio")}
+            className={`px-3 py-1.5 rounded-md text-xs font-medium flex items-center gap-1.5 transition-all cursor-pointer ${
+              workspaceMode === "studio"
+                ? "bg-[#1C1C22] text-white shadow-sm"
+                : "text-zinc-400 hover:text-zinc-200"
             }`}
           >
-            {/* Primary Employee Directory */}
-            <div className="bg-[var(--app-surface)] border border-[var(--app-border)] shadow-2xs rounded-2xl p-4 space-y-3">
-              <div className="flex items-center justify-between">
-                <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--app-text)] flex items-center gap-2">
-                  <Users className="h-3.5 w-3.5 text-[var(--app-accent)]" />
-                  <span>Directory ({totalEmployeesCount})</span>
-                </h2>
-                <span className="text-[11px] font-mono text-teal-400">
-                  {selectedIds.size} checked
-                </span>
-              </div>
+            <Layers className="w-3.5 h-3.5 text-teal-400" />
+            <span>Card Studio</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setWorkspaceMode("print")}
+            className={`px-3 py-1.5 rounded-md text-xs font-medium flex items-center gap-1.5 transition-all cursor-pointer ${
+              workspaceMode === "print"
+                ? "bg-[#1C1C22] text-white shadow-sm"
+                : "text-zinc-400 hover:text-zinc-200"
+            }`}
+          >
+            <Grid2x2 className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">10-Up A4 Print Sheet</span>
+            <span className="sm:hidden">A4 Print</span>
+          </button>
+        </div>
 
-              {/* Search */}
-              <div className="relative">
-                <Search className="h-3.5 w-3.5 text-slate-500 absolute left-3 top-2.5" />
-                <input
-                  type="text"
-                  value={search}
-                  onChange={(e) => {
-                    setSearch(e.target.value);
-                    setDirPage(1);
-                  }}
-                  placeholder="Filter by name, ID, department..."
-                  className="w-full h-9 pl-8 pr-3 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-[var(--app-accent)]"
-                />
-              </div>
+        {/* Right Controls: DPI Toggle + Primary Export CTA */}
+        <div className="flex items-center gap-2">
+          <div className="hidden sm:flex items-center p-0.5 rounded-lg bg-[#09090B] border border-white/[0.08] font-mono text-[11px]">
+            {([300, 600] as const).map((d) => (
+              <button
+                key={d}
+                type="button"
+                onClick={() => {
+                  setDpi(d);
+                  showToast(`Output resolution set to ${d} DPI`, "info");
+                }}
+                className={`px-2 py-1 rounded-md transition-all cursor-pointer ${
+                  dpi === d
+                    ? "font-semibold bg-[#1C1C22] text-teal-300"
+                    : "font-medium text-zinc-500 hover:text-zinc-300"
+                }`}
+              >
+                {d}
+              </button>
+            ))}
+          </div>
 
-              {/* Clean Department Filter Dropdown (No Horizontal Scrollbar) */}
+          <button
+            type="button"
+            disabled={zipBusy || allSelectedCount === 0}
+            onClick={handlePrimaryExport}
+            className="px-3.5 py-1.5 rounded-lg bg-teal-500 hover:bg-teal-400 disabled:opacity-50 text-zinc-950 font-semibold text-xs shadow-lg shadow-teal-500/20 flex items-center gap-1.5 transition-all cursor-pointer"
+          >
+            <PackageCheck className="w-3.5 h-3.5 stroke-[2.3]" />
+            <span>Export Selected ({allSelectedCount})</span>
+          </button>
+        </div>
+      </header>
+
+      {/* MAIN 3-ZONE WORKSPACE */}
+      <div className="flex-1 flex flex-col lg:flex-row min-h-0">
+        {/* ZONE 1: LEFT DOCK (Directory & Family Tree) */}
+        <aside className="w-full lg:w-[292px] shrink-0 bg-[#111114] border-b lg:border-b-0 lg:border-r border-white/[0.08] flex flex-col min-h-0 max-h-[420px] lg:max-h-none no-print">
+          <div className="p-3.5 border-b border-white/[0.07] space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                Directory &amp; Family Tree
+              </span>
+              <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-teal-500/15 text-teal-300 border border-teal-500/25">
+                {allSelectedCount} selected
+              </span>
+            </div>
+
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search name, ID, family..."
+                className="w-full bg-[#09090B] border border-white/[0.10] rounded-[10px] pl-8 pr-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-teal-500/70"
+              />
+            </div>
+
+            <div className="flex items-center justify-between gap-2">
               <select
                 value={departmentFilter}
-                onChange={(e) => {
-                  setDepartmentFilter(e.target.value);
-                  setDirPage(1);
-                }}
-                className="w-full h-8 px-2.5 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] text-xs text-[var(--app-text)] focus:outline-none focus:border-[var(--app-accent)]"
+                onChange={(e) => setDepartmentFilter(e.target.value)}
+                className="flex-1 bg-[#09090B] border border-white/[0.10] rounded-[10px] px-2.5 py-1.5 text-[11px] text-white focus:outline-none focus:border-teal-500/70"
               >
-                <option value="all">All Departments ({totalEmployeesCount})</option>
-                {departments.map((dept) => (
-                  <option key={dept} value={dept}>
-                    {dept}
+                <option value="ALL">All Departments</option>
+                {departments.map((d) => (
+                  <option key={d} value={d}>
+                    {d}
                   </option>
                 ))}
               </select>
-
-              <div className="flex items-center justify-between text-[11px]">
+              <div className="flex items-center gap-1 shrink-0 text-[11px]">
                 <button
                   type="button"
-                  onClick={handleSelectAll}
-                  className="text-[var(--app-accent)] hover:underline font-medium cursor-pointer"
-                >
-                  Select Page ({filteredEmps.length})
-                </button>
-                <button
-                  type="button"
-                  onClick={handleClearSelection}
-                  className="text-[var(--app-text-muted)] hover:text-white cursor-pointer"
-                >
-                  Clear Selection
-                </button>
-              </div>
-
-              <div className="space-y-1.5 max-h-[270px] overflow-y-auto pr-1">
-                {loading ? (
-                  <p className="text-xs text-slate-500 py-6 text-center">Loading directory...</p>
-                ) : (
-                  filteredEmps.map((emp) => {
-                    const isViewing = selectedEmp?.id === emp.id && activeCardTarget === "employee";
-                    const isChecked = selectedIds.has(emp.id);
-                    const famCount = familyMembers.filter(
-                      (f) => f.parentId === emp.id || f.parentEmployeeId === emp.employee_id,
-                    ).length;
-
-                    return (
-                      <div
-                        key={emp.id}
-                        onClick={() => {
-                          setSelectedEmp(emp);
-                          setActiveCardTarget("employee");
-                          setIsFlipped(false);
-                        }}
-                        className={`p-2.5 rounded-xl border transition-all cursor-pointer flex items-center gap-2.5 ${
-                          isViewing
-                            ? "bg-teal-500/10 border-[var(--app-accent)]/60"
-                            : "bg-[var(--app-surface-2)]/60 border-[var(--app-border)] hover:border-[var(--app-accent)]/40"
-                        }`}
-                      >
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleToggleSelect(emp.id);
-                          }}
-                          className="text-[var(--app-text-muted)] hover:text-[var(--app-accent)] shrink-0 cursor-pointer"
-                        >
-                          {isChecked ? (
-                            <CheckSquare className="h-4 w-4 text-[var(--app-accent)]" />
-                          ) : (
-                            <Square className="h-4 w-4" />
-                          )}
-                        </button>
-
-                        <div className="h-8 w-8 rounded-lg bg-slate-800 border border-white/10 flex items-center justify-center text-[11px] font-bold text-[var(--app-text)] shrink-0">
-                          {emp.full_name.slice(0, 2).toUpperCase()}
-                        </div>
-
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center justify-between gap-1">
-                            <span className="text-xs font-semibold text-[var(--app-text)] truncate">
-                              {emp.full_name}
-                            </span>
-                            <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 shrink-0">
-                              {emp.blood_group || "O+"}
-                            </span>
-                          </div>
-                          <div className="flex items-center gap-1.5 mt-0.5 text-[10px] text-[var(--app-text-muted)]">
-                            <span className="font-mono truncate">{emp.employee_id}</span>
-                            <span>·</span>
-                            <span className="truncate">{emp.department || "General"}</span>
-                            {famCount > 0 && (
-                              <span className="ml-auto px-1.5 py-0.2 rounded bg-teal-500/15 text-[var(--app-accent)] font-semibold shrink-0">
-                                {famCount} Family
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })
-                )}
-              </div>
-
-              {/* Directory Pagination Bar */}
-              <div className="pt-2 border-t border-[var(--app-border)] flex items-center justify-between gap-2 text-[11px]">
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    disabled={dirPage <= 1 || loading}
-                    onClick={() => setDirPage((p) => Math.max(1, p - 1))}
-                    className="px-2 py-1 rounded-lg bg-[var(--app-surface-2)] border border-[var(--app-border)] text-[var(--app-text)] disabled:opacity-40 hover:border-white/25 cursor-pointer"
-                  >
-                    Prev
-                  </button>
-                  <span className="px-1.5 font-mono text-[var(--app-text-muted)]">
-                    {dirPage}/{totalDirPages}
-                  </span>
-                  <button
-                    type="button"
-                    disabled={dirPage >= totalDirPages || loading}
-                    onClick={() => setDirPage((p) => Math.min(totalDirPages, p + 1))}
-                    className="px-2 py-1 rounded-lg bg-[var(--app-surface-2)] border border-[var(--app-border)] text-[var(--app-text)] disabled:opacity-40 hover:border-white/25 cursor-pointer"
-                  >
-                    Next
-                  </button>
-                </div>
-                <select
-                  value={dirPageSize}
-                  onChange={(e) => {
-                    setDirPageSize(Number(e.target.value) as 10 | 25 | 50);
-                    setDirPage(1);
+                  onClick={() => {
+                    setSelectedEmpIds(new Set(employees.map((e) => e.id)));
+                    setSelectedFamilyIds(new Set(familyMembers.map((f) => f.id)));
                   }}
-                  aria-label="Employees per page"
-                  className="h-7 px-1.5 rounded-lg bg-[var(--app-surface-2)] border border-[var(--app-border)] text-[10.5px] text-[var(--app-text)]"
+                  className="px-2 py-1 rounded-md text-zinc-300 hover:text-teal-300 hover:bg-white/[0.05] cursor-pointer"
                 >
-                  <option value={10}>10 / pg</option>
-                  <option value={25}>25 / pg</option>
-                  <option value={50}>50 / pg</option>
-                </select>
-              </div>
-            </div>
-
-            {/* LINKED FAMILY MEMBERS SECTION */}
-            {selectedEmp && (
-              <div className="bg-[var(--app-surface)] border border-[var(--app-border)] shadow-2xs rounded-2xl p-4 space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--app-text)] flex items-center gap-1.5">
-                      <HeartPulse className="h-3.5 w-3.5 text-[var(--app-accent)]" />
-                      <span className="truncate">Family Dependents</span>
-                    </h2>
-                    <p className="text-[10px] text-[var(--app-text-muted)] truncate">
-                      Linked to {selectedEmp.full_name} ({selectedEmp.employee_id})
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditingFamily(null);
-                      setFamilyModalOpen(true);
-                    }}
-                    className="px-2.5 py-1.5 rounded-lg bg-[#14B8A6]/15 hover:bg-[#14B8A6]/25 border border-[var(--app-accent)]/35 text-[var(--app-accent)] text-[11px] font-semibold flex items-center gap-1 shrink-0 cursor-pointer"
-                  >
-                    <Plus className="h-3 w-3" />
-                    <span>Add</span>
-                  </button>
-                </div>
-
-                {activeEmpFamilyList.length === 0 ? (
-                  <p className="text-[11px] text-slate-500 py-3 text-center border border-dashed border-white/10 rounded-xl">
-                    No family dependents linked yet. Click + Add to create one.
-                  </p>
-                ) : (
-                  <div className="space-y-1.5">
-                    {activeEmpFamilyList.map((fam) => {
-                      const isViewing = activeCardTarget === "family" && selectedFamilyId === fam.id;
-                      const isChecked = selectedFamilyIds.has(fam.id);
-
-                      return (
-                        <div
-                          key={fam.id}
-                          onClick={() => {
-                            setSelectedFamilyId(fam.id);
-                            setActiveCardTarget("family");
-                            setIsFlipped(false);
-                          }}
-                          className={`p-2.5 rounded-xl border transition-all cursor-pointer flex items-center gap-2 ${
-                            isViewing
-                              ? "bg-teal-500/15 border-[var(--app-accent)]"
-                              : "bg-[var(--app-surface-2)]/60 border-[var(--app-border)] hover:border-[var(--app-accent)]/40"
-                          }`}
-                        >
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleToggleFamilySelect(fam.id);
-                            }}
-                            className="text-[var(--app-text-muted)] hover:text-[var(--app-accent)] shrink-0 cursor-pointer"
-                          >
-                            {isChecked ? (
-                              <CheckSquare className="h-4 w-4 text-[var(--app-accent)]" />
-                            ) : (
-                              <Square className="h-4 w-4" />
-                            )}
-                          </button>
-
-                          <div className="h-8 w-8 rounded-lg bg-emerald-950 border border-teal-500/30 overflow-hidden flex items-center justify-center text-[10px] font-bold text-teal-300 shrink-0">
-                            {fam.photoDataUrl ? (
-                              <img src={fam.photoDataUrl} alt={fam.fullName} className="h-full w-full object-cover" />
-                            ) : (
-                              fam.fullName.slice(0, 2).toUpperCase()
-                            )}
-                          </div>
-
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center justify-between gap-1">
-                              <span className="text-xs font-semibold text-[var(--app-text)] truncate">
-                                {fam.fullName}
-                              </span>
-                              <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 shrink-0">
-                                {fam.bloodGroup}
-                              </span>
-                            </div>
-                            <div className="flex items-center gap-1.5 text-[10px] text-[var(--app-text-muted)]">
-                              <span className="text-teal-300 font-semibold">{fam.relation}</span>
-                              <span>·</span>
-                              <span className="font-mono truncate">{fam.dependentCode}</span>
-                            </div>
-                          </div>
-
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setEditingFamily(fam);
-                              setFamilyModalOpen(true);
-                            }}
-                            title="Edit dependent"
-                            className="p-1 rounded-md text-[var(--app-text-muted)] hover:text-white hover:bg-white/10 shrink-0 cursor-pointer"
-                          >
-                            <Pencil className="h-3 w-3" />
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Organization Branding Card */}
-            <div className="bg-[var(--app-surface)] border border-[var(--app-border)] shadow-2xs rounded-2xl p-4 space-y-2.5">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--app-text)] flex items-center gap-2">
-                <Building className="h-3.5 w-3.5 text-[var(--app-accent)]" />
-                <span>Organization Branding</span>
-              </h2>
-              <input
-                type="text"
-                value={orgName}
-                onChange={(e) => handleOrgNameChange(e.target.value)}
-                placeholder="Company / Organization Name"
-                className="w-full h-8 px-2.5 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] text-xs text-white focus:outline-none focus:border-[var(--app-accent)]"
-              />
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 min-w-0">
-                  {orgLogoDataUrl ? (
-                    <img
-                      src={orgLogoDataUrl}
-                      alt="Logo"
-                      className="h-8 w-8 rounded-lg object-contain bg-white p-0.5 shrink-0"
-                    />
-                  ) : (
-                    <div className="h-8 w-8 rounded-lg bg-[var(--app-surface-2)] border border-[var(--app-border)] flex items-center justify-center text-slate-500 shrink-0">
-                      <Building className="h-3.5 w-3.5" />
-                    </div>
-                  )}
-                  <span className="text-[11px] text-[var(--app-text-muted)] truncate">
-                    {orgLogoDataUrl ? "Logo active" : "No logo"}
-                  </span>
-                </div>
-                <div className="flex items-center gap-1 shrink-0">
-                  <label className="cursor-pointer inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/15 text-[11px] font-medium text-white">
-                    <Upload className="h-3 w-3 text-[var(--app-accent)]" />
-                    <span>{orgLogoDataUrl ? "Change" : "Upload"}</span>
-                    <input type="file" accept="image/*" onChange={handleOrgLogoUpload} className="hidden" />
-                  </label>
-                  {orgLogoDataUrl && (
-                    <button
-                      type="button"
-                      onClick={clearOrgLogo}
-                      className="p-1 rounded-lg text-rose-400 hover:bg-rose-500/10 cursor-pointer"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  )}
-                </div>
+                  All
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedEmpIds(new Set());
+                    setSelectedFamilyIds(new Set());
+                  }}
+                  className="px-2 py-1 rounded-md text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.05] cursor-pointer"
+                >
+                  Clear
+                </button>
               </div>
             </div>
           </div>
 
-          {/* CENTER PANEL: 3D Inspection Stage (col-span-5) */}
-          <div
-            className={`xl:col-span-5 space-y-4 ${
-              mobileTab !== "preview" ? "hidden md:block" : "block"
-            }`}
-          >
-            {selectedEmp && (
-              <>
-                {/* Top Floating Bar */}
-                <div className="flex flex-wrap items-center justify-between gap-2 bg-[var(--app-surface)] border border-[var(--app-border)] shadow-2xs rounded-2xl px-3.5 py-2.5 text-xs">
-                  <div className="flex items-center gap-2">
-                    <Badge
-                      className={
-                        isFamilyMode
-                          ? "bg-teal-500/20 text-[var(--app-accent)] border border-[var(--app-accent)]/40 text-[10px] font-bold"
-                          : "bg-blue-500/20 text-blue-300 border border-blue-400/30 text-[10px] font-bold"
-                      }
+          {/* Nested Employee + Family Tree */}
+          <div className="flex-1 overflow-y-auto p-2.5 space-y-2">
+            {loading ? (
+              <div className="p-6 text-center text-xs text-zinc-500">Loading directory...</div>
+            ) : visibleEmployees.length === 0 ? (
+              <div className="p-6 text-center text-xs text-zinc-500">
+                No matching employees or family members.
+              </div>
+            ) : (
+              visibleEmployees.map((emp) => {
+                const kids = familyMembers.filter(
+                  (f) => f.parentId === emp.id || f.parentEmployeeId === emp.employee_id,
+                );
+                const isEmpChecked = selectedEmpIds.has(emp.id);
+                const isEmpActive = activeTarget.type === "employee" && activeTarget.id === emp.id;
+                const isBranchActive =
+                  isEmpActive ||
+                  (activeTarget.type === "family" && kids.some((k) => k.id === activeTarget.id));
+
+                return (
+                  <div
+                    key={emp.id}
+                    className={`rounded-2xl transition-all ${
+                      isBranchActive
+                        ? "bg-white/[0.025] border border-white/[0.07] pb-2"
+                        : "border border-transparent"
+                    }`}
+                  >
+                    <div
+                      onClick={() => {
+                        setActiveTarget({ type: "employee", id: emp.id });
+                        setIsFlipped(false);
+                      }}
+                      className={`flex items-center gap-2.5 p-2 rounded-xl cursor-pointer transition-all ${
+                        isEmpActive
+                          ? "bg-teal-500/15 border border-teal-500/35"
+                          : "hover:bg-white/[0.04] border border-transparent"
+                      }`}
                     >
-                      {isFamilyMode ? "Family Dependent" : "Primary Employee"}
-                    </Badge>
-
-                    {!isFamilyMode ? (
-                      <div className="flex items-center gap-1.5">
-                        {(["navy", "slate", "white"] as const).map((t) => (
-                          <button
-                            key={t}
-                            type="button"
-                            onClick={() => setCardTheme(t)}
-                            title={`${t} theme`}
-                            className={`h-4 w-4 rounded-full cursor-pointer border border-white/20 ${
-                              t === "navy" ? "bg-[#0B1E3F]" : t === "slate" ? "bg-slate-600" : "bg-white"
-                            } ${cardTheme === t ? "ring-2 ring-[#14B8A6] ring-offset-1 ring-offset-[#111827]" : "opacity-70"}`}
-                          />
-                        ))}
-                        <button
-                          type="button"
-                          onClick={() => setCardDesign(cardDesign === "classic" ? "lanyard" : "classic")}
-                          className="ml-1 px-2 py-0.5 rounded-lg bg-[var(--app-surface-2)] border border-[var(--app-border)] text-[10px] font-semibold text-[var(--app-text)] hover:text-white cursor-pointer"
-                        >
-                          {cardDesign === "classic" ? "Classic CR80" : "Lanyard"}
-                        </button>
+                      <input
+                        type="checkbox"
+                        checked={isEmpChecked}
+                        onClick={(e) => e.stopPropagation()}
+                        onChange={() => {
+                          setSelectedEmpIds((prev) => {
+                            const next = new Set(prev);
+                            if (next.has(emp.id)) next.delete(emp.id);
+                            else next.add(emp.id);
+                            return next;
+                          });
+                        }}
+                        className="w-3.5 h-3.5 rounded accent-teal-400 cursor-pointer shrink-0"
+                      />
+                      <div
+                        className={`relative w-8 h-8 rounded-full overflow-hidden shrink-0 flex items-center justify-center text-[11px] font-bold ${
+                          isEmpActive
+                            ? "bg-teal-500/25 text-teal-200 ring-1 ring-teal-400/50"
+                            : "bg-[#1C1C22] text-zinc-200"
+                        }`}
+                      >
+                        {emp.photo_url ? (
+                          <img src={emp.photo_url} alt={emp.full_name} className="w-full h-full object-cover" />
+                        ) : (
+                          getInitials(emp.full_name)
+                        )}
+                        <span
+                          className={`absolute bottom-0 right-0 w-2 h-2 rounded-full ring-2 ring-[#111114] ${
+                            emp.is_active !== false ? "bg-emerald-400" : "bg-rose-400"
+                          }`}
+                        />
                       </div>
-                    ) : (
-                      <div className="flex items-center gap-1.5">
-                        {(
-                          [
-                            { id: "emerald", color: "bg-emerald-600", label: "Deep Emerald" },
-                            { id: "burgundy", color: "bg-rose-700", label: "Warm Burgundy" },
-                            { id: "pearl", color: "bg-slate-200", label: "Soft Pearl" },
-                          ] as const
-                        ).map((t) => (
-                          <button
-                            key={t.id}
-                            type="button"
-                            title={t.label}
-                            onClick={() => setFamilyTheme(t.id)}
-                            className={`h-4 w-4 rounded-full cursor-pointer border border-white/20 ${t.color} ${
-                              familyTheme === t.id
-                                ? "ring-2 ring-[#14B8A6] ring-offset-1 ring-offset-[#111827]"
-                                : "opacity-70"
+                      <div className="flex-1 min-w-0">
+                        <div className="text-xs font-semibold text-white truncate">{emp.full_name}</div>
+                        <div className="font-mono text-[10px] text-zinc-400 truncate">
+                          {emp.employee_id} &middot; {emp.department || "Staff"}
+                        </div>
+                      </div>
+                      <span className="font-mono text-[10px] font-bold text-rose-300 bg-rose-500/15 border border-rose-500/25 px-1.5 py-0.5 rounded shrink-0">
+                        {emp.blood_group || "O+"}
+                      </span>
+                    </div>
+
+                    {/* Nested Family Dependents */}
+                    <div className="ml-5 pl-2.5 mt-1 border-l border-white/[0.12] space-y-1 pr-1.5">
+                      {kids.map((fam) => {
+                        const isFamChecked = selectedFamilyIds.has(fam.id);
+                        const isFamActive = activeTarget.type === "family" && activeTarget.id === fam.id;
+                        return (
+                          <div
+                            key={fam.id}
+                            onClick={() => {
+                              setActiveTarget({ type: "family", id: fam.id });
+                              setIsFlipped(false);
+                            }}
+                            className={`relative flex items-center gap-2 pl-2.5 pr-2 py-1.5 rounded-xl cursor-pointer transition-all ${
+                              isFamActive
+                                ? "bg-emerald-500/15 border border-emerald-500/35"
+                                : "hover:bg-white/[0.04] border border-transparent"
                             }`}
-                          />
-                        ))}
-                      </div>
-                    )}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={isFamChecked}
+                              onClick={(e) => e.stopPropagation()}
+                              onChange={() => {
+                                setSelectedFamilyIds((prev) => {
+                                  const next = new Set(prev);
+                                  if (next.has(fam.id)) next.delete(fam.id);
+                                  else next.add(fam.id);
+                                  return next;
+                                });
+                              }}
+                              className="w-3.5 h-3.5 rounded accent-emerald-400 cursor-pointer shrink-0"
+                            />
+                            <div
+                              className={`w-6 h-6 rounded-full overflow-hidden shrink-0 flex items-center justify-center text-[9px] font-bold ${
+                                isFamActive
+                                  ? "bg-emerald-500/25 text-emerald-200 ring-1 ring-emerald-400/50"
+                                  : "bg-[#1C1C22] text-zinc-300"
+                              }`}
+                            >
+                              {fam.photoDataUrl ? (
+                                <img
+                                  src={fam.photoDataUrl}
+                                  alt={fam.fullName}
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                getInitials(fam.fullName)
+                              )}
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <div className="text-[11.5px] font-medium text-zinc-100 truncate">
+                                {fam.fullName}
+                              </div>
+                              <div className="flex items-center gap-1 mt-0.5">
+                                <span className="px-1.5 py-0.5 rounded text-[8.5px] font-mono font-bold uppercase bg-amber-500/15 text-amber-300 border border-amber-500/25">
+                                  {fam.relation}
+                                </span>
+                                <span className="font-mono text-[9px] text-zinc-500 truncate">
+                                  {fam.dependentCode}
+                                </span>
+                              </div>
+                            </div>
+                            <span className="font-mono text-[9.5px] font-bold text-rose-300 bg-rose-500/15 px-1.5 py-0.5 rounded shrink-0">
+                              {fam.bloodGroup}
+                            </span>
+                          </div>
+                        );
+                      })}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFamilyModalParent(emp);
+                          setEditingFamily(null);
+                          setFamilyModalOpen(true);
+                        }}
+                        className="w-full py-1.5 px-2 rounded-lg text-[11px] font-medium text-zinc-400 hover:text-teal-300 hover:bg-teal-500/10 flex items-center gap-1.5 transition-colors cursor-pointer"
+                      >
+                        <Plus className="w-3 h-3" />
+                        Add Family Member
+                      </button>
+                    </div>
                   </div>
+                );
+              })
+            )}
+          </div>
 
+          <div className="px-3.5 py-2.5 border-t border-white/[0.07] flex items-center justify-between text-[10px] text-zinc-500 font-mono">
+            <span className="flex items-center gap-1.5">
+              <span className="w-1.5 h-1.5 rounded-full bg-teal-400" /> Primary
+              <span className="w-1.5 h-1.5 rounded-full bg-amber-400 ml-2" /> Dependent
+            </span>
+            <span>{employees.length + familyMembers.length} cards</span>
+          </div>
+        </aside>
+
+        {/* ZONE 2: CENTER HERO STAGE */}
+        <main
+          ref={stageRef}
+          className={`studio-stage-vars flex-1 relative flex flex-col min-w-0 min-h-[540px] lg:min-h-0 overflow-y-auto ${
+            stageLighting === "daylight" ? "studio-stage-daylight" : "studio-stage-dark"
+          }`}
+        >
+          {workspaceMode === "print" ? (
+            <A4PrintSheetView
+              mode={a4Mode}
+              cropMarks={a4CropMarks}
+              selectedCount={allSelectedCount}
+              onModeChange={setA4Mode}
+              onToggleCropMarks={() => setA4CropMarks((p) => !p)}
+              renderSlots={renderA4Slots}
+            />
+          ) : (
+            <div className="flex-1 flex flex-col items-center justify-between p-4 sm:p-6 gap-5">
+              {/* Floating Top Glass Pill */}
+              <div className="studio-glass-pill rounded-2xl px-3 py-2 flex flex-wrap items-center justify-center gap-2 sm:gap-3 max-w-full z-20">
+                {isFamilyMode ? (
+                  <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/35 text-[10px] font-mono font-bold tracking-wider text-emerald-300">
+                    <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
+                    FAMILY DEPENDENT
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-teal-500/15 border border-teal-500/30 text-[10px] font-mono font-bold tracking-wider text-teal-300">
+                    <span className="w-1.5 h-1.5 rounded-full bg-teal-400" />
+                    PRIMARY EMPLOYEE
+                  </div>
+                )}
+
+                <div className="hidden sm:block w-px h-4 bg-white/10" />
+
+                {/* Material Swatches */}
+                <div className="flex items-center gap-1.5">
+                  {isFamilyMode
+                    ? (["emerald", "burgundy", "pearl"] as FamilyTheme[]).map((key) => {
+                        const pal = getFamilyThemePalette(key);
+                        const selected = famTheme === key;
+                        return (
+                          <button
+                            key={key}
+                            type="button"
+                            onClick={() => setFamTheme(key)}
+                            title={key.charAt(0).toUpperCase() + key.slice(1)}
+                            className={`w-5 h-5 rounded-full transition-all cursor-pointer ${
+                              selected
+                                ? "ring-2 ring-teal-400 ring-offset-2 ring-offset-[#111114] scale-110"
+                                : "opacity-75 hover:opacity-100 hover:scale-105"
+                            }`}
+                            style={{
+                              background: `linear-gradient(135deg, ${pal.accent}, ${pal.bgStart})`,
+                              border: "1px solid rgba(255,255,255,0.25)",
+                            }}
+                          />
+                        );
+                      })
+                    : (Object.keys(EMPLOYEE_CARD_THEMES) as EmployeeCardThemeKey[]).map((key) => {
+                        const cfg = EMPLOYEE_CARD_THEMES[key];
+                        const selected = empTheme === key;
+                        return (
+                          <button
+                            key={key}
+                            type="button"
+                            onClick={() => setEmpTheme(key)}
+                            title={cfg.name}
+                            className={`w-5 h-5 rounded-full transition-all cursor-pointer ${
+                              selected
+                                ? "ring-2 ring-teal-400 ring-offset-2 ring-offset-[#111114] scale-110"
+                                : "opacity-75 hover:opacity-100 hover:scale-105"
+                            }`}
+                            style={{
+                              background: cfg.swatch,
+                              border: "1px solid rgba(255,255,255,0.25)",
+                            }}
+                          />
+                        );
+                      })}
+                </div>
+
+                <div className="hidden sm:block w-px h-4 bg-white/10" />
+
+                {/* Orientation Segmented Control */}
+                <div className="flex items-center p-0.5 rounded-lg bg-black/30 border border-white/[0.08] text-[11px]">
                   <button
                     type="button"
-                    onClick={() => setViewMode(viewMode === "flip" ? "dual" : "flip")}
-                    className="px-2.5 py-1 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] text-[var(--app-text)] hover:text-white text-[11px] font-medium flex items-center gap-1.5 cursor-pointer"
+                    onClick={() => setOrientation("landscape")}
+                    title="Horizontal 85.6 × 54 mm"
+                    className={`px-2 py-1 rounded-md font-medium flex items-center gap-1 transition-all cursor-pointer ${
+                      !isPortrait ? "bg-white/15 text-white" : "text-zinc-400 hover:text-white"
+                    }`}
                   >
-                    <RotateCcw className="h-3 w-3 text-[var(--app-accent)]" />
-                    <span>{viewMode === "flip" ? "Side-by-Side View" : "Interactive 3D View"}</span>
+                    <span className="w-3.5 h-2.5 rounded-[2px] border border-current inline-block" />
+                    <span className="hidden md:inline font-mono text-[10px]">85.6×54</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setOrientation("portrait")}
+                    title="Vertical 54 × 85.6 mm"
+                    className={`px-2 py-1 rounded-md font-medium flex items-center gap-1 transition-all cursor-pointer ${
+                      isPortrait ? "bg-white/15 text-white" : "text-zinc-400 hover:text-white"
+                    }`}
+                  >
+                    <span className="w-2.5 h-3.5 rounded-[2px] border border-current inline-block" />
+                    <span className="hidden md:inline font-mono text-[10px]">54×85.6</span>
                   </button>
                 </div>
 
-                {/* Dot-Grid Studio Stage with Radial Spotlight */}
-                <div className="relative rounded-2xl border border-[var(--app-border)] bg-[var(--app-surface)] p-4 sm:p-6 overflow-hidden bg-[radial-gradient(var(--app-border)_1px,transparent_1px)] [background-size:16px_16px]">
-                  <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(20,184,166,0.14)_0%,transparent_65%)]" />
+                {/* 3D vs Side-by-Side Toggle */}
+                <div className="flex items-center p-0.5 rounded-lg bg-black/30 border border-white/[0.08] text-[11px]">
+                  <button
+                    type="button"
+                    onClick={() => setViewMode("3d")}
+                    className={`px-2 py-1 rounded-md font-medium transition-all cursor-pointer ${
+                      viewMode === "3d" ? "bg-white/15 text-white" : "text-zinc-400 hover:text-white"
+                    }`}
+                  >
+                    3D
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode("sbs")}
+                    className={`px-2 py-1 rounded-md font-medium transition-all cursor-pointer ${
+                      viewMode === "sbs" ? "bg-white/15 text-white" : "text-zinc-400 hover:text-white"
+                    }`}
+                  >
+                    Side-by-Side
+                  </button>
+                </div>
 
-                  {viewMode === "flip" ? (
-                    <div className="relative z-10 flex flex-col items-center space-y-4">
-                      <div
-                        className={`relative w-full cursor-pointer select-none drop-shadow-[0_20px_40px_rgba(0,0,0,0.65)] ${
-                          !isFamilyMode && cardDesign === "lanyard"
-                            ? "max-w-[270px] aspect-[54/85.6]"
-                            : "max-w-[430px] aspect-[85.6/54]"
-                        }`}
-                        style={{ perspective: "1200px" }}
-                        onClick={() => setIsFlipped(!isFlipped)}
-                      >
-                        <div
-                          className="w-full h-full relative"
-                          style={{
-                            transformStyle: "preserve-3d",
-                            WebkitTransformStyle: "preserve-3d",
-                            transition: "transform 0.6s cubic-bezier(0.4, 0, 0.2, 1)",
-                            transform: isFlipped ? "rotateY(180deg)" : "rotateY(0deg)",
-                          }}
-                        >
-                          {/* FRONT (3D) */}
-                          <div
-                            style={{
-                              backfaceVisibility: "hidden",
-                              WebkitBackfaceVisibility: "hidden",
-                              transform: "rotateY(0deg)",
-                            }}
-                            className="absolute inset-0 w-full h-full"
-                          >
-                            {isFamilyMode ? (
-                              renderFamilyCardFrontUI(activeFamilyMember)
-                            ) : cardDesign === "lanyard" ? (
-                              <div className="w-full h-full rounded-[22px] bg-amber-500 text-slate-900 p-3.5 flex flex-col justify-between border-2 border-amber-600/30 shadow-xl">
-                                <div className="mx-auto w-14 h-2.5 rounded-full bg-slate-900/20 shrink-0" />
-                                <div className="bg-white rounded-2xl p-2.5 space-y-1.5 shadow-2xs">
-                                  <div className="flex items-center gap-1.5 border-b border-slate-100 pb-1">
-                                    {orgLogoDataUrl ? (
-                                      <img src={orgLogoDataUrl} alt={orgName} className="h-4 w-4 rounded object-contain" />
-                                    ) : (
-                                      <HeartPulse className="h-3.5 w-3.5 text-amber-600 shrink-0" />
-                                    )}
-                                    <span className="text-[8.5px] font-black uppercase truncate">{orgName}</span>
-                                  </div>
-                                  <div className="flex items-start justify-between gap-2">
-                                    <div className="space-y-1">
-                                      <div className="h-7 w-7 rounded-full border-2 border-slate-900 flex items-center justify-center text-[8px] font-black">
-                                        {(validUntil || "2028").slice(0, 4)}
-                                      </div>
-                                      <span className="inline-block px-2 py-0.5 rounded-full bg-rose-600 text-white text-[9.5px] font-extrabold">
-                                        {selectedEmp.blood_group || "O+"}
-                                      </span>
-                                    </div>
-                                    <div className="w-16 aspect-[4/4.5] rounded-xl bg-slate-100 border border-slate-200 flex flex-col items-center justify-center text-slate-500 shrink-0">
-                                      <User className="h-6 w-6 text-slate-600" />
-                                      <span className="text-[6.5px] font-mono uppercase">Photo</span>
-                                    </div>
-                                  </div>
-                                  <div>
-                                    <h3 className="font-black text-sm uppercase leading-tight truncate">
-                                      {selectedEmp.full_name}
-                                    </h3>
-                                    <p className="text-[8.5px] font-bold text-slate-500 uppercase truncate">
-                                      {selectedEmp.designation} · {selectedEmp.department}
-                                    </p>
-                                  </div>
-                                </div>
-                                <div className="grid grid-cols-12 gap-2 flex-1 mt-2">
-                                  <div className="col-span-7 bg-white rounded-2xl p-2.5 text-[8.5px] space-y-1.5 shadow-2xs flex flex-col justify-center">
-                                    <div>
-                                      <span className="text-slate-400 text-[7.5px] uppercase font-semibold block leading-none">
-                                        ID Number
-                                      </span>
-                                      <span className="font-extrabold text-slate-900">{selectedEmp.employee_id}</span>
-                                    </div>
-                                    <div>
-                                      <span className="text-slate-400 text-[7.5px] uppercase font-semibold block leading-none">
-                                        Mobile
-                                      </span>
-                                      <span className="font-bold text-slate-900 truncate block">
-                                        {selectedEmp.phone || "Not listed"}
-                                      </span>
-                                    </div>
-                                    <div>
-                                      <span className="text-slate-400 text-[7.5px] uppercase font-semibold block leading-none">
-                                        DOB / Office
-                                      </span>
-                                      <span className="font-bold text-slate-900 truncate block">
-                                        {selectedEmp.date_of_birth || selectedEmp.office_phone || "Family Portal"}
-                                      </span>
-                                    </div>
-                                    <div className="pt-0.5 border-t border-slate-100">
-                                      <span className="text-rose-600 text-[7.5px] uppercase font-bold block leading-none">
-                                        Emergency SOS
-                                      </span>
-                                      <span className="font-extrabold text-rose-700 truncate block">
-                                        {selectedEmp.emergency_phone || "1800-123-456"}
-                                      </span>
-                                    </div>
-                                  </div>
-                                  <div className="col-span-5 flex flex-col items-center justify-between py-0.5">
-                                    <div className="bg-white rounded-2xl p-2 w-full aspect-square flex items-center justify-center shadow-2xs">
-                                      <QRCodeSVG value={activeQrTargetUrl} size={66} level="Q" fgColor="#0f172a" />
-                                    </div>
-                                    <div className="flex items-center gap-1.5 text-white select-none">
-                                      <ArrowUpLeft className="h-4 w-4 stroke-[3]" />
-                                      <ArrowUpLeft className="h-4 w-4 stroke-[3]" />
-                                    </div>
-                                  </div>
-                                </div>
-                              </div>
+                {/* Lighting Toggle */}
+                <button
+                  type="button"
+                  onClick={() =>
+                    setStageLighting((prev) => (prev === "dark" ? "daylight" : "dark"))
+                  }
+                  title="Toggle Stage Backdrop (Dark Studio / Daylight Paper)"
+                  className="p-1.5 rounded-lg bg-black/30 hover:bg-white/10 border border-white/[0.08] text-zinc-300 transition-colors cursor-pointer"
+                >
+                  {stageLighting === "daylight" ? (
+                    <Moon className="w-3.5 h-3.5" />
+                  ) : (
+                    <Sun className="w-3.5 h-3.5" />
+                  )}
+                </button>
+              </div>
+
+              {/* CARD CANVAS AREA */}
+              <div className="flex-1 w-full flex flex-col items-center justify-center py-2">
+                {!activeEmployee ? (
+                  <div className="text-xs text-zinc-400">
+                    {loading ? "Loading active employees..." : "No active employees found."}
+                  </div>
+                ) : viewMode === "3d" ? (
+                  <div className="flex flex-col items-center justify-center w-full">
+                    <div
+                      ref={sceneRef}
+                      onMouseMove={handleSceneMouseMove}
+                      onMouseLeave={handleSceneMouseLeave}
+                      onClick={() => setIsFlipped((p) => !p)}
+                      className={`cr80-card-scene cursor-pointer select-none ${
+                        isPortrait ? "cr80-dim-portrait" : "cr80-dim-landscape"
+                      }`}
+                    >
+                      <div className="cr80-tilt-wrapper">
+                        <div className={`cr80-flipper ${isFlipped ? "is-flipped" : ""}`}>
+                          <div className="cr80-face">
+                            {isFamilyMode && activeFamily ? (
+                              <FamilyCardFrontFace
+                                emp={activeEmployee}
+                                fam={activeFamily}
+                                qrUrl={activeQrUrl}
+                                themeKey={famTheme}
+                                orientation={orientation}
+                                onUploadPhoto={() => photoInputRef.current?.click()}
+                              />
                             ) : (
-                              <div
-                                className={`w-full h-full rounded-2xl p-4 sm:p-5 flex flex-col justify-between border ${
-                                  cardTheme === "navy"
-                                    ? "bg-gradient-to-br from-slate-950 via-[#0B1E3F] to-slate-900 text-white border-blue-500/40"
-                                    : cardTheme === "slate"
-                                      ? "bg-gradient-to-br from-slate-900 to-slate-800 text-white border-slate-700"
-                                      : "bg-white text-slate-900 border-slate-300"
-                                }`}
-                              >
-                                <div className="flex items-center justify-between border-b border-current/15 pb-2">
-                                  <div className="flex items-center gap-2 min-w-0">
-                                    {orgLogoDataUrl ? (
-                                      <img
-                                        src={orgLogoDataUrl}
-                                        alt={orgName}
-                                        className="h-5 w-5 rounded bg-white p-0.5 object-contain shrink-0"
-                                      />
-                                    ) : (
-                                      <HeartPulse className="h-4 w-4 text-blue-400 shrink-0" />
-                                    )}
-                                    <div className="min-w-0">
-                                      <span className="font-extrabold text-xs uppercase tracking-wider block truncate">
-                                        {orgName}
-                                      </span>
-                                      <span className="text-[8.5px] font-mono text-blue-300 block">
-                                        ISO/IEC 7810 ID-1
-                                      </span>
-                                    </div>
-                                  </div>
-                                  <Badge className="bg-rose-600 text-white font-extrabold text-xs px-2">
-                                    {selectedEmp.blood_group || "O+"}
-                                  </Badge>
-                                </div>
-
-                                <div className="flex items-center gap-3.5 my-auto">
-                                  <div className="w-16 aspect-[3/4] rounded-xl bg-slate-800/80 border border-white/20 flex flex-col items-center justify-center shrink-0 relative">
-                                    <User className="h-7 w-7 text-blue-400" />
-                                    <span className="text-[8px] font-mono mt-1 opacity-70">PHOTO</span>
-                                    <span className="absolute bottom-1 right-1 h-2.5 w-2.5 rounded-full bg-emerald-400 border border-white" />
-                                  </div>
-                                  <div className="min-w-0 flex-1 space-y-1">
-                                    <div className="flex items-center gap-1.5">
-                                      <div className="w-7 h-5 rounded bg-gradient-to-br from-amber-300 to-amber-500" />
-                                      <Radio className="h-3.5 w-3.5 text-blue-400 rotate-90" />
-                                    </div>
-                                    <h3 className="font-extrabold text-sm sm:text-base truncate">
-                                      {selectedEmp.full_name}
-                                    </h3>
-                                    <p className="text-xs text-blue-300 truncate">
-                                      {selectedEmp.designation} · {selectedEmp.department}
-                                    </p>
-                                    <p className="text-[10px] font-mono opacity-80 truncate">
-                                      ID: {selectedEmp.employee_id}
-                                      {selectedEmp.date_of_birth ? ` · DOB: ${selectedEmp.date_of_birth}` : ""}
-                                    </p>
-                                    <p className="text-[9.5px] font-mono opacity-85 truncate">
-                                      Mob: {selectedEmp.phone || "Not listed"}
-                                    </p>
-                                    <p className="text-[9.5px] font-mono font-bold text-rose-400 truncate">
-                                      SOS: {selectedEmp.emergency_phone || "1800-123-456"}
-                                    </p>
-                                  </div>
-                                </div>
-
-                                <div className="pt-2 border-t border-current/15 flex justify-between text-[10px] font-mono opacity-80">
-                                  <span>{cardNumber}</span>
-                                  <span>EXP: {validUntil}</span>
-                                </div>
-                              </div>
+                              <EmployeeCardFrontFace
+                                emp={activeEmployee}
+                                qrUrl={activeQrUrl}
+                                themeKey={empTheme}
+                                orientation={orientation}
+                                onUploadPhoto={() => photoInputRef.current?.click()}
+                              />
                             )}
                           </div>
-
-                          {/* BACK (3D) */}
-                          <div
-                            style={{
-                              backfaceVisibility: "hidden",
-                              WebkitBackfaceVisibility: "hidden",
-                              transform: "rotateY(180deg)",
-                            }}
-                            className="absolute inset-0 w-full h-full"
-                          >
-                            {isFamilyMode ? (
-                              renderFamilyCardBackUI(activeFamilyMember)
-                            ) : cardDesign === "lanyard" ? (
-                              <div className="w-full h-full rounded-[22px] bg-amber-500 text-slate-900 p-3.5 flex flex-col justify-between border-2 border-amber-600/30 shadow-xl">
-                                <div className="mx-auto w-14 h-2.5 rounded-full bg-slate-900/20 shrink-0" />
-                                <div className="space-y-2 px-0.5">
-                                  <div>
-                                    <h3 className="font-black text-lg leading-none uppercase text-slate-900">
-                                      TERM AND
-                                      <br />
-                                      CONDITION
-                                    </h3>
-                                    <p className="text-[9.5px] font-bold text-slate-800 mt-1">
-                                      Emergency &amp; Usage Guidelines
-                                    </p>
-                                  </div>
-                                  <ul className="space-y-1.5 text-[9px] font-medium text-slate-900 leading-snug">
-                                    <li className="flex items-start gap-1.5">
-                                      <span className="mt-1 h-1.5 w-1.5 rounded-full bg-slate-900 shrink-0" />
-                                      <span>Authorized staff health badge. Present at entry &amp; clinical triage.</span>
-                                    </li>
-                                    <li className="flex items-start gap-1.5">
-                                      <span className="mt-1 h-1.5 w-1.5 rounded-full bg-slate-900 shrink-0" />
-                                      <span>Scan QR for blood group, allergies &amp; SOS emergency contacts.</span>
-                                    </li>
-                                    <li className="flex items-start gap-1.5">
-                                      <span className="mt-1 h-1.5 w-1.5 rounded-full bg-slate-900 shrink-0" />
-                                      <span>Return to {orgName || "HR Operations"} if found. DPDP Act 2023 protected.</span>
-                                    </li>
-                                  </ul>
-                                </div>
-
-                                <div className="flex items-center justify-between px-0.5">
-                                  <div className="h-8 w-8 rounded-full border-2 border-slate-900 flex items-center justify-center text-[8.5px] font-black">
-                                    {(validUntil || "2028").slice(0, 4)}
-                                  </div>
-                                  <div className="flex items-center gap-1.5 text-white select-none">
-                                    <ArrowUpLeft className="h-4 w-4 stroke-[3]" />
-                                    <ArrowUpLeft className="h-4 w-4 stroke-[3]" />
-                                  </div>
-                                </div>
-
-                                <div className="bg-white rounded-2xl p-2.5 shadow-2xs grid grid-cols-2 gap-2 text-[8.5px] leading-tight">
-                                  <div className="min-w-0">
-                                    <span className="text-slate-500 font-semibold block">Emergency SOS:</span>
-                                    <span className="font-extrabold text-rose-600 truncate block">
-                                      {selectedEmp.emergency_phone || "1800-123-456"}
-                                    </span>
-                                  </div>
-                                  <div className="min-w-0">
-                                    <span className="text-slate-500 font-semibold block">Office / Return:</span>
-                                    <span className="font-bold text-slate-900 truncate block">
-                                      {selectedEmp.office_phone || orgName || "HR Operations"}
-                                    </span>
-                                  </div>
-                                </div>
-                              </div>
+                          <div className="cr80-face is-back">
+                            {isFamilyMode && activeFamily ? (
+                              <FamilyCardBackFace
+                                emp={activeEmployee}
+                                fam={activeFamily}
+                                qrUrl={activeQrUrl}
+                                themeKey={famTheme}
+                                orientation={orientation}
+                              />
                             ) : (
-                              <div className="w-full h-full rounded-2xl bg-slate-950 text-slate-100 border border-blue-500/35 p-4 sm:p-5 flex flex-col justify-between">
-                                <div className="flex justify-between text-[9px] font-mono text-slate-400">
-                                  <span>EMERGENCY MEDICAL DOSSIER</span>
-                                  <span>DPDP 2023</span>
-                                </div>
-                                <div className="flex items-center gap-4 my-auto">
-                                  <div className="relative shrink-0 p-1">
-                                    <span className="pointer-events-none absolute top-0 left-0 h-3 w-3 border-t-2 border-l-2 border-cyan-400 rounded-tl-md" />
-                                    <span className="pointer-events-none absolute top-0 right-0 h-3 w-3 border-t-2 border-r-2 border-cyan-400 rounded-tr-md" />
-                                    <span className="pointer-events-none absolute bottom-0 left-0 h-3 w-3 border-b-2 border-l-2 border-cyan-400 rounded-bl-md" />
-                                    <span className="pointer-events-none absolute bottom-0 right-0 h-3 w-3 border-b-2 border-r-2 border-cyan-400 rounded-br-md" />
-                                    <div className="bg-white p-1.5 rounded-xl flex flex-col items-center justify-center shadow-md">
-                                      <QRCodeSVG value={activeQrTargetUrl} size={76} level="Q" fgColor="#0f172a" />
-                                      <span className="mt-1 px-1.5 py-0.5 rounded-full bg-slate-900 text-cyan-300 text-[6.5px] font-bold tracking-[0.12em] uppercase leading-none">
-                                        SCAN FOR EMERGENCY
-                                      </span>
-                                    </div>
-                                  </div>
-                                  <div className="space-y-1 text-xs min-w-0">
-                                    <p className="font-bold text-rose-400 uppercase text-[10px]">
-                                      Emergency Protocol
-                                    </p>
-                                    <p className="text-[10px] opacity-80 leading-snug">
-                                      Scan QR for acute blood group, allergies &amp; contacts.
-                                    </p>
-                                    <p className="font-mono text-[10px] text-rose-300 truncate">
-                                      SOS: {selectedEmp.emergency_phone || "1800-123-456"}
-                                    </p>
-                                    <p className="font-mono text-[10px] text-teal-300 truncate">
-                                      Office: {selectedEmp.office_phone || orgName}
-                                    </p>
-                                  </div>
-                                </div>
-                                <div className="pt-2 border-t border-white/10 flex justify-between text-[9px] font-mono opacity-70">
-                                  <span>Return to {orgName}</span>
-                                  <span>{selectedEmp.employee_id}</span>
-                                </div>
-                              </div>
+                              <EmployeeCardBackFace
+                                emp={activeEmployee}
+                                qrUrl={activeQrUrl}
+                                themeKey={empTheme}
+                                orientation={orientation}
+                              />
                             )}
                           </div>
                         </div>
                       </div>
+                    </div>
+                    <p
+                      className={`mt-5 text-[11px] flex items-center gap-1.5 select-none ${
+                        stageLighting === "daylight" ? "text-zinc-600" : "text-zinc-500"
+                      }`}
+                    >
+                      <Sparkles className="w-3 h-3 text-teal-400" />
+                      Hover to inspect holographic specular tilt &middot; Click card to flip 3D
+                    </p>
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap items-center justify-center gap-7 w-full max-w-4xl">
+                    <div className="flex flex-col items-center gap-2.5">
+                      <span className="font-mono text-[10px] uppercase tracking-widest text-zinc-500">
+                        Front Face
+                      </span>
+                      <div className={isPortrait ? "cr80-dim-sbs-portrait" : "cr80-dim-sbs-landscape"}>
+                        <div className="cr80-static-face">
+                          {isFamilyMode && activeFamily ? (
+                            <FamilyCardFrontFace
+                              emp={activeEmployee}
+                              fam={activeFamily}
+                              qrUrl={activeQrUrl}
+                              themeKey={famTheme}
+                              orientation={orientation}
+                              onUploadPhoto={() => photoInputRef.current?.click()}
+                            />
+                          ) : (
+                            <EmployeeCardFrontFace
+                              emp={activeEmployee}
+                              qrUrl={activeQrUrl}
+                              themeKey={empTheme}
+                              orientation={orientation}
+                              onUploadPhoto={() => photoInputRef.current?.click()}
+                            />
+                          )}
+                        </div>
+                      </div>
+                    </div>
 
-                      {/* Floating Flip Pills */}
-                      <div className="flex items-center gap-2">
+                    <div className="flex flex-col items-center gap-2.5">
+                      <span className="font-mono text-[10px] uppercase tracking-widest text-zinc-500">
+                        Back Face
+                      </span>
+                      <div className={isPortrait ? "cr80-dim-sbs-portrait" : "cr80-dim-sbs-landscape"}>
+                        <div className="cr80-static-face">
+                          {isFamilyMode && activeFamily ? (
+                            <FamilyCardBackFace
+                              emp={activeEmployee}
+                              fam={activeFamily}
+                              qrUrl={activeQrUrl}
+                              themeKey={famTheme}
+                              orientation={orientation}
+                            />
+                          ) : (
+                            <EmployeeCardBackFace
+                              emp={activeEmployee}
+                              qrUrl={activeQrUrl}
+                              themeKey={empTheme}
+                              orientation={orientation}
+                            />
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Floating Bottom Glass Dock */}
+              <div className="studio-glass-pill rounded-2xl p-1.5 flex flex-wrap items-center justify-center gap-1.5 z-20">
+                {viewMode === "3d" && (
+                  <button
+                    type="button"
+                    onClick={() => setIsFlipped((p) => !p)}
+                    className="px-3 py-1.5 rounded-xl bg-white/[0.07] hover:bg-white/[0.12] text-xs font-medium text-white flex items-center gap-1.5 transition-all cursor-pointer"
+                  >
+                    <Rotate3d className="w-3.5 h-3.5 text-teal-400" />
+                    Flip 3D
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => photoInputRef.current?.click()}
+                  className="px-3 py-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.10] text-xs font-medium text-zinc-200 flex items-center gap-1.5 transition-all cursor-pointer"
+                >
+                  <Camera className="w-3.5 h-3.5 text-zinc-400" />
+                  Upload Photo
+                </button>
+
+                <div className="hidden sm:block w-px h-4 bg-white/10 mx-0.5" />
+
+                <button
+                  type="button"
+                  onClick={() => void handleDownloadActivePng("front")}
+                  className="px-3 py-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.10] text-xs font-medium text-zinc-200 flex items-center gap-1.5 transition-all cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5 text-zinc-400" />
+                  Front PNG
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => void handleDownloadActivePng("back")}
+                  className="px-3 py-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.10] text-xs font-medium text-zinc-200 flex items-center gap-1.5 transition-all cursor-pointer"
+                >
+                  <QrCode className="w-3.5 h-3.5 text-zinc-400" />
+                  Back PNG
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => void handleDownloadActivePng("combined")}
+                  className="px-3 py-1.5 rounded-xl bg-teal-500/15 hover:bg-teal-500/25 border border-teal-500/30 text-xs font-semibold text-teal-300 flex items-center gap-1.5 transition-all cursor-pointer"
+                >
+                  <Layers className="w-3.5 h-3.5" />
+                  Combined PNG
+                </button>
+              </div>
+
+              <input
+                ref={photoInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={handlePhotoUploadChange}
+              />
+            </div>
+          )}
+        </main>
+
+        {/* ZONE 3: RIGHT INSPECTOR PANEL (3-Tab Segmented) */}
+        <aside className="w-full lg:w-[334px] shrink-0 bg-[#111114] border-t lg:border-t-0 lg:border-l border-white/[0.08] flex flex-col min-h-0 no-print">
+          <div className="p-3 border-b border-white/[0.07]">
+            <div className="grid grid-cols-3 gap-1 p-0.5 rounded-xl bg-[#09090B] border border-white/[0.07]">
+              {(
+                [
+                  ["properties", "Properties"],
+                  ["security", "Security & QR"],
+                  ["bulk", "Bulk Export"],
+                ] as const
+              ).map(([tab, label]) => (
+                <button
+                  key={tab}
+                  type="button"
+                  onClick={() => setInspectorTab(tab)}
+                  className={`py-1.5 px-2 rounded-lg text-[11px] transition-all cursor-pointer ${
+                    inspectorTab === tab
+                      ? "font-semibold bg-[#1C1C22] text-white shadow-sm"
+                      : "font-medium text-zinc-400 hover:text-zinc-200"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex-1 overflow-y-auto p-4">
+            {/* TAB 1: PROPERTIES */}
+            {inspectorTab === "properties" && activeEmployee && (
+              <div className="space-y-4">
+                {isFamilyMode && activeFamily ? (
+                  <>
+                    <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/25 space-y-1">
+                      <div className="flex items-center justify-between">
+                        <span className="font-mono text-[9.5px] uppercase tracking-wider text-emerald-400 flex items-center gap-1">
+                          <Link2 className="w-3 h-3" /> Inherited Parent Reference
+                        </span>
                         <button
                           type="button"
-                          onClick={() => setIsFlipped(!isFlipped)}
-                          className="px-3 py-1 rounded-full bg-[var(--app-surface)] border border-[var(--app-border)] text-[11px] font-semibold text-[var(--app-text)] hover:border-[var(--app-accent)] flex items-center gap-1.5 cursor-pointer"
+                          onClick={() => setActiveTarget({ type: "employee", id: activeEmployee.id })}
+                          className="text-[10px] text-emerald-300 hover:underline cursor-pointer"
                         >
-                          <RotateCcw className="h-3 w-3 text-[var(--app-accent)]" />
-                          <span>Flip 3D</span>
+                          View Parent
                         </button>
+                      </div>
+                      <div className="text-xs font-semibold text-white">
+                        Primary: {activeEmployee.full_name}
+                      </div>
+                      <div className="font-mono text-[10px] text-zinc-300">
+                        {activeEmployee.employee_id} &middot; {activeEmployee.department || ""}
+                        {activeEmployee.location ? ` · ${activeEmployee.location}` : ""}
+                      </div>
+                    </div>
+
+                    <div className="space-y-3">
+                      <div>
+                        <label className="block text-[10.5px] font-medium text-zinc-400 mb-1">
+                          Dependent Full Name
+                        </label>
+                        <input
+                          type="text"
+                          value={activeFamily.fullName}
+                          onChange={(e) => updateActiveFamilyField("fullName", e.target.value)}
+                          className="w-full bg-[#09090B] border border-white/[0.10] rounded-[10px] px-2.5 py-1.5 text-xs text-white"
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <div>
+                          <label className="block text-[10.5px] font-medium text-zinc-400 mb-1">
+                            Relationship
+                          </label>
+                          <select
+                            value={activeFamily.relation}
+                            onChange={(e) =>
+                              updateActiveFamilyField(
+                                "relation",
+                                e.target.value as FamilyMemberCardItem["relation"],
+                              )
+                            }
+                            className="w-full bg-[#09090B] border border-white/[0.10] rounded-[10px] px-2.5 py-1.5 text-xs text-white"
+                          >
+                            {["Spouse", "Child", "Father", "Mother", "Dependent"].map((r) => (
+                              <option key={r} value={r}>
+                                {r}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div>
+                          <label className="block text-[10.5px] font-medium text-zinc-400 mb-1">
+                            Blood Group
+                          </label>
+                          <select
+                            value={activeFamily.bloodGroup}
+                            onChange={(e) => updateActiveFamilyField("bloodGroup", e.target.value)}
+                            className="w-full bg-[#09090B] border border-white/[0.10] rounded-[10px] px-2.5 py-1.5 text-xs text-white font-mono font-semibold"
+                          >
+                            {["O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-"].map((b) => (
+                              <option key={b} value={b}>
+                                {b}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-[10.5px] font-medium text-zinc-400 mb-1">
+                          Date of Birth
+                        </label>
+                        <input
+                          type="date"
+                          value={activeFamily.dateOfBirth}
+                          onChange={(e) => updateActiveFamilyField("dateOfBirth", e.target.value)}
+                          className="w-full bg-[#09090B] border border-white/[0.10] rounded-[10px] px-2.5 py-1.5 text-xs text-white font-mono"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[10.5px] font-medium text-zinc-400 mb-1">
+                          Medical Notes / Allergies
+                        </label>
+                        <input
+                          type="text"
+                          value={activeFamily.medicalNotes}
+                          onChange={(e) => updateActiveFamilyField("medicalNotes", e.target.value)}
+                          className="w-full bg-[#09090B] border border-white/[0.10] rounded-[10px] px-2.5 py-1.5 text-xs text-white"
+                        />
+                      </div>
+
+                      <div className="pt-1 flex items-center gap-2">
                         <button
                           type="button"
-                          onClick={() => setIsFlipped(true)}
-                          className="px-3 py-1 rounded-full bg-[var(--app-surface)] border border-[var(--app-border)] text-[11px] font-semibold text-[var(--app-text)] hover:text-white flex items-center gap-1.5 cursor-pointer"
+                          onClick={() => photoInputRef.current?.click()}
+                          className="flex-1 py-2 px-3 rounded-xl bg-white/[0.05] hover:bg-white/[0.10] border border-white/[0.09] text-xs font-medium text-zinc-200 flex items-center justify-center gap-1.5 cursor-pointer"
                         >
-                          <Eye className="h-3 w-3 text-[var(--app-text-muted)]" />
-                          <span>View Back</span>
+                          <Upload className="w-3.5 h-3.5 text-emerald-400" /> Upload Photo
+                        </button>
+                        {activeFamily.photoDataUrl && (
+                          <button
+                            type="button"
+                            onClick={() => updateActiveFamilyField("photoDataUrl", null)}
+                            className="p-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/25 text-rose-300 cursor-pointer"
+                            title="Remove photo"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="pt-2 border-t border-white/[0.07]">
+                        <button
+                          type="button"
+                          onClick={handleDeleteActiveFamily}
+                          className="w-full py-2 px-3 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/25 text-xs font-medium text-rose-300 flex items-center justify-center gap-1.5 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" /> Delete Dependent
                         </button>
                       </div>
                     </div>
-                  ) : (
-                    /* SIDE-BY-SIDE DUAL PREVIEW */
-                    <div className="relative z-10 grid grid-cols-1 gap-4 max-w-[420px] mx-auto">
-                      <div className="aspect-[85.6/54]">
-                        {isFamilyMode ? (
-                          renderFamilyCardFrontUI(activeFamilyMember, true)
-                        ) : (
-                          <div className="w-full h-full rounded-2xl bg-slate-900 border border-white/15 p-4 flex flex-col justify-between">
-                            <div className="flex justify-between items-center text-xs font-bold">
-                              <span>{orgName}</span>
-                              <Badge className="bg-rose-600">{selectedEmp.blood_group || "O+"}</Badge>
-                            </div>
-                            <div>
-                              <h4 className="font-bold text-sm">{selectedEmp.full_name}</h4>
-                              <p className="text-xs text-teal-300">{selectedEmp.designation} · {selectedEmp.department}</p>
-                              <p className="text-[10px] font-mono opacity-75">ID: {selectedEmp.employee_id}</p>
-                            </div>
-                            <div className="text-[10px] font-mono opacity-70 flex justify-between">
-                              <span>{cardNumber}</span>
-                              <span>EXP: {validUntil}</span>
-                            </div>
-                          </div>
-                        )}
+                  </>
+                ) : (
+                  <>
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <div className="text-xs font-bold text-white">Employee Identity</div>
+                        <div className="font-mono text-[10px] text-teal-400">
+                          {activeEmployee.employee_id} &middot; Primary Holder
+                        </div>
                       </div>
-                      <div className="aspect-[85.6/54]">
-                        {isFamilyMode ? (
-                          renderFamilyCardBackUI(activeFamilyMember, true)
-                        ) : (
-                          <div className="w-full h-full rounded-2xl bg-slate-950 border border-white/15 p-4 flex items-center gap-3">
-                            <div className="bg-white p-1.5 rounded-xl">
-                              <QRCodeSVG value={activeQrTargetUrl} size={68} level="Q" fgColor="#0f172a" />
-                            </div>
-                            <div className="text-xs space-y-1">
-                              <p className="font-bold text-rose-400">Emergency Protocol</p>
-                              <p className="text-[10px] opacity-80">SOS: {selectedEmp.emergency_phone || "1800-123-456"}</p>
-                              <p className="text-[10px] font-mono text-teal-300">{selectedEmp.employee_id}</p>
-                            </div>
-                          </div>
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[10px] text-zinc-400">Active</span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateActiveEmployeeField("is_active", activeEmployee.is_active === false)
+                          }
+                          className={`relative w-9 h-5 rounded-full transition-colors cursor-pointer ${
+                            activeEmployee.is_active !== false ? "bg-teal-500" : "bg-white/15"
+                          }`}
+                        >
+                          <span
+                            className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform ${
+                              activeEmployee.is_active !== false ? "translate-x-4" : "translate-x-0"
+                            }`}
+                          />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="space-y-3">
+                      <div>
+                        <label className="block text-[10.5px] font-medium text-zinc-400 mb-1">
+                          Full Name
+                        </label>
+                        <input
+                          type="text"
+                          value={activeEmployee.full_name}
+                          onChange={(e) => updateActiveEmployeeField("full_name", e.target.value)}
+                          className="w-full bg-[#09090B] border border-white/[0.10] rounded-[10px] px-2.5 py-1.5 text-xs text-white"
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <div>
+                          <label className="block text-[10.5px] font-medium text-zinc-400 mb-1">
+                            Designation
+                          </label>
+                          <input
+                            type="text"
+                            value={activeEmployee.designation || ""}
+                            onChange={(e) => updateActiveEmployeeField("designation", e.target.value)}
+                            className="w-full bg-[#09090B] border border-white/[0.10] rounded-[10px] px-2.5 py-1.5 text-xs text-white"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10.5px] font-medium text-zinc-400 mb-1">
+                            Department
+                          </label>
+                          <input
+                            type="text"
+                            value={activeEmployee.department || ""}
+                            onChange={(e) => updateActiveEmployeeField("department", e.target.value)}
+                            className="w-full bg-[#09090B] border border-white/[0.10] rounded-[10px] px-2.5 py-1.5 text-xs text-white"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <div>
+                          <label className="block text-[10.5px] font-medium text-zinc-400 mb-1">
+                            Location
+                          </label>
+                          <input
+                            type="text"
+                            value={activeEmployee.location || ""}
+                            onChange={(e) => updateActiveEmployeeField("location", e.target.value)}
+                            className="w-full bg-[#09090B] border border-white/[0.10] rounded-[10px] px-2.5 py-1.5 text-xs text-white"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10.5px] font-medium text-zinc-400 mb-1">
+                            Blood Group
+                          </label>
+                          <select
+                            value={activeEmployee.blood_group || "O+"}
+                            onChange={(e) => updateActiveEmployeeField("blood_group", e.target.value)}
+                            className="w-full bg-[#09090B] border border-white/[0.10] rounded-[10px] px-2.5 py-1.5 text-xs text-white font-mono font-semibold"
+                          >
+                            {["O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-"].map((b) => (
+                              <option key={b} value={b}>
+                                {b}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-[10.5px] font-medium text-zinc-400 mb-1">
+                          Email Address
+                        </label>
+                        <input
+                          type="email"
+                          value={activeEmployee.email || ""}
+                          onChange={(e) => updateActiveEmployeeField("email", e.target.value)}
+                          className="w-full bg-[#09090B] border border-white/[0.10] rounded-[10px] px-2.5 py-1.5 text-[11px] text-white font-mono"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[10.5px] font-medium text-zinc-400 mb-1">
+                          Emergency Phone
+                        </label>
+                        <input
+                          type="text"
+                          value={activeEmployee.emergency_phone || activeEmployee.phone || ""}
+                          onChange={(e) =>
+                            updateActiveEmployeeField("emergency_phone", e.target.value)
+                          }
+                          className="w-full bg-[#09090B] border border-white/[0.10] rounded-[10px] px-2.5 py-1.5 text-[11px] text-white font-mono"
+                        />
+                      </div>
+
+                      <div className="pt-1 flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => photoInputRef.current?.click()}
+                          className="flex-1 py-2 px-3 rounded-xl bg-white/[0.05] hover:bg-white/[0.10] border border-white/[0.09] text-xs font-medium text-zinc-200 flex items-center justify-center gap-1.5 cursor-pointer"
+                        >
+                          <Upload className="w-3.5 h-3.5 text-teal-400" /> Upload Portrait
+                        </button>
+                        {activeEmployee.photo_url && (
+                          <button
+                            type="button"
+                            onClick={() => updateActiveEmployeeField("photo_url", null)}
+                            className="p-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/25 text-rose-300 cursor-pointer"
+                            title="Remove photo"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
                         )}
                       </div>
                     </div>
-                  )}
-                </div>
+                  </>
+                )}
+              </div>
+            )}
 
-                {/* Single-Card Export Row */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  <Button
-                    onClick={handleDownloadCombined}
-                    className="sm:col-span-3 bg-[var(--app-accent)] hover:bg-[var(--app-accent-hover)] text-white font-semibold text-xs h-10 rounded-xl flex items-center justify-center gap-2 cursor-pointer"
-                  >
-                    <FileDown className="h-4 w-4" />
-                    <span>Download Front &amp; Back (Combined PNG)</span>
-                  </Button>
-                  <Button
-                    variant="outline"
-                    onClick={handleDownloadBothFiles}
-                    className="border-[var(--app-border)] bg-[var(--app-surface)] hover:bg-[var(--app-surface-2)] text-[var(--app-text)] text-xs h-9 rounded-xl cursor-pointer"
-                  >
-                    Both (2 PNGs)
-                  </Button>
-                  <Button
-                    variant="outline"
-                    onClick={() => handleSingleExportPng("front")}
-                    className="border-[var(--app-border)] bg-[var(--app-surface)] hover:bg-[var(--app-surface-2)] text-[var(--app-text)] text-xs h-9 rounded-xl cursor-pointer"
-                  >
-                    Front Only
-                  </Button>
-                  <Button
-                    variant="outline"
-                    onClick={() => handleSingleExportPng("back")}
-                    className="border-[var(--app-border)] bg-[var(--app-surface)] hover:bg-[var(--app-surface-2)] text-[var(--app-text)] text-xs h-9 rounded-xl cursor-pointer"
-                  >
-                    Back Only
-                  </Button>
-                </div>
-
-                {/* Compact Merged Security & QR Links Panel */}
-                <div className="bg-[var(--app-surface)] border border-[var(--app-border)] shadow-2xs rounded-2xl p-4 space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-[var(--app-text)] flex items-center gap-2">
-                      <ShieldCheck className="h-4 w-4 text-[var(--app-accent)]" />
-                      <span>Security &amp; Public QR Emergency Link</span>
+            {/* TAB 2: SECURITY & QR */}
+            {inspectorTab === "security" && activeEmployee && (
+              <div className="space-y-4">
+                <div className="rounded-2xl bg-[#09090B] border border-white/[0.08] p-4 space-y-3.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-white">Emergency QR Endpoint</span>
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" /> Live &amp; Verified
                     </span>
-                    <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 text-[10px]">
-                      Live &amp; Verified
-                    </Badge>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-3.5">
+                    <div className="w-24 h-24 p-2 rounded-xl bg-white shrink-0 shadow-lg flex items-center justify-center">
+                      <QRCodeSVG value={activeQrUrl || "https://example.com"} size={80} level="M" />
+                    </div>
+                    <div className="min-w-0 space-y-1.5">
+                      <div className="text-xs font-semibold text-white truncate">
+                        {isFamilyMode && activeFamily
+                          ? `${activeFamily.fullName} (${activeFamily.dependentCode})`
+                          : `${activeEmployee.full_name} (${activeEmployee.employee_id})`}
+                      </div>
+                      <p className="text-[11px] text-zinc-400 leading-relaxed">
+                        Encoded into the back QR code for instant paramedic &amp; hospital scan verification.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
                     <input
                       type="text"
                       readOnly
-                      value={activeQrTargetUrl}
-                      className="flex-1 h-8 px-2.5 rounded-lg bg-[var(--app-surface-2)] border border-[var(--app-border)] font-mono text-[10.5px] text-[var(--app-text)] truncate"
+                      value={activeQrUrl}
+                      className="w-full bg-[#111114] border border-white/[0.10] rounded-[10px] px-2.5 py-1.5 font-mono text-[10.5px] text-teal-300"
                     />
                     <button
                       type="button"
                       onClick={() => {
-                        navigator.clipboard.writeText(activeQrTargetUrl);
-                        setCopiedLink(true);
-                        setTimeout(() => setCopiedLink(false), 1800);
+                        void navigator.clipboard?.writeText(activeQrUrl);
+                        setCopiedUrl(true);
+                        setTimeout(() => setCopiedUrl(false), 1800);
+                        showToast("Emergency verification URL copied to clipboard", "success");
                       }}
-                      className="h-8 px-2.5 rounded-lg bg-white/10 hover:bg-white/15 text-xs text-white flex items-center gap-1 cursor-pointer"
+                      title="Copy URL"
+                      className="px-2.5 py-2 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] text-zinc-200 shrink-0 cursor-pointer"
                     >
-                      {copiedLink ? <Check className="h-3.5 w-3.5 text-[var(--app-accent)]" /> : <Copy className="h-3.5 w-3.5" />}
+                      {copiedUrl ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                     </button>
-                    <a
-                      href={activeQrTargetUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="h-8 px-2.5 rounded-lg bg-white/10 hover:bg-white/15 text-xs text-white flex items-center gap-1"
-                    >
-                      <ExternalLink className="h-3.5 w-3.5" />
-                    </a>
                   </div>
 
-                  <div className="flex items-center justify-between pt-2 border-t border-[var(--app-border)] text-[11px]">
-                    <span className="text-[var(--app-text-muted)]">
-                      128-bit pgcrypto Token:{" "}
-                      <strong className="text-[var(--app-text)] font-mono">
-                        {rawToken ? `${rawToken.slice(0, 12)}…` : "Active"}
-                      </strong>
+                  <button
+                    type="button"
+                    onClick={() => setPhoneModalOpen(true)}
+                    className="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-teal-500/20 to-emerald-500/20 hover:from-teal-500/30 hover:to-emerald-500/30 border border-teal-500/35 text-xs font-semibold text-teal-200 flex items-center justify-center gap-2 transition-all cursor-pointer"
+                  >
+                    <Smartphone className="w-3.5 h-3.5" />
+                    Preview Mobile Emergency Page
+                  </button>
+                </div>
+
+                {/* Cryptographic Token Rotation */}
+                <div className="rounded-2xl bg-[#09090B] border border-white/[0.08] p-4 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-white flex items-center gap-1.5">
+                      <KeyRound className="w-3.5 h-3.5 text-amber-400" />
+                      Cryptographic Token
                     </span>
+                    <span className="font-mono text-[10px] text-zinc-500">128-bit Entropy</span>
+                  </div>
+
+                  <div className="p-2.5 rounded-xl bg-[#111114] border border-white/[0.06] font-mono text-[10.5px] text-zinc-300 break-all">
+                    {activeToken || `emp_${activeEmployee.employee_id} (Direct Code)`}
+                  </div>
+
+                  <p className="text-[11px] text-zinc-500 leading-relaxed">
+                    Reissuing generates a fresh cryptographic entropy hash and revokes any previously printed physical card for this holder.
+                  </p>
+
+                  {!reissueConfirmOpen ? (
                     <button
                       type="button"
-                      onClick={handleIssueToken}
-                      disabled={issuing}
-                      className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/15 text-[var(--app-accent)] font-semibold flex items-center gap-1 cursor-pointer"
+                      onClick={() => setReissueConfirmOpen(true)}
+                      className="w-full py-2 px-3 rounded-xl bg-white/[0.04] hover:bg-amber-500/15 border border-white/[0.09] hover:border-amber-500/35 text-xs font-medium text-zinc-200 hover:text-amber-200 flex items-center justify-center gap-1.5 transition-all cursor-pointer"
                     >
-                      <RefreshCw className={`h-3 w-3 ${issuing ? "animate-spin" : ""}`} />
-                      <span>Reissue Token</span>
+                      <RefreshCw className="w-3.5 h-3.5" />
+                      Reissue Token
                     </button>
+                  ) : (
+                    <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 space-y-2">
+                      <div className="text-[11px] text-amber-200 font-medium">
+                        Revoke prior physical card &amp; rotate QR hash?
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setReissueConfirmOpen(false)}
+                          className="py-1.5 rounded-lg bg-[#111114] text-[11px] text-zinc-400 hover:text-white border border-white/10 cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          disabled={issuingToken}
+                          onClick={() => void handleConfirmReissueToken()}
+                          className="py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-zinc-950 font-semibold text-[11px] cursor-pointer"
+                        >
+                          {issuingToken ? "Rotating..." : "Confirm Rotate"}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* TAB 3: BULK EXPORT */}
+            {inspectorTab === "bulk" && (
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                    Export Scope
+                  </label>
+                  <div className="grid grid-cols-3 gap-1 p-0.5 rounded-xl bg-[#09090B] border border-white/[0.08] text-[11px]">
+                    {(
+                      [
+                        ["all", "All"],
+                        ["employees", "Employees"],
+                        ["family", "Family"],
+                      ] as const
+                    ).map(([f, label]) => (
+                      <button
+                        key={f}
+                        type="button"
+                        onClick={() => setBulkFilter(f)}
+                        className={`py-1.5 rounded-lg transition-all cursor-pointer ${
+                          bulkFilter === f
+                            ? "font-semibold bg-[#1C1C22] text-white"
+                            : "font-medium text-zinc-400 hover:text-zinc-200"
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="text-[11px] text-zinc-400 font-mono">
+                    Ready to package {scopedItemsCount} card{scopedItemsCount === 1 ? "" : "s"} at {dpi} DPI
                   </div>
                 </div>
-              </>
+
+                <div className="space-y-2">
+                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                    ZIP Package Layout
+                  </label>
+                  <div className="grid grid-cols-2 gap-2 text-xs">
+                    {(
+                      [
+                        ["combined", "Combined PNG", "Front + Back / file"],
+                        ["separate", "Separate PNGs", "2 files per holder"],
+                        ["fronts", "Fronts Only", "1 PNG per holder"],
+                        ["backs", "Backs Only", "QR & specs side"],
+                      ] as const
+                    ).map(([key, title, sub]) => (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => setZipLayout(key)}
+                        className={`p-2.5 rounded-xl text-left transition-all cursor-pointer ${
+                          zipLayout === key
+                            ? "bg-teal-500/15 border border-teal-500/35 text-teal-200"
+                            : "bg-[#09090B] border border-white/[0.08] text-zinc-300 hover:border-white/20"
+                        }`}
+                      >
+                        <div className="font-semibold text-[11px]">{title}</div>
+                        <div
+                          className={`text-[10px] ${
+                            zipLayout === key ? "text-teal-300/70" : "text-zinc-500"
+                          }`}
+                        >
+                          {sub}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={zipBusy || scopedItemsCount === 0}
+                  onClick={() => void handleBulkZipExport()}
+                  className="w-full py-2.5 px-4 rounded-xl bg-teal-500 hover:bg-teal-400 disabled:opacity-50 text-zinc-950 font-semibold text-xs shadow-lg shadow-teal-500/20 flex items-center justify-center gap-2 transition-all cursor-pointer"
+                >
+                  <Archive className="w-4 h-4" />
+                  <span>
+                    {zipBusy ? "Packaging ZIP..." : `Download ZIP Package (${scopedItemsCount})`}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setWorkspaceMode("print")}
+                  className="w-full py-2 px-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-xs font-medium text-zinc-200 flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                >
+                  <Grid2x2 className="w-3.5 h-3.5 text-teal-400" />
+                  Open 10-Up A4 Print Sheet
+                </button>
+
+                <details className="rounded-2xl bg-[#09090B] border border-white/[0.08] overflow-hidden group" open>
+                  <summary className="px-3.5 py-2.5 cursor-pointer flex items-center justify-between text-xs font-semibold text-zinc-300 select-none">
+                    <span className="flex items-center gap-1.5">
+                      <Ruler className="w-3.5 h-3.5 text-teal-400" />
+                      CR80 Physical Specs
+                    </span>
+                    <ChevronDown className="w-3.5 h-3.5 text-zinc-500 transition-transform group-open:rotate-180" />
+                  </summary>
+                  <div className="px-3.5 pb-3 pt-1 space-y-1.5 font-mono text-[10.5px] text-zinc-400 border-t border-white/[0.06]">
+                    <div className="flex justify-between">
+                      <span>Dimensions</span>
+                      <span className="text-zinc-200">85.60 × 53.98 mm</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Corner Radius</span>
+                      <span className="text-zinc-200">3.18 mm (1/8 in)</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Aspect Ratio</span>
+                      <span className="text-zinc-200">1.586 (ID-1)</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Output Pixels</span>
+                      <span className="text-teal-300">
+                        {dpi === 600 ? "2024 × 1276 px @ 600 DPI" : "1012 × 638 px @ 300 DPI"}
+                      </span>
+                    </div>
+                  </div>
+                </details>
+              </div>
             )}
           </div>
-
-          {/* RIGHT PANEL: Tabbed Export & Print Studio (col-span-4) */}
-          <div
-            className={`xl:col-span-4 space-y-4 ${
-              mobileTab !== "bulk" ? "hidden md:block" : "block"
-            }`}
-          >
-            <div className="bg-[var(--app-surface)] border border-[var(--app-border)] shadow-2xs rounded-2xl p-4 space-y-4">
-              {/* Tabbed Switcher */}
-              <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)]">
-                <button
-                  type="button"
-                  onClick={() => setRightTab("zip")}
-                  className={`py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
-                    rightTab === "zip" ? "bg-[var(--app-accent)] text-white" : "text-[var(--app-text-muted)] hover:text-white"
-                  }`}
-                >
-                  <Archive className="h-3.5 w-3.5" />
-                  <span>Bulk ZIP</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setRightTab("print")}
-                  className={`py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
-                    rightTab === "print" ? "bg-[var(--app-accent)] text-white" : "text-[var(--app-text-muted)] hover:text-white"
-                  }`}
-                >
-                  <Printer className="h-3.5 w-3.5" />
-                  <span>10-Up A4 Print</span>
-                </button>
-              </div>
-
-              {rightTab === "zip" ? (
-                <div className="space-y-4">
-                  {/* Quick Filter Toggle */}
-                  <div>
-                    <label className="text-[11px] font-semibold text-[var(--app-text-muted)] block mb-1.5">
-                      Batch Scope
-                    </label>
-                    <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] text-[11px]">
-                      {(
-                        [
-                          { id: "all", label: "All Selected" },
-                          { id: "employees", label: "Employees Only" },
-                          { id: "family", label: "Family Only" },
-                        ] as const
-                      ).map((opt) => (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          onClick={() => setBatchFilter(opt.id)}
-                          className={`py-1.5 rounded-lg font-semibold cursor-pointer ${
-                            batchFilter === opt.id
-                              ? "bg-white/10 text-[var(--app-accent)]"
-                              : "text-[var(--app-text-muted)] hover:text-white"
-                          }`}
-                        >
-                          {opt.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Layout Options */}
-                  <div>
-                    <label className="text-[11px] font-semibold text-[var(--app-text-muted)] block mb-1.5">
-                      ZIP Package Layout
-                    </label>
-                    <div className="grid grid-cols-2 gap-2 text-xs">
-                      {(
-                        [
-                          { id: "combined", label: "Combined 1 PNG" },
-                          { id: "separate", label: "2 Separate PNGs" },
-                          { id: "fronts", label: "Fronts Only" },
-                          { id: "backs", label: "Backs Only" },
-                        ] as const
-                      ).map((fmt) => (
-                        <button
-                          key={fmt.id}
-                          type="button"
-                          onClick={() => setBulkZipFormat(fmt.id)}
-                          className={`py-2 px-3 rounded-xl border text-left font-medium cursor-pointer ${
-                            bulkZipFormat === fmt.id
-                              ? "bg-teal-500/15 border-[var(--app-accent)] text-[var(--app-accent)]"
-                              : "bg-[var(--app-surface-2)] border-[var(--app-border)] text-[var(--app-text)] hover:border-white/20"
-                          }`}
-                        >
-                          {fmt.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Include Family Toggle */}
-                  <label className="flex items-center justify-between p-3 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] cursor-pointer">
-                    <span className="text-xs font-medium text-[var(--app-text)]">
-                      Include Selected Family Cards ({selectedFamilyList.length})
-                    </span>
-                    <input
-                      type="checkbox"
-                      checked={includeFamilyInBulk}
-                      onChange={(e) => setIncludeFamilyInBulk(e.target.checked)}
-                      className="h-4 w-4 accent-[var(--app-accent)] cursor-pointer"
-                    />
-                  </label>
-
-                  <Button
-                    onClick={handleBulkZipExport}
-                    disabled={bulkExporting || totalBatchSelected === 0}
-                    className="w-full bg-[var(--app-accent)] hover:bg-[var(--app-accent-hover)] text-white font-semibold text-xs h-10 rounded-xl shadow-xs cursor-pointer"
-                  >
-                    <Download className="h-4 w-4 mr-2" />
-                    {bulkExporting
-                      ? `Packaging ${bulkProgress?.current || 0}/${bulkProgress?.total || 0}...`
-                      : `Download ZIP Package (${totalBatchSelected})`}
-                  </Button>
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  {/* Visual 2x5 A4 Grid Preview Thumbnails */}
-                  <div className="grid grid-cols-3 gap-2">
-                    <div className="p-2 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] text-center space-y-1">
-                      <div className="grid grid-cols-2 gap-1 mx-auto w-10">
-                        {Array.from({ length: 6 }).map((_, i) => (
-                          <div key={i} className="h-1.5 rounded-xs bg-[#14B8A6]/40" />
-                        ))}
-                      </div>
-                      <span className="text-[9px] text-[var(--app-text-muted)] block">Row Pair</span>
-                    </div>
-                    <div className="p-2 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] text-center space-y-1">
-                      <div className="grid grid-cols-2 gap-1 mx-auto w-10">
-                        {Array.from({ length: 10 }).map((_, i) => (
-                          <div key={i} className="h-1 rounded-xs bg-slate-500/60" />
-                        ))}
-                      </div>
-                      <span className="text-[9px] text-[var(--app-text-muted)] block">10-Up Front</span>
-                    </div>
-                    <div className="p-2 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] text-center space-y-1">
-                      <div className="grid grid-cols-2 gap-1 mx-auto w-10">
-                        {Array.from({ length: 10 }).map((_, i) => (
-                          <div key={i} className="h-1 rounded-xs bg-slate-600/60" />
-                        ))}
-                      </div>
-                      <span className="text-[9px] text-[var(--app-text-muted)] block">Duplex Back</span>
-                    </div>
-                  </div>
-
-                  {/* Paginated Print Batch Range (Handles 1,000+ Cards Safely) */}
-                  <div className="p-3 rounded-xl bg-[var(--app-surface-2)] border border-[var(--app-border)] space-y-2">
-                    <div className="flex items-center justify-between text-[11px]">
-                      <span className="font-semibold text-[var(--app-text)]">Print Batch Range</span>
-                      <select
-                        value={printBatchSize}
-                        onChange={(e) => {
-                          setPrintBatchSize(Number(e.target.value) as 20 | 50 | 100);
-                          setPrintBatchPage(1);
-                        }}
-                        className="h-6 px-1.5 rounded-md bg-[var(--app-surface)] border border-[var(--app-border)] text-[10.5px] text-[var(--app-text)]"
-                      >
-                        <option value={20}>20 cards / batch</option>
-                        <option value={50}>50 cards / batch</option>
-                        <option value={100}>100 cards / batch</option>
-                      </select>
-                    </div>
-                    <div className="flex items-center justify-between text-[11px]">
-                      <button
-                        type="button"
-                        disabled={safePrintBatchPage <= 1}
-                        onClick={() => setPrintBatchPage((p) => Math.max(1, p - 1))}
-                        className="px-2 py-1 rounded-lg bg-[var(--app-surface)] border border-[var(--app-border)] text-[var(--app-text)] disabled:opacity-40 cursor-pointer"
-                      >
-                        Prev Batch
-                      </button>
-                      <span className="font-mono text-teal-400">
-                        Batch {safePrintBatchPage}/{totalPrintBatches} ({activePrintEntries.length}{" "}
-                        cards)
-                      </span>
-                      <button
-                        type="button"
-                        disabled={safePrintBatchPage >= totalPrintBatches}
-                        onClick={() => setPrintBatchPage((p) => Math.min(totalPrintBatches, p + 1))}
-                        className="px-2 py-1 rounded-lg bg-[var(--app-surface)] border border-[var(--app-border)] text-[var(--app-text)] disabled:opacity-40 cursor-pointer"
-                      >
-                        Next Batch
-                      </button>
-                    </div>
-                  </div>
-
-                  <Button
-                    onClick={() => handleTriggerPrint("10up-both")}
-                    disabled={activePrintEntries.length === 0}
-                    className="w-full bg-[var(--app-accent)] hover:bg-[var(--app-accent-hover)] text-white font-semibold text-xs h-10 rounded-xl cursor-pointer"
-                  >
-                    <Layers className="h-4 w-4 mr-2" />
-                    Front + Back Batch {safePrintBatchPage} ({activePrintEntries.length})
-                  </Button>
-                  <Button
-                    variant="outline"
-                    onClick={() => handleTriggerPrint("10up-fronts")}
-                    disabled={activePrintEntries.length === 0}
-                    className="w-full border-white/15 bg-[#0B1120] hover:bg-white/5 text-[var(--app-text)] text-xs h-9 rounded-xl cursor-pointer"
-                  >
-                    Print Fronts Sheet (Batch {safePrintBatchPage})
-                  </Button>
-                  <Button
-                    variant="outline"
-                    onClick={() => handleTriggerPrint("10up-backs")}
-                    disabled={activePrintEntries.length === 0}
-                    className="w-full border-white/15 bg-[#0B1120] hover:bg-white/5 text-[var(--app-text)] text-xs h-9 rounded-xl cursor-pointer"
-                  >
-                    Print Backs Duplex (Batch {safePrintBatchPage})
-                  </Button>
-                </div>
-              )}
-
-              {/* Collapsible CR80 Specifications Accordion */}
-              <div className="pt-2 border-t border-[var(--app-border)]">
-                <button
-                  type="button"
-                  onClick={() => setSpecsOpen(!specsOpen)}
-                  className="w-full flex items-center justify-between text-xs font-semibold text-[var(--app-text)] hover:text-white py-1 cursor-pointer"
-                >
-                  <span className="flex items-center gap-1.5">
-                    <Sparkles className="h-3.5 w-3.5 text-[var(--app-accent)]" />
-                    <span>CR80 Specifications</span>
-                  </span>
-                  <ChevronDown
-                    className={`h-4 w-4 transition-transform ${specsOpen ? "rotate-180" : ""}`}
-                  />
-                </button>
-                {specsOpen && (
-                  <div className="mt-2 p-3 rounded-xl bg-[#0B1120] border border-[var(--app-border)] text-[11px] font-mono text-[var(--app-text-muted)] space-y-1">
-                    <div>Dimensions: 85.60 × 53.98 mm</div>
-                    <div>Corner Radius: 3.18 mm (1/8 in)</div>
-                    <div>Aspect Ratio: 1.586 (ISO/IEC 7810)</div>
-                    <div className="text-[var(--app-accent)]">
-                      Resolution:{" "}
-                      {dpiOption === 600
-                        ? "2024 × 1276 px @ 600 DPI"
-                        : "1012 × 638 px @ 300 DPI"}
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
+        </aside>
       </div>
 
       {/* Add / Edit Family Member Modal */}
-      {selectedEmp && (
+      {familyModalParent && (
         <FamilyMemberCardModal
           open={familyModalOpen}
           parent={{
-            id: selectedEmp.id,
-            employeeId: selectedEmp.employee_id,
-            fullName: selectedEmp.full_name,
-            department: selectedEmp.department || "General",
-            emergencyPhone: selectedEmp.emergency_phone || selectedEmp.phone || "+91 1800-123-456",
+            id: familyModalParent.id,
+            employeeId: familyModalParent.employee_id,
+            fullName: familyModalParent.full_name,
+            department: familyModalParent.department || "Operations",
+            emergencyPhone:
+              familyModalParent.emergency_phone || familyModalParent.phone || "+91 1800-123-456",
           }}
           editingMember={editingFamily}
-          nextIndex={activeEmpFamilyList.length + 1}
-          onClose={() => setFamilyModalOpen(false)}
+          nextIndex={
+            familyMembers.filter(
+              (f) =>
+                f.parentId === familyModalParent.id ||
+                f.parentEmployeeId === familyModalParent.employee_id,
+            ).length + 1
+          }
+          onClose={() => {
+            setFamilyModalOpen(false);
+            setEditingFamily(null);
+          }}
           onSave={handleSaveFamilyMember}
         />
       )}
 
-      {/* PRINT DECK CONTAINER */}
-      <style>{`
-        @media print {
-          @page { size: A4 portrait; margin: 10mm; }
-          html, body, #root, #root > div, #root > div > div, #main-content, #main-content > div {
-            display: block !important;
-            height: auto !important;
-            min-height: 0 !important;
-            overflow: visible !important;
-            background: #ffffff !important;
-            margin: 0 !important;
-            padding: 0 !important;
-            max-width: none !important;
-          }
-          aside, header, nav, #studio-interactive-ui { display: none !important; }
-          #print-deck-container, #print-deck-container * {
-            visibility: visible !important;
-            -webkit-print-color-adjust: exact !important;
-            print-color-adjust: exact !important;
-          }
-          #print-deck-container { display: block !important; width: 100% !important; background: #ffffff !important; }
-          .a4-page-break { page-break-after: always; break-after: page; break-inside: avoid; padding-top: 2mm; }
-          .a4-page-break:last-child { page-break-after: auto; break-after: auto; }
-        }
-      `}</style>
+      {/* Mobile Emergency Page Simulator Modal */}
+      <PhoneEmergencySimulatorModal
+        open={phoneModalOpen}
+        target={phonePreviewTarget}
+        onClose={() => setPhoneModalOpen(false)}
+      />
 
-      <div id="print-deck-container" className="hidden print:block">
-        {printMode === "single" && (
-          <div className="p-6 flex flex-col items-center">
-            <div className="text-[11px] font-mono text-slate-600 mb-4 uppercase">
-              CR80 Bleed Print · 85.6 × 54 mm · Crop Marks
-            </div>
-            <div className="flex flex-wrap gap-4 justify-center">
-              <div className="border border-dashed border-slate-400 p-1.5">
-                {isFamilyMode ? (
-                  <div className="w-[85.6mm] h-[54mm]">
-                    {renderFamilyCardFrontUI(activeFamilyMember, true)}
-                  </div>
-                ) : (
-                  selectedEmp && renderPrintEmployeeFront(selectedEmp)
-                )}
-              </div>
-              <div className="border border-dashed border-slate-400 p-1.5">
-                {isFamilyMode ? (
-                  <div className="w-[85.6mm] h-[54mm]">
-                    {renderFamilyCardBackUI(activeFamilyMember, true)}
-                  </div>
-                ) : (
-                  selectedEmp && renderPrintEmployeeBack(selectedEmp)
-                )}
-              </div>
-            </div>
-          </div>
-        )}
-
-        {printMode === "10up-both" &&
-          Array.from(
-            { length: Math.ceil(activePrintEntries.length / 4) },
-            (_, pIdx) => activePrintEntries.slice(pIdx * 4, (pIdx + 1) * 4),
-          ).map((pageGroup, pageIdx, allPages) => (
-            <div key={pageIdx} className="a4-page-break mx-auto max-w-[190mm] flex flex-col">
-              <div className="text-[10px] font-mono text-slate-600 pb-2 mb-3 border-b border-slate-300 flex justify-between">
-                <span className="font-semibold">
-                  {orgName.toUpperCase()} · BATCH {safePrintBatchPage}/{totalPrintBatches} · SHEET{" "}
-                  {pageIdx + 1} OF {allPages.length}
-                </span>
-                <span>FRONT &amp; BACK (SIDE-BY-SIDE ROW)</span>
-              </div>
-              <div className="space-y-3">
-                {pageGroup.map((entry) => (
-                  <div
-                    key={entry.kind === "employee" ? entry.emp.id : entry.fam.id}
-                    className="grid grid-cols-2 gap-x-5 justify-items-center items-center"
-                  >
-                    <div className="border border-dashed border-slate-400 p-1">
-                      {entry.kind === "family" ? (
-                        <div className="w-[85.6mm] h-[54mm]">
-                          {renderFamilyCardFrontUI(entry.fam, true)}
-                        </div>
-                      ) : (
-                        renderPrintEmployeeFront(entry.emp)
-                      )}
-                    </div>
-                    <div className="border border-dashed border-slate-400 p-1">
-                      {entry.kind === "family" ? (
-                        <div className="w-[85.6mm] h-[54mm]">
-                          {renderFamilyCardBackUI(entry.fam, true)}
-                        </div>
-                      ) : (
-                        renderPrintEmployeeBack(entry.emp)
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          ))}
-
-        {(printMode === "10up-fronts" || printMode === "10up-backs") &&
-          Array.from(
-            { length: Math.ceil(activePrintEntries.length / 10) },
-            (_, pIdx) => activePrintEntries.slice(pIdx * 10, (pIdx + 1) * 10),
-          ).map((pageGroup, pageIdx, allPages) => (
-            <div key={pageIdx} className="a4-page-break mx-auto max-w-[190mm] flex flex-col">
-              <div className="text-[10px] font-mono text-slate-600 pb-2 mb-3 border-b border-slate-300 flex justify-between">
-                <span className="font-semibold">
-                  {orgName.toUpperCase()} · BATCH {safePrintBatchPage}/{totalPrintBatches} · SHEET{" "}
-                  {pageIdx + 1} OF {allPages.length}
-                </span>
-                <span>{printMode === "10up-fronts" ? "10-UP FRONTS" : "10-UP BACKS"}</span>
-              </div>
-              <div className="grid grid-cols-2 gap-x-5 gap-y-3 justify-items-center">
-                {pageGroup.map((entry) => (
-                  <div
-                    key={entry.kind === "employee" ? entry.emp.id : entry.fam.id}
-                    className="border border-dashed border-slate-400 p-1"
-                  >
-                    {printMode === "10up-fronts" ? (
-                      entry.kind === "family" ? (
-                        <div className="w-[85.6mm] h-[54mm]">
-                          {renderFamilyCardFrontUI(entry.fam, true)}
-                        </div>
-                      ) : (
-                        renderPrintEmployeeFront(entry.emp)
-                      )
-                    ) : entry.kind === "family" ? (
-                      <div className="w-[85.6mm] h-[54mm]">
-                        {renderFamilyCardBackUI(entry.fam, true)}
-                      </div>
-                    ) : (
-                      renderPrintEmployeeBack(entry.emp)
-                    )}
-                  </div>
-                ))}
-              </div>
-            </div>
-          ))}
-      </div>
+      {/* Toast Notification */}
+      {toastMsg && (
+        <div className="fixed bottom-5 right-5 z-50 studio-glass-pill px-3.5 py-2.5 rounded-xl border border-white/15 text-xs font-medium text-zinc-100 flex items-center gap-2 no-print">
+          <span
+            className={`w-2 h-2 rounded-full ${
+              toastMsg.kind === "success"
+                ? "bg-teal-400"
+                : toastMsg.kind === "error"
+                  ? "bg-rose-400"
+                  : "bg-sky-400"
+            }`}
+          />
+          <span>{toastMsg.text}</span>
+        </div>
+      )}
     </div>
   );
 };

@@ -13,6 +13,7 @@ import {
   Calendar,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { loadStoredFamilyMembers, type FamilyMemberCardItem } from "@/lib/id-card-family";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
@@ -38,12 +39,24 @@ interface EmergencyPayload {
       priority_order?: number;
     }>;
   };
+  family_members?: Array<{
+    id: string;
+    full_name: string;
+    relation?: string;
+    blood_group?: string;
+    date_of_birth?: string;
+    phone?: string;
+    dependent_code?: string;
+    medical_notes?: string;
+    card_number?: string;
+    valid_until?: string;
+  }>;
 }
 
 // No hardcoded sample data — all profiles resolve live from Supabase via resolve_emergency_token RPC
 
 export const EmergencyViewPage: React.FC = () => {
-  const { token } = useParams({ strict: false }) as { token?: string };
+  const { token, suffix } = useParams({ strict: false }) as { token?: string; suffix?: string };
   const [data, setData] = useState<EmergencyPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -174,12 +187,84 @@ export const EmergencyViewPage: React.FC = () => {
     );
   }
 
-  const { employee, medical } = data;
-  const bloodGroup = medical?.blood_group || "Unknown";
+  const { employee, medical, family_members: dbFamilyMembers } = data;
+  const suffixUpper = suffix?.toUpperCase() || "";
+  const dbMatchedFamily = suffix
+    ? (() => {
+        const list = dbFamilyMembers || [];
+        const exact = list.find(
+          (m) =>
+            m.dependent_code &&
+            (m.dependent_code.toUpperCase().endsWith(`-${suffixUpper}`) ||
+              m.dependent_code.toUpperCase() === suffixUpper),
+        );
+        if (exact) return exact;
+        const idxMatch = /^F(\d+)$/i.exec(suffix);
+        if (idxMatch) {
+          const idx = Number(idxMatch[1]) - 1;
+          if (idx >= 0 && idx < list.length) return list[idx];
+        }
+        return null;
+      })()
+    : null;
+
+  const localFamilyMember: FamilyMemberCardItem | null =
+    suffix && !dbMatchedFamily
+      ? loadStoredFamilyMembers().find((m) => {
+          const matchesSuffix =
+            m.dependentCode.toUpperCase().endsWith(`-${suffixUpper}`) ||
+            m.dependentCode.toUpperCase() === suffixUpper;
+          const matchesParent =
+            m.parentEmployeeId === token ||
+            m.parentId === token ||
+            (employee?.employee_id && m.parentEmployeeId === employee.employee_id) ||
+            m.activeToken === token;
+          return matchesSuffix && matchesParent;
+        }) || null
+      : null;
+
+  const resolvedDependent = dbMatchedFamily
+    ? {
+        fullName: dbMatchedFamily.full_name,
+        relation: dbMatchedFamily.relation
+          ? dbMatchedFamily.relation.charAt(0).toUpperCase() + dbMatchedFamily.relation.slice(1)
+          : "Dependent",
+        bloodGroup: dbMatchedFamily.blood_group || medical?.blood_group || "Unknown",
+        dependentCode:
+          dbMatchedFamily.dependent_code ||
+          `${employee?.employee_id || token}-${suffix}`,
+        medicalNotes: dbMatchedFamily.medical_notes || null,
+        phone: dbMatchedFamily.phone || null,
+      }
+    : localFamilyMember
+      ? {
+          fullName: localFamilyMember.fullName,
+          relation: localFamilyMember.relation,
+          bloodGroup: localFamilyMember.bloodGroup,
+          dependentCode: localFamilyMember.dependentCode,
+          medicalNotes: localFamilyMember.medicalNotes,
+          phone: localFamilyMember.emergencyContact,
+        }
+      : null;
+
+  const bloodGroup = resolvedDependent?.bloodGroup || medical?.blood_group || "Unknown";
   const allergies = medical?.allergies || [];
   const conditions = medical?.conditions || [];
   const medications = medical?.current_medications || [];
-  const contacts = medical?.emergency_contacts || [];
+  const baseContacts = medical?.emergency_contacts || [];
+  const contacts =
+    resolvedDependent?.phone &&
+    !baseContacts.some((c) => c.phone === resolvedDependent.phone)
+      ? [
+          {
+            name: `${resolvedDependent.fullName} Emergency Contact`,
+            relation: resolvedDependent.relation,
+            phone: resolvedDependent.phone,
+            priority_order: 0,
+          },
+          ...baseContacts,
+        ]
+      : baseContacts;
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col items-center pb-12">
@@ -211,18 +296,30 @@ export const EmergencyViewPage: React.FC = () => {
 
           <div className="flex-1 space-y-1">
             <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-              {employee?.full_name || "Patient Record"}
+              {resolvedDependent?.fullName || employee?.full_name || "Patient Record"}
             </h1>
             <p className="text-teal-400 font-medium text-sm">
-              {employee?.designation} {employee?.department ? `• ${employee?.department}` : ""}
+              {resolvedDependent
+                ? `${resolvedDependent.relation} • Linked Primary: ${employee?.full_name || "Employee"}`
+                : `${employee?.designation || ""} ${employee?.department ? `• ${employee.department}` : ""}`.trim()}
             </p>
-            {employee?.employee_id && (
-              <p className="text-slate-400 text-xs font-mono">ID: {employee.employee_id}</p>
+            {(resolvedDependent?.dependentCode || employee?.employee_id) && (
+              <p className="text-slate-400 text-xs font-mono">
+                ID: {resolvedDependent?.dependentCode || (suffix ? `${employee?.employee_id || token}-${suffix}` : employee?.employee_id)}
+              </p>
+            )}
+            {resolvedDependent?.medicalNotes && (
+              <p className="text-amber-300 text-xs pt-1">{resolvedDependent.medicalNotes}</p>
             )}
             <div className="pt-2 flex flex-wrap gap-2 justify-center sm:justify-start">
               <span className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-800">
                 <ShieldCheck className="h-3.5 w-3.5" /> Consented Record
               </span>
+              {suffix && (
+                <span className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-full bg-teal-950 text-teal-300 border border-teal-800">
+                  Family Dependent Card ({suffix})
+                </span>
+              )}
             </div>
           </div>
         </div>

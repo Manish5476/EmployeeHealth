@@ -134,23 +134,22 @@ export const AuditLogsPage: React.FC = () => {
       let deletedCount = 0;
       let usedFallback = false;
 
-      if (sessionStorage.getItem("eh_skip_cleanup_rpc") !== "1") {
-        const { data: rpcData, error: rpcErr } = await supabase.rpc("cleanup_audit_logs", {
-          _days: 30,
-          _delete_all: deleteAll,
-          ...(isSpecific ? { _ids: specificIds, _target: activeTab } : {}),
-        });
-        if (rpcErr) {
-          if (rpcErr.code === "PGRST202" || rpcErr.code === "42883") {
-            sessionStorage.setItem("eh_skip_cleanup_rpc", "1");
-          }
+      sessionStorage.removeItem("eh_skip_cleanup_rpc");
+
+      const { data: rpcData, error: rpcErr } = await supabase.rpc("cleanup_audit_logs", {
+        _days: 30,
+        _delete_all: deleteAll,
+        ...(isSpecific ? { _ids: specificIds, _target: activeTab } : {}),
+      });
+      if (rpcErr) {
+        if (rpcErr.code === "PGRST202" || rpcErr.code === "42883") {
           usedFallback = true;
-        } else if (rpcData && typeof rpcData === "object") {
-          const res = rpcData as { deleted_qr_logs?: number; deleted_admin_logs?: number };
-          deletedCount = (res.deleted_qr_logs || 0) + (res.deleted_admin_logs || 0);
+        } else {
+          throw new Error(rpcErr.message);
         }
-      } else {
-        usedFallback = true;
+      } else if (rpcData && typeof rpcData === "object") {
+        const res = rpcData as { deleted_qr_logs?: number; deleted_admin_logs?: number };
+        deletedCount = (res.deleted_qr_logs || 0) + (res.deleted_admin_logs || 0);
       }
 
       if (usedFallback) {

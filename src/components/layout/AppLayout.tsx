@@ -57,7 +57,8 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
   };
   const location = useLocation();
 
-  const isEmergencyRoute = location.pathname.startsWith("/e/");
+  const isEmergencyRoute =
+    location.pathname.startsWith("/e/") || location.pathname.startsWith("/c/");
 
   // Emergency view renders standalone with zero admin header/chrome
   if (isEmergencyRoute) {

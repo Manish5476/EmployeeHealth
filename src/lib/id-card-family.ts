@@ -87,16 +87,22 @@ export function saveStoredFamilyMembers(items: FamilyMemberCardItem[]): void {
 }
 
 export function getFamilyQrUrl(member: FamilyMemberCardItem): string {
-  const origin = typeof window !== "undefined" ? window.location.origin : "https://app.example.com";
-  const basePath =
-    typeof window !== "undefined" && window.location.pathname !== "/"
-      ? window.location.pathname.replace(/\/$/, "")
-      : "";
-  if (member.activeToken) {
-    return `${origin}${basePath}/#/c/${member.activeToken}`;
-  }
+  const isLocalhost =
+    typeof window !== "undefined" &&
+    (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
+  const baseUrl =
+    typeof window === "undefined"
+      ? "https://app.example.com/"
+      : isLocalhost
+        ? "https://manish5476.github.io/EmployeeHealth/"
+        : `${window.location.origin}${
+            window.location.pathname.endsWith("/")
+              ? window.location.pathname
+              : window.location.pathname + "/"
+          }`;
   const suffix = member.dependentCode.split("-").pop() || "F1";
-  return `${origin}${basePath}/#/e/${encodeURIComponent(member.parentEmployeeId)}/f/${encodeURIComponent(suffix)}`;
+  const target = member.activeToken || member.parentEmployeeId;
+  return `${baseUrl}#/e/${encodeURIComponent(target)}/f/${encodeURIComponent(suffix)}`;
 }
 
 async function loadImage(src: string): Promise<HTMLImageElement | null> {

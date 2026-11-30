@@ -1,0 +1,253 @@
+/* =========================================================================
+   CR80 HEALTH ID STUDIO — 3D PHYSICS, HOLOGRAPHIC SHEEN & 10-UP A4 PRINT
+   ========================================================================= */
+
+.studio-stage-vars {
+  --tilt-x: 0deg;
+  --tilt-y: 0deg;
+  --glare-x: 50%;
+  --glare-y: 50%;
+  --glare-opacity: 0;
+  --stage-glow: rgba(20, 184, 166, 0.16);
+}
+
+.studio-glass-pill {
+  background: rgba(17, 17, 20, 0.8);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow:
+    0 12px 32px -8px rgba(0, 0, 0, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.studio-stage-dark {
+  background-color: #09090b;
+  background-image:
+    radial-gradient(circle at 50% 46%, var(--stage-glow) 0%, rgba(17, 17, 20, 0.25) 42%, transparent 72%),
+    radial-gradient(rgba(255, 255, 255, 0.09) 1px, transparent 1px);
+  background-size: 100% 100%, 22px 22px;
+  background-position: center, 0 0;
+}
+
+.studio-stage-daylight {
+  background-color: #f4f4f6;
+  background-image:
+    radial-gradient(circle at 50% 46%, rgba(255, 255, 255, 0.95) 0%, rgba(228, 228, 231, 0.35) 55%, transparent 80%),
+    radial-gradient(rgba(24, 24, 27, 0.11) 1px, transparent 1px);
+  background-size: 100% 100%, 22px 22px;
+  background-position: center, 0 0;
+}
+
+/* 3D Physical Card Engine */
+.cr80-card-scene {
+  perspective: 1800px;
+  transition: width 0.38s cubic-bezier(0.22, 1, 0.36, 1), height 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cr80-tilt-wrapper {
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transform: rotateX(var(--tilt-x)) rotateY(var(--tilt-y));
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.cr80-flipper {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.72s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cr80-flipper.is-flipped {
+  transform: rotateY(180deg);
+}
+
+.cr80-face {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 19px;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  overflow: hidden;
+  box-shadow:
+    0 34px 70px -16px rgba(0, 0, 0, 0.72),
+    0 14px 30px -10px rgba(0, 0, 0, 0.52),
+    0 0 0 1px rgba(255, 255, 255, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.38);
+}
+
+.studio-stage-daylight .cr80-face,
+.studio-stage-daylight .cr80-static-face {
+  box-shadow:
+    0 28px 60px -16px rgba(15, 23, 42, 0.32),
+    0 12px 24px -10px rgba(15, 23, 42, 0.18),
+    0 0 0 1px rgba(15, 23, 42, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+.cr80-face.is-back {
+  transform: rotateY(180deg);
+}
+
+.cr80-static-face {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow:
+    0 26px 56px -14px rgba(0, 0, 0, 0.68),
+    0 0 0 1px rgba(255, 255, 255, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cr80-static-face:hover {
+  transform: translateY(-4px);
+}
+
+/* Specular Holographic Sheen & Micro-Grain */
+.cr80-holo-glare {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  opacity: var(--glare-opacity);
+  transition: opacity 0.22s ease;
+  background: radial-gradient(
+    circle at var(--glare-x) var(--glare-y),
+    rgba(255, 255, 255, 0.36) 0%,
+    rgba(45, 212, 191, 0.15) 20%,
+    rgba(167, 139, 250, 0.1) 40%,
+    transparent 66%
+  );
+  mix-blend-mode: overlay;
+  z-index: 30;
+}
+
+.cr80-micro-grain {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  opacity: 0.045;
+  z-index: 25;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Exact ISO/IEC 7810 CR80 Ratios (85.60 / 53.98 = 1.5858) */
+.cr80-dim-landscape {
+  width: min(92vw, 504px);
+  aspect-ratio: 85.6 / 53.98;
+}
+.cr80-dim-portrait {
+  width: min(82vw, 318px);
+  aspect-ratio: 53.98 / 85.6;
+}
+.cr80-dim-sbs-landscape {
+  width: min(88vw, 412px);
+  aspect-ratio: 85.6 / 53.98;
+}
+.cr80-dim-sbs-portrait {
+  width: min(76vw, 276px);
+  aspect-ratio: 53.98 / 85.6;
+}
+
+/* 10-Up A4 Print Sheet */
+.a4-paper-sheet {
+  width: min(100%, 760px);
+  aspect-ratio: 210 / 297;
+  background: #ffffff;
+  color: #09090b;
+  border-radius: 6px;
+  box-shadow:
+    0 30px 70px -15px rgba(0, 0, 0, 0.75),
+    0 0 0 1px rgba(255, 255, 255, 0.12);
+  padding: 4.8% 5.2%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.a4-grid-2x5 {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  grid-template-rows: repeat(5, 1fr);
+  gap: 2.2% 3.2%;
+  flex: 1;
+  align-content: center;
+}
+
+.a4-crop-cell {
+  position: relative;
+  aspect-ratio: 85.6 / 53.98;
+  width: 100%;
+}
+
+.a4-crop-marks-on .a4-crop-mark {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  pointer-events: none;
+}
+.a4-crop-marks-on .a4-crop-tl { top: -4px; left: -4px; border-top: 1px solid #94a3b8; border-left: 1px solid #94a3b8; }
+.a4-crop-marks-on .a4-crop-tr { top: -4px; right: -4px; border-top: 1px solid #94a3b8; border-right: 1px solid #94a3b8; }
+.a4-crop-marks-on .a4-crop-bl { bottom: -4px; left: -4px; border-bottom: 1px solid #94a3b8; border-left: 1px solid #94a3b8; }
+.a4-crop-marks-on .a4-crop-br { bottom: -4px; right: -4px; border-bottom: 1px solid #94a3b8; border-right: 1px solid #94a3b8; }
+
+#cr80-print-mount {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 8mm;
+  }
+  body {
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  #cr80-studio-shell,
+  .no-print {
+    display: none !important;
+  }
+  #cr80-print-mount {
+    display: block !important;
+    width: 194mm;
+    margin: 0 auto;
+    background: #ffffff;
+  }
+  .cr80-print-page {
+    page-break-after: always;
+    width: 194mm;
+    padding-top: 4mm;
+  }
+  .cr80-print-page:last-child {
+    page-break-after: auto;
+  }
+  .cr80-print-a4-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 85.6mm);
+    gap: 4mm 8mm;
+    justify-content: center;
+  }
+  .cr80-print-slot {
+    position: relative;
+    width: 85.6mm;
+    height: 53.98mm;
+  }
+  .cr80-print-slot img {
+    width: 85.6mm;
+    height: 53.98mm;
+    display: block;
+    border-radius: 3.18mm;
+  }
+}

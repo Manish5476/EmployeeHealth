@@ -14,6 +14,18 @@ describe("Static Hash App Routing", () => {
     expect(matches.at(-1)?.routeId).toContain("/e");
   });
 
+  it("matches family emergency view route for /e/$token/f/$suffix", () => {
+    const matches = router.matchRoutes("/e/EMP-102/f/F1");
+    expect(matches.length).toBeGreaterThan(0);
+    expect(matches.at(-1)?.routeId).toContain("/e/$token/f/$suffix");
+  });
+
+  it("matches legacy card emergency route for /c/$token", () => {
+    const matches = router.matchRoutes("/c/sample_card_token");
+    expect(matches.length).toBeGreaterThan(0);
+    expect(matches.at(-1)?.routeId).toContain("/c/$token");
+  });
+
   it("matches employees directory route for /employees", () => {
     const matches = router.matchRoutes("/employees");
     expect(matches.length).toBeGreaterThan(0);

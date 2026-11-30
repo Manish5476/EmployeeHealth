@@ -114,6 +114,18 @@ const emergencyRoute = createRoute({
   component: EmergencyViewPage,
 });
 
+const emergencyFamilyRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/e/$token/f/$suffix",
+  component: EmergencyViewPage,
+});
+
+const emergencyCardRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/c/$token",
+  component: EmergencyViewPage,
+});
+
 const routeTree = rootRoute.addChildren([
   indexRoute,
   loginRoute,
@@ -129,6 +141,8 @@ const routeTree = rootRoute.addChildren([
   settingsRoute,
   adminAccessRoute,
   emergencyRoute,
+  emergencyFamilyRoute,
+  emergencyCardRoute,
 ]);
 
 export const hashHistory = createHashHistory();
