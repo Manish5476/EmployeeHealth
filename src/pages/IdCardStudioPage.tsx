@@ -29,6 +29,7 @@ import {
   Pencil,
   ChevronDown,
   Sparkles,
+  ArrowUpLeft,
 } from "lucide-react";
 import { SimpleZipBuilder } from "@/lib/zip-builder";
 import { supabase } from "@/integrations/supabase/client";
@@ -1228,8 +1229,8 @@ export const IdCardStudioPage: React.FC = () => {
   const activePrintEntries = printEntries.slice(printStartIdx, printStartIdx + printBatchSize);
 
   return (
-    <div className="space-y-5 max-w-[1440px] mx-auto text-[var(--app-text)] print:m-0 print:p-0 print:bg-white print:text-slate-900">
-      <div id="studio-interactive-ui" className="max-w-[1440px] mx-auto space-y-5">
+    <div className="space-y-5 w-full text-[var(--app-text)] print:m-0 print:p-0 print:bg-white print:text-slate-900">
+      <div id="studio-interactive-ui" className="w-full space-y-5">
         {/* Hidden QR Canvases for Instantaneous Native Canvas Export */}
         <div className="sr-only pointer-events-none" aria-hidden="true">
           {employees.map((emp) => (
@@ -1839,31 +1840,45 @@ export const IdCardStudioPage: React.FC = () => {
                                   </div>
                                 </div>
                                 <div className="grid grid-cols-12 gap-2 flex-1 mt-2">
-                                  <div className="col-span-7 bg-white rounded-2xl p-2 text-[8.5px] flex flex-col justify-between shadow-2xs">
+                                  <div className="col-span-7 bg-white rounded-2xl p-2.5 text-[8.5px] space-y-1.5 shadow-2xs flex flex-col justify-center">
                                     <div>
-                                      <span className="text-slate-500 block">ID Number:</span>
-                                      <span className="font-extrabold">{selectedEmp.employee_id}</span>
+                                      <span className="text-slate-400 text-[7.5px] uppercase font-semibold block leading-none">
+                                        ID Number
+                                      </span>
+                                      <span className="font-extrabold text-slate-900">{selectedEmp.employee_id}</span>
                                     </div>
                                     <div>
-                                      <span className="text-slate-500 block">Mobile:</span>
-                                      <span className="font-bold truncate block">
+                                      <span className="text-slate-400 text-[7.5px] uppercase font-semibold block leading-none">
+                                        Mobile
+                                      </span>
+                                      <span className="font-bold text-slate-900 truncate block">
                                         {selectedEmp.phone || "Not listed"}
                                       </span>
                                     </div>
                                     <div>
-                                      <span className="text-rose-600 font-semibold block">Emergency SOS:</span>
+                                      <span className="text-slate-400 text-[7.5px] uppercase font-semibold block leading-none">
+                                        DOB / Office
+                                      </span>
+                                      <span className="font-bold text-slate-900 truncate block">
+                                        {selectedEmp.date_of_birth || selectedEmp.office_phone || "Family Portal"}
+                                      </span>
+                                    </div>
+                                    <div className="pt-0.5 border-t border-slate-100">
+                                      <span className="text-rose-600 text-[7.5px] uppercase font-bold block leading-none">
+                                        Emergency SOS
+                                      </span>
                                       <span className="font-extrabold text-rose-700 truncate block">
                                         {selectedEmp.emergency_phone || "1800-123-456"}
                                       </span>
                                     </div>
                                   </div>
-                                  <div className="col-span-5 flex flex-col items-center justify-between">
-                                    <div className="bg-white rounded-2xl p-1.5 w-full aspect-square flex items-center justify-center shadow-2xs">
-                                      <QRCodeSVG value={activeQrTargetUrl} size={68} level="Q" fgColor="#0f172a" />
+                                  <div className="col-span-5 flex flex-col items-center justify-between py-0.5">
+                                    <div className="bg-white rounded-2xl p-2 w-full aspect-square flex items-center justify-center shadow-2xs">
+                                      <QRCodeSVG value={activeQrTargetUrl} size={66} level="Q" fgColor="#0f172a" />
                                     </div>
-                                    <div className="flex items-center gap-1 text-white font-black text-base leading-none pb-0.5 select-none">
-                                      <span>↖</span>
-                                      <span>↖</span>
+                                    <div className="flex items-center gap-1.5 text-white select-none">
+                                      <ArrowUpLeft className="h-4 w-4 stroke-[3]" />
+                                      <ArrowUpLeft className="h-4 w-4 stroke-[3]" />
                                     </div>
                                   </div>
                                 </div>
@@ -1952,15 +1967,79 @@ export const IdCardStudioPage: React.FC = () => {
                           >
                             {isFamilyMode ? (
                               renderFamilyCardBackUI(activeFamilyMember)
+                            ) : cardDesign === "lanyard" ? (
+                              <div className="w-full h-full rounded-[22px] bg-amber-500 text-slate-900 p-3.5 flex flex-col justify-between border-2 border-amber-600/30 shadow-xl">
+                                <div className="mx-auto w-14 h-2.5 rounded-full bg-slate-900/20 shrink-0" />
+                                <div className="space-y-2 px-0.5">
+                                  <div>
+                                    <h3 className="font-black text-lg leading-none uppercase text-slate-900">
+                                      TERM AND
+                                      <br />
+                                      CONDITION
+                                    </h3>
+                                    <p className="text-[9.5px] font-bold text-slate-800 mt-1">
+                                      Emergency &amp; Usage Guidelines
+                                    </p>
+                                  </div>
+                                  <ul className="space-y-1.5 text-[9px] font-medium text-slate-900 leading-snug">
+                                    <li className="flex items-start gap-1.5">
+                                      <span className="mt-1 h-1.5 w-1.5 rounded-full bg-slate-900 shrink-0" />
+                                      <span>Authorized staff health badge. Present at entry &amp; clinical triage.</span>
+                                    </li>
+                                    <li className="flex items-start gap-1.5">
+                                      <span className="mt-1 h-1.5 w-1.5 rounded-full bg-slate-900 shrink-0" />
+                                      <span>Scan QR for blood group, allergies &amp; SOS emergency contacts.</span>
+                                    </li>
+                                    <li className="flex items-start gap-1.5">
+                                      <span className="mt-1 h-1.5 w-1.5 rounded-full bg-slate-900 shrink-0" />
+                                      <span>Return to {orgName || "HR Operations"} if found. DPDP Act 2023 protected.</span>
+                                    </li>
+                                  </ul>
+                                </div>
+
+                                <div className="flex items-center justify-between px-0.5">
+                                  <div className="h-8 w-8 rounded-full border-2 border-slate-900 flex items-center justify-center text-[8.5px] font-black">
+                                    {(validUntil || "2028").slice(0, 4)}
+                                  </div>
+                                  <div className="flex items-center gap-1.5 text-white select-none">
+                                    <ArrowUpLeft className="h-4 w-4 stroke-[3]" />
+                                    <ArrowUpLeft className="h-4 w-4 stroke-[3]" />
+                                  </div>
+                                </div>
+
+                                <div className="bg-white rounded-2xl p-2.5 shadow-2xs grid grid-cols-2 gap-2 text-[8.5px] leading-tight">
+                                  <div className="min-w-0">
+                                    <span className="text-slate-500 font-semibold block">Emergency SOS:</span>
+                                    <span className="font-extrabold text-rose-600 truncate block">
+                                      {selectedEmp.emergency_phone || "1800-123-456"}
+                                    </span>
+                                  </div>
+                                  <div className="min-w-0">
+                                    <span className="text-slate-500 font-semibold block">Office / Return:</span>
+                                    <span className="font-bold text-slate-900 truncate block">
+                                      {selectedEmp.office_phone || orgName || "HR Operations"}
+                                    </span>
+                                  </div>
+                                </div>
+                              </div>
                             ) : (
                               <div className="w-full h-full rounded-2xl bg-slate-950 text-slate-100 border border-blue-500/35 p-4 sm:p-5 flex flex-col justify-between">
-                                <div className="flex justify-between text-[9px] font-mono text-[var(--app-text-muted)]">
+                                <div className="flex justify-between text-[9px] font-mono text-slate-400">
                                   <span>EMERGENCY MEDICAL DOSSIER</span>
                                   <span>DPDP 2023</span>
                                 </div>
                                 <div className="flex items-center gap-4 my-auto">
-                                  <div className="bg-white p-2 rounded-2xl shadow-md shrink-0">
-                                    <QRCodeSVG value={activeQrTargetUrl} size={82} level="Q" fgColor="#0f172a" />
+                                  <div className="relative shrink-0 p-1">
+                                    <span className="pointer-events-none absolute top-0 left-0 h-3 w-3 border-t-2 border-l-2 border-cyan-400 rounded-tl-md" />
+                                    <span className="pointer-events-none absolute top-0 right-0 h-3 w-3 border-t-2 border-r-2 border-cyan-400 rounded-tr-md" />
+                                    <span className="pointer-events-none absolute bottom-0 left-0 h-3 w-3 border-b-2 border-l-2 border-cyan-400 rounded-bl-md" />
+                                    <span className="pointer-events-none absolute bottom-0 right-0 h-3 w-3 border-b-2 border-r-2 border-cyan-400 rounded-br-md" />
+                                    <div className="bg-white p-1.5 rounded-xl flex flex-col items-center justify-center shadow-md">
+                                      <QRCodeSVG value={activeQrTargetUrl} size={76} level="Q" fgColor="#0f172a" />
+                                      <span className="mt-1 px-1.5 py-0.5 rounded-full bg-slate-900 text-cyan-300 text-[6.5px] font-bold tracking-[0.12em] uppercase leading-none">
+                                        SCAN FOR EMERGENCY
+                                      </span>
+                                    </div>
                                   </div>
                                   <div className="space-y-1 text-xs min-w-0">
                                     <p className="font-bold text-rose-400 uppercase text-[10px]">
@@ -2063,21 +2142,21 @@ export const IdCardStudioPage: React.FC = () => {
                   <Button
                     variant="outline"
                     onClick={handleDownloadBothFiles}
-                    className="border-white/15 bg-[#111827] hover:bg-white/5 text-[var(--app-text)] text-xs h-9 rounded-xl cursor-pointer"
+                    className="border-[var(--app-border)] bg-[var(--app-surface)] hover:bg-[var(--app-surface-2)] text-[var(--app-text)] text-xs h-9 rounded-xl cursor-pointer"
                   >
                     Both (2 PNGs)
                   </Button>
                   <Button
                     variant="outline"
                     onClick={() => handleSingleExportPng("front")}
-                    className="border-white/15 bg-[#111827] hover:bg-white/5 text-[var(--app-text)] text-xs h-9 rounded-xl cursor-pointer"
+                    className="border-[var(--app-border)] bg-[var(--app-surface)] hover:bg-[var(--app-surface-2)] text-[var(--app-text)] text-xs h-9 rounded-xl cursor-pointer"
                   >
                     Front Only
                   </Button>
                   <Button
                     variant="outline"
                     onClick={() => handleSingleExportPng("back")}
-                    className="border-white/15 bg-[#111827] hover:bg-white/5 text-[var(--app-text)] text-xs h-9 rounded-xl cursor-pointer"
+                    className="border-[var(--app-border)] bg-[var(--app-surface)] hover:bg-[var(--app-surface-2)] text-[var(--app-text)] text-xs h-9 rounded-xl cursor-pointer"
                   >
                     Back Only
                   </Button>
@@ -2086,11 +2165,11 @@ export const IdCardStudioPage: React.FC = () => {
                 {/* Compact Merged Security & QR Links Panel */}
                 <div className="bg-[var(--app-surface)] border border-[var(--app-border)] shadow-2xs rounded-2xl p-4 space-y-3">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-white flex items-center gap-2">
+                    <span className="text-xs font-bold text-[var(--app-text)] flex items-center gap-2">
                       <ShieldCheck className="h-4 w-4 text-[var(--app-accent)]" />
                       <span>Security &amp; Public QR Emergency Link</span>
                     </span>
-                    <Badge className="bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[10px]">
+                    <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 text-[10px]">
                       Live &amp; Verified
                     </Badge>
                   </div>

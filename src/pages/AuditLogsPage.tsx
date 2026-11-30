@@ -180,10 +180,20 @@ export const AuditLogsPage: React.FC = () => {
           const [{ data: qrDelRows, error: qrDelErr }, { data: adminDelRows, error: adminDelErr }] =
             await Promise.all([qrQuery.select("id"), adminQuery.select("id")]);
 
+          const qrCount = qrDelRows?.length || 0;
+          const adminCount = adminDelRows?.length || 0;
+          deletedCount = qrCount + adminCount;
+
           if (qrDelErr && adminDelErr) {
-            throw new Error(qrDelErr.message);
+            throw new Error(
+              "Database RPC cleanup_audit_logs is not installed yet. Run supabase/migrations/20261130020000_audit_log_retention_30d.sql in Supabase SQL Editor to enable admin log purging.",
+            );
           }
-          deletedCount = (qrDelRows?.length || 0) + (adminDelRows?.length || 0);
+          if (adminDelErr && activeTab === "admin") {
+            throw new Error(
+              "Admin health logs are protected by immutability rules. Run supabase/migrations/20261130020000_audit_log_retention_30d.sql in Supabase SQL Editor to enable purging.",
+            );
+          }
         }
       }
 
