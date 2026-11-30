@@ -135,7 +135,12 @@ export const EmployeesPage: React.FC = () => {
   useEffect(() => {
     if (authLoading) return;
     void fetchEmployees();
-  }, [organizationId, authLoading, searchMode, page, departmentFilter, debouncedSearch]);
+  }, [organizationId, authLoading, searchMode]);
+
+  useEffect(() => {
+    if (authLoading || searchMode !== "api") return;
+    void fetchEmployees();
+  }, [page, departmentFilter, debouncedSearch]);
 
   const handleCreateEmployee = async (e: React.FormEvent) => {
     e.preventDefault();
