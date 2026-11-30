@@ -33,8 +33,30 @@ export const AuditLogsPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [purging, setPurging] = useState(false);
   const [purgeNotice, setPurgeNotice] = useState<string | null>(null);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
   const isAdmin = role === "super_admin" || role === "admin" || role === "org_admin";
+
+  const activeRows = activeTab === "admin" ? adminLogs : qrLogs;
+  const allActiveSelected =
+    activeRows.length > 0 && activeRows.every((row) => selectedIds.has(row.id));
+
+  const toggleSelectRow = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleSelectAllActive = () => {
+    if (allActiveSelected) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(activeRows.map((row) => row.id)));
+    }
+  };
 
   const fetchLogs = async () => {
     setLoading(true);
@@ -97,26 +119,35 @@ export const AuditLogsPage: React.FC = () => {
     fetchLogs();
   }, [organizationId, authLoading, isAdmin]);
 
-  const handleDeleteLogs = async (deleteAll: boolean) => {
-    const confirmText = deleteAll
-      ? "Delete all stored audit logs to free up storage? This cannot be undone."
-      : "Purge audit logs older than 30 days?";
+  const handleDeleteLogs = async (deleteAll: boolean, specificIds?: string[]) => {
+    const isSpecific = Array.isArray(specificIds) && specificIds.length > 0;
+    const confirmText = isSpecific
+      ? `Delete ${specificIds.length} selected log(s)? This cannot be undone.`
+      : deleteAll
+        ? "Delete all stored audit logs to free up storage? This cannot be undone."
+        : "Purge audit logs older than 30 days?";
     if (!confirm(confirmText)) return;
 
     setPurging(true);
     setPurgeNotice(null);
     try {
+      let deletedCount = 0;
       let usedFallback = false;
+
       if (sessionStorage.getItem("eh_skip_cleanup_rpc") !== "1") {
-        const { error: rpcErr } = await supabase.rpc("cleanup_audit_logs", {
+        const { data: rpcData, error: rpcErr } = await supabase.rpc("cleanup_audit_logs", {
           _days: 30,
           _delete_all: deleteAll,
+          ...(isSpecific ? { _ids: specificIds, _target: activeTab } : {}),
         });
         if (rpcErr) {
           if (rpcErr.code === "PGRST202" || rpcErr.code === "42883") {
             sessionStorage.setItem("eh_skip_cleanup_rpc", "1");
           }
           usedFallback = true;
+        } else if (rpcData && typeof rpcData === "object") {
+          const res = rpcData as { deleted_qr_logs?: number; deleted_admin_logs?: number };
+          deletedCount = (res.deleted_qr_logs || 0) + (res.deleted_admin_logs || 0);
         }
       } else {
         usedFallback = true;
@@ -124,32 +155,52 @@ export const AuditLogsPage: React.FC = () => {
 
       if (usedFallback) {
         const cutoffIso = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
-        let qrQuery = supabase.from("qr_access_logs").delete();
-        let adminQuery = supabase.from("audit_logs").delete();
 
-        if (deleteAll) {
-          qrQuery = qrQuery.neq("id", "00000000-0000-0000-0000-000000000000");
-          adminQuery = adminQuery.neq("id", "00000000-0000-0000-0000-000000000000");
+        if (isSpecific) {
+          const table = activeTab === "admin" ? "admin_health_access_logs" : "qr_access_logs";
+          const { data: delRows, error: delErr } = await supabase
+            .from(table)
+            .delete()
+            .in("id", specificIds)
+            .select("id");
+          if (delErr) throw delErr;
+          deletedCount = delRows?.length || 0;
         } else {
-          qrQuery = qrQuery.lt("created_at", cutoffIso);
-          adminQuery = adminQuery.lt("created_at", cutoffIso);
-        }
+          let qrQuery = supabase.from("qr_access_logs").delete();
+          let adminQuery = supabase.from("admin_health_access_logs").delete();
 
-        const [{ error: qrDelErr }, { error: adminDelErr }] = await Promise.all([
-          qrQuery,
-          adminQuery,
-        ]);
+          if (deleteAll) {
+            qrQuery = qrQuery.neq("id", "00000000-0000-0000-0000-000000000000");
+            adminQuery = adminQuery.neq("id", "00000000-0000-0000-0000-000000000000");
+          } else {
+            qrQuery = qrQuery.lt("created_at", cutoffIso);
+            adminQuery = adminQuery.lt("accessed_at", cutoffIso);
+          }
 
-        if (qrDelErr && adminDelErr) {
-          throw new Error(
-            `${qrDelErr.message}. Run supabase/migrations/20261130020000_audit_log_retention_30d.sql in Supabase SQL Editor to enable the cleanup RPC.`,
-          );
+          const [{ data: qrDelRows, error: qrDelErr }, { data: adminDelRows, error: adminDelErr }] =
+            await Promise.all([qrQuery.select("id"), adminQuery.select("id")]);
+
+          if (qrDelErr && adminDelErr) {
+            throw new Error(qrDelErr.message);
+          }
+          deletedCount = (qrDelRows?.length || 0) + (adminDelRows?.length || 0);
         }
       }
 
-      setPurgeNotice(
-        deleteAll ? "✅ Audit logs cleared to free storage." : "✅ Logs older than 30 days purged.",
-      );
+      if (deletedCount === 0 && (adminLogs.length > 0 || qrLogs.length > 0)) {
+        setPurgeNotice(
+          "⚠️ 0 rows deleted — PostgreSQL RLS/immutability rules blocked direct deletion. Please run supabase/migrations/20261130020000_audit_log_retention_30d.sql in Supabase SQL Editor, then refresh and retry.",
+        );
+      } else {
+        setSelectedIds(new Set());
+        setPurgeNotice(
+          isSpecific
+            ? `✅ Deleted ${deletedCount} selected log(s).`
+            : deleteAll
+              ? `✅ Cleared ${deletedCount} audit log(s) to free storage.`
+              : `✅ Purged ${deletedCount} log(s) older than 30 days.`,
+        );
+      }
       await fetchLogs();
     } catch (err: unknown) {
       setPurgeNotice(`❌ Cleanup failed: ${(err as Error).message}`);
@@ -197,6 +248,17 @@ export const AuditLogsPage: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {isAdmin && selectedIds.size > 0 && (
+            <Button
+              variant="outline"
+              disabled={purging}
+              onClick={() => handleDeleteLogs(false, Array.from(selectedIds))}
+              className="border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 min-h-[38px] flex items-center gap-1.5 font-semibold text-xs rounded-xl"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              <span>{purging ? "Deleting..." : `Delete Selected (${selectedIds.size})`}</span>
+            </Button>
+          )}
           {isAdmin && (
             <Button
               variant="outline"
@@ -226,7 +288,10 @@ export const AuditLogsPage: React.FC = () => {
       {/* Segmented Pill Tabs */}
       <div className="inline-flex max-w-full overflow-x-auto scrollbar-none gap-1 p-1 rounded-2xl bg-[var(--app-surface-2)] border border-[var(--app-border)]">
         <button
-          onClick={() => setActiveTab("admin")}
+          onClick={() => {
+            setActiveTab("admin");
+            setSelectedIds(new Set());
+          }}
           className={`px-3.5 py-2 text-xs rounded-xl whitespace-nowrap flex items-center gap-2 transition-all cursor-pointer ${
             activeTab === "admin"
               ? "bg-[var(--app-surface)] text-[var(--app-text)] font-semibold shadow-2xs"
@@ -239,7 +304,10 @@ export const AuditLogsPage: React.FC = () => {
           <span>Admin Health Reads ({adminLogs.length})</span>
         </button>
         <button
-          onClick={() => setActiveTab("qr")}
+          onClick={() => {
+            setActiveTab("qr");
+            setSelectedIds(new Set());
+          }}
           className={`px-3.5 py-2 text-xs rounded-xl whitespace-nowrap flex items-center gap-2 transition-all cursor-pointer ${
             activeTab === "qr"
               ? "bg-[var(--app-surface)] text-[var(--app-text)] font-semibold shadow-2xs"
@@ -260,6 +328,17 @@ export const AuditLogsPage: React.FC = () => {
           <table className="w-full text-left border-collapse text-sm">
             <thead className="sticky top-0 z-10 bg-[var(--app-surface-2)] border-b border-[var(--app-border)]">
               <tr className="text-xs font-bold uppercase tracking-wider text-[var(--app-text-muted)]">
+                {isAdmin && (
+                  <th className="py-3 px-4 w-10">
+                    <input
+                      type="checkbox"
+                      aria-label="Select all admin logs"
+                      checked={allActiveSelected}
+                      onChange={toggleSelectAllActive}
+                      className="h-4 w-4 rounded border-slate-300 accent-[var(--app-accent)] cursor-pointer"
+                    />
+                  </th>
+                )}
                 <th className="py-3 px-4">Timestamp</th>
                 <th className="py-3 px-4">Admin User ID</th>
                 <th className="py-3 px-4">Target Employee ID</th>
@@ -270,19 +349,30 @@ export const AuditLogsPage: React.FC = () => {
             <tbody className="divide-y divide-slate-100">
               {loading ? (
                 <tr>
-                  <td colSpan={5} className="py-8 text-center text-slate-400">
+                  <td colSpan={isAdmin ? 6 : 5} className="py-8 text-center text-slate-400">
                     Loading admin audit entries...
                   </td>
                 </tr>
               ) : adminLogs.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-8 text-center text-slate-500">
+                  <td colSpan={isAdmin ? 6 : 5} className="py-8 text-center text-slate-500">
                     No administrative health reads logged yet.
                   </td>
                 </tr>
               ) : (
                 adminLogs.map((log) => (
                   <tr key={log.id} className="hover:bg-[var(--app-surface-2)]/50">
+                    {isAdmin && (
+                      <td className="py-3.5 px-4 w-10">
+                        <input
+                          type="checkbox"
+                          aria-label={`Select log ${log.id}`}
+                          checked={selectedIds.has(log.id)}
+                          onChange={() => toggleSelectRow(log.id)}
+                          className="h-4 w-4 rounded border-slate-300 accent-[var(--app-accent)] cursor-pointer"
+                        />
+                      </td>
+                    )}
                     <td className="py-3.5 px-4 text-xs font-mono text-[var(--app-text-muted)] whitespace-nowrap">
                       {new Date(log.accessed_at).toLocaleString()}
                     </td>
@@ -307,6 +397,17 @@ export const AuditLogsPage: React.FC = () => {
           <table className="w-full text-left border-collapse text-sm">
             <thead className="sticky top-0 z-10 bg-[var(--app-surface-2)] border-b border-[var(--app-border)]">
               <tr className="text-xs font-bold uppercase tracking-wider text-[var(--app-text-muted)]">
+                {isAdmin && (
+                  <th className="py-3 px-4 w-10">
+                    <input
+                      type="checkbox"
+                      aria-label="Select all QR scan logs"
+                      checked={allActiveSelected}
+                      onChange={toggleSelectAllActive}
+                      className="h-4 w-4 rounded border-slate-300 accent-[var(--app-accent)] cursor-pointer"
+                    />
+                  </th>
+                )}
                 <th className="py-3 px-4">Timestamp</th>
                 <th className="py-3 px-4">Request IP</th>
                 <th className="py-3 px-4">Outcome</th>
@@ -317,19 +418,30 @@ export const AuditLogsPage: React.FC = () => {
             <tbody className="divide-y divide-slate-100">
               {loading ? (
                 <tr>
-                  <td colSpan={5} className="py-8 text-center text-slate-400">
+                  <td colSpan={isAdmin ? 6 : 5} className="py-8 text-center text-slate-400">
                     Loading QR access entries...
                   </td>
                 </tr>
               ) : qrLogs.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-8 text-center text-slate-500">
+                  <td colSpan={isAdmin ? 6 : 5} className="py-8 text-center text-slate-500">
                     No emergency QR scans logged yet.
                   </td>
                 </tr>
               ) : (
                 qrLogs.map((log) => (
                   <tr key={log.id} className="hover:bg-slate-50">
+                    {isAdmin && (
+                      <td className="py-3.5 px-4 w-10">
+                        <input
+                          type="checkbox"
+                          aria-label={`Select QR log ${log.id}`}
+                          checked={selectedIds.has(log.id)}
+                          onChange={() => toggleSelectRow(log.id)}
+                          className="h-4 w-4 rounded border-slate-300 accent-[var(--app-accent)] cursor-pointer"
+                        />
+                      </td>
+                    )}
                     <td className="py-3.5 px-4 text-xs font-mono text-slate-600">
                       {new Date(log.created_at).toLocaleString()}
                     </td>
@@ -376,9 +488,20 @@ export const AuditLogsPage: React.FC = () => {
                 className="bg-[var(--app-surface)] border border-[var(--app-border)] rounded-2xl p-4 space-y-2 shadow-2xs text-xs"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-[11px] text-[var(--app-text-muted)]">
-                    {new Date(log.accessed_at).toLocaleString()}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    {isAdmin && (
+                      <input
+                        type="checkbox"
+                        aria-label={`Select log ${log.id}`}
+                        checked={selectedIds.has(log.id)}
+                        onChange={() => toggleSelectRow(log.id)}
+                        className="h-4 w-4 rounded border-slate-300 accent-[var(--app-accent)] cursor-pointer"
+                      />
+                    )}
+                    <span className="font-mono text-[11px] text-[var(--app-text-muted)]">
+                      {new Date(log.accessed_at).toLocaleString()}
+                    </span>
+                  </div>
                   <Badge variant="outline" className="text-[10px]">
                     24h Window
                   </Badge>
@@ -401,9 +524,20 @@ export const AuditLogsPage: React.FC = () => {
               className="bg-[var(--app-surface)] border border-[var(--app-border)] rounded-2xl p-4 space-y-2 shadow-2xs text-xs"
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-[11px] text-[var(--app-text-muted)]">
-                  {new Date(log.created_at).toLocaleString()}
-                </span>
+                <div className="flex items-center gap-2">
+                  {isAdmin && (
+                    <input
+                      type="checkbox"
+                      aria-label={`Select QR log ${log.id}`}
+                      checked={selectedIds.has(log.id)}
+                      onChange={() => toggleSelectRow(log.id)}
+                      className="h-4 w-4 rounded border-slate-300 accent-[var(--app-accent)] cursor-pointer"
+                    />
+                  )}
+                  <span className="font-mono text-[11px] text-[var(--app-text-muted)]">
+                    {new Date(log.created_at).toLocaleString()}
+                  </span>
+                </div>
                 {log.access_granted ? (
                   <Badge className="bg-emerald-600 text-white text-[10px]">Disclosed</Badge>
                 ) : (
