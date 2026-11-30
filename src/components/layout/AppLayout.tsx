@@ -59,6 +59,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
 
   const isEmergencyRoute =
     location.pathname.startsWith("/e/") || location.pathname.startsWith("/c/");
+  const isStudioRoute = location.pathname.startsWith("/cards");
 
   // Emergency view renders standalone with zero admin header/chrome
   if (isEmergencyRoute) {
@@ -550,7 +551,13 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
           className="flex-1 overflow-y-auto overflow-x-hidden themed-scrollbar focus:outline-none"
           id="main-content"
         >
-          <div className="max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-7 pb-24 lg:pb-8">
+          <div
+            className={
+              isStudioRoute
+                ? "w-full min-h-full pb-20 lg:pb-0"
+                : "max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-7 pb-24 lg:pb-8"
+            }
+          >
             {children}
           </div>
         </main>
