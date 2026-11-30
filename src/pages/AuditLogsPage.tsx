@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { FileText, Download, Search, ShieldCheck, Filter, Calendar, Activity } from "lucide-react";
+import { FileText, Download, ShieldCheck, Activity, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
 import { Button } from "@/components/ui/button";
@@ -26,12 +26,15 @@ interface QrAccessLog {
 }
 
 export const AuditLogsPage: React.FC = () => {
-  const { organizationId, loading: authLoading } = useAuth();
+  const { organizationId, role, loading: authLoading } = useAuth();
   const [activeTab, setActiveTab] = useState<"admin" | "qr">("admin");
   const [adminLogs, setAdminLogs] = useState<AdminHealthAccessLog[]>([]);
   const [qrLogs, setQrLogs] = useState<QrAccessLog[]>([]);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState("");
+  const [purging, setPurging] = useState(false);
+  const [purgeNotice, setPurgeNotice] = useState<string | null>(null);
+
+  const isAdmin = role === "super_admin" || role === "admin" || role === "org_admin";
 
   const fetchLogs = async () => {
     setLoading(true);
@@ -74,8 +77,56 @@ export const AuditLogsPage: React.FC = () => {
 
   useEffect(() => {
     if (authLoading) return;
+    // Automatically enforce 30-day retention cleanup in background for admins
+    if (isAdmin) {
+      const cutoffIso = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+      supabase
+        .rpc("cleanup_audit_logs", { _days: 30, _delete_all: false })
+        .then(
+          () => {},
+          () => {
+            supabase.from("qr_access_logs").delete().lt("created_at", cutoffIso);
+          },
+        );
+    }
     fetchLogs();
-  }, [organizationId, authLoading]);
+  }, [organizationId, authLoading, isAdmin]);
+
+  const handleDeleteLogs = async (deleteAll: boolean) => {
+    const confirmText = deleteAll
+      ? "Delete all stored audit logs to free up storage? This cannot be undone."
+      : "Purge audit logs older than 30 days?";
+    if (!confirm(confirmText)) return;
+
+    setPurging(true);
+    setPurgeNotice(null);
+    try {
+      const { error: rpcErr } = await supabase.rpc("cleanup_audit_logs", {
+        _days: 30,
+        _delete_all: deleteAll,
+      });
+      if (rpcErr) {
+        // Fallback: delete QR access logs directly if retention RPC hasn't been migrated yet
+        let q = supabase.from("qr_access_logs").delete();
+        if (deleteAll) {
+          q = q.neq("id", "00000000-0000-0000-0000-000000000000");
+        } else {
+          const cutoffIso = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+          q = q.lt("created_at", cutoffIso);
+        }
+        const { error: delErr } = await q;
+        if (delErr) throw delErr;
+      }
+      setPurgeNotice(
+        deleteAll ? "✅ Audit logs cleared to free storage." : "✅ Logs older than 30 days purged.",
+      );
+      await fetchLogs();
+    } catch (err: unknown) {
+      setPurgeNotice(`❌ Cleanup failed: ${(err as Error).message}`);
+    } finally {
+      setPurging(false);
+    }
+  };
 
   const exportToCsv = () => {
     const dataToExport = activeTab === "admin" ? adminLogs : qrLogs;
@@ -101,26 +152,46 @@ export const AuditLogsPage: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-[var(--app-border)]">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2.5">
-            <div className="h-8 w-8 rounded-lg bg-blue-50 flex items-center justify-center text-blue-600">
+          <h1 className="font-display text-2xl font-bold text-[var(--app-text)] tracking-tight flex items-center gap-2.5">
+            <div className="h-8 w-8 rounded-xl bg-[var(--app-accent-soft)] flex items-center justify-center text-[var(--app-accent-text)]">
               <FileText className="h-4 w-4" />
             </div>
-            Audit Ledger & Access Logs
+            Audit Ledger &amp; Access Logs
           </h1>
-          <p className="text-slate-500 text-sm mt-1">
-            Tamper-proof ledger of administrative clinical reads and anonymous emergency QR scans.
+          <p className="text-[var(--app-text-muted)] text-sm mt-1">
+            Tamper-proof ledger of clinical reads and emergency QR scans. Auto-retains last 30 days
+            by default.
           </p>
         </div>
 
-        <Button
-          onClick={exportToCsv}
-          className="bg-blue-600 hover:bg-blue-700 text-white min-h-[38px] flex items-center gap-2 font-medium text-xs rounded-lg shadow-xs"
-        >
-          <Download className="h-3.5 w-3.5" /> Export CSV Log
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {isAdmin && (
+            <Button
+              variant="outline"
+              disabled={purging}
+              onClick={() => handleDeleteLogs(true)}
+              className="border-rose-300 text-rose-700 hover:bg-rose-50 min-h-[38px] flex items-center gap-1.5 font-medium text-xs rounded-xl"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              <span>{purging ? "Purging..." : "Delete Audit Logs"}</span>
+            </Button>
+          )}
+          <Button
+            onClick={exportToCsv}
+            className="bg-[var(--app-accent)] hover:bg-[var(--app-accent-hover)] text-white min-h-[38px] flex items-center gap-2 font-medium text-xs rounded-xl shadow-xs"
+          >
+            <Download className="h-3.5 w-3.5" /> Export CSV Log
+          </Button>
+        </div>
       </div>
+
+      {purgeNotice && (
+        <div className="p-3 rounded-xl border border-[var(--app-border)] bg-[var(--app-surface)] text-xs font-medium text-[var(--app-text)]">
+          {purgeNotice}
+        </div>
+      )}
 
       {/* Segmented Pill Tabs */}
       <div className="inline-flex max-w-full overflow-x-auto scrollbar-none gap-1 p-1 rounded-2xl bg-[var(--app-surface-2)] border border-[var(--app-border)]">

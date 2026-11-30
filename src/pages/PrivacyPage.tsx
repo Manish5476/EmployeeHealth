@@ -72,7 +72,7 @@ export const PrivacyPage: React.FC = () => {
           organization_id: organizationId || "00000000-0000-0000-0000-000000000001",
           health_data_consent: true,
           withdrawn_at: null,
-          consented_at: new Date().toISOString(),
+          accepted_at: new Date().toISOString(),
         });
         if (error) throw error;
         setConsentActive(true);
