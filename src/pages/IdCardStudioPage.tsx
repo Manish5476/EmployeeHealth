@@ -29,6 +29,7 @@ import {
   Copy,
   Check,
   Archive,
+  Upload,
 } from "lucide-react";
 import { SimpleZipBuilder } from "@/lib/zip-builder";
 import { supabase } from "@/integrations/supabase/client";
@@ -75,6 +76,36 @@ export const IdCardStudioPage: React.FC = () => {
   const [viewMode, setViewMode] = useState<"flip" | "dual">("flip");
   const [cardTheme, setCardTheme] = useState<"navy" | "slate" | "white">("navy");
   const [cardDesign, setCardDesign] = useState<"classic" | "lanyard">("classic");
+  const [orgName, setOrgName] = useState<string>(
+    () => localStorage.getItem("eh_org_branding_name") || "Family Health ID",
+  );
+  const [orgLogoDataUrl, setOrgLogoDataUrl] = useState<string | null>(
+    () => localStorage.getItem("eh_org_branding_logo"),
+  );
+
+  const handleOrgNameChange = (value: string) => {
+    setOrgName(value);
+    localStorage.setItem("eh_org_branding_name", value);
+  };
+
+  const handleOrgLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        setOrgLogoDataUrl(reader.result);
+        localStorage.setItem("eh_org_branding_logo", reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+    e.target.value = "";
+  };
+
+  const clearOrgLogo = () => {
+    setOrgLogoDataUrl(null);
+    localStorage.removeItem("eh_org_branding_logo");
+  };
 
   // Mobile App Navigation Tab (< md)
   const [mobileTab, setMobileTab] = useState<"preview" | "directory" | "bulk">("preview");
@@ -601,13 +632,33 @@ export const IdCardStudioPage: React.FC = () => {
       ctx.fillRect(16 * scale, 16 * scale, width - 32 * scale, 84 * scale);
 
       // Brand Logo & Title
+      let titleOffsetX = 45 * scale;
+      if (orgLogoDataUrl) {
+        try {
+          const logoImg = await new Promise<HTMLImageElement>((resolve, reject) => {
+            const img = new Image();
+            img.onload = () => resolve(img);
+            img.onerror = reject;
+            img.src = orgLogoDataUrl;
+          });
+          ctx.fillStyle = "#FFFFFF";
+          ctx.beginPath();
+          ctx.roundRect(45 * scale, 28 * scale, 56 * scale, 56 * scale, 10 * scale);
+          ctx.fill();
+          ctx.drawImage(logoImg, 49 * scale, 32 * scale, 48 * scale, 48 * scale);
+          titleOffsetX = 114 * scale;
+        } catch {
+          // ignore invalid image
+        }
+      }
+
       ctx.fillStyle = theme === "white" ? "#0F172A" : "#FFFFFF";
       ctx.font = `bold ${28 * scale}px sans-serif`;
-      ctx.fillText("FAMILY HEALTH SYSTEM", 45 * scale, 62 * scale);
+      ctx.fillText((orgName || "FAMILY HEALTH SYSTEM").toUpperCase(), titleOffsetX, 62 * scale, 650 * scale);
 
       ctx.fillStyle = theme === "white" ? "#2563EB" : "#38BDF8";
       ctx.font = `bold ${14 * scale}px sans-serif`;
-      ctx.fillText("CR80 IDENTITY · ISO/IEC 7810 ID-1 COMPLIANT", 45 * scale, 86 * scale);
+      ctx.fillText("CR80 IDENTITY · ISO/IEC 7810 ID-1 COMPLIANT", titleOffsetX, 86 * scale);
 
       // Blood Group Pill (Top Right)
       const bloodPillW = 160 * scale;
@@ -1498,6 +1549,70 @@ export const IdCardStudioPage: React.FC = () => {
               </div>
             )}
           </div>
+
+          {/* Organization Branding Card (Logo & Name for ID Cards) */}
+          <div className="bg-[var(--app-surface)] rounded-2xl border border-[var(--app-border)] p-4 shadow-2xs space-y-3">
+            <h2 className="text-xs font-semibold text-[var(--app-text)] uppercase tracking-wider flex items-center gap-2">
+              <Building className="h-3.5 w-3.5 text-[var(--app-accent)]" />
+              Organization Branding
+            </h2>
+            <div className="space-y-2.5">
+              <div>
+                <label className="text-[11px] font-medium text-[var(--app-text-muted)] block mb-1">
+                  Company / Organization Name
+                </label>
+                <input
+                  type="text"
+                  value={orgName}
+                  onChange={(e) => handleOrgNameChange(e.target.value)}
+                  placeholder="e.g., Acme Corp Health ID"
+                  className="w-full h-9 px-3 text-xs rounded-xl border border-[var(--app-border)] bg-[var(--app-surface-2)] text-[var(--app-text)] focus:outline-none focus:ring-2 focus:ring-[var(--app-accent)]/30"
+                />
+              </div>
+
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  {orgLogoDataUrl ? (
+                    <img
+                      src={orgLogoDataUrl}
+                      alt="Company logo"
+                      className="h-9 w-9 rounded-lg object-contain bg-white border border-[var(--app-border)] p-0.5 shrink-0"
+                    />
+                  ) : (
+                    <div className="h-9 w-9 rounded-lg bg-[var(--app-surface-2)] border border-[var(--app-border)] flex items-center justify-center text-[var(--app-text-muted)] shrink-0">
+                      <Building className="h-4 w-4" />
+                    </div>
+                  )}
+                  <span className="text-[11px] text-[var(--app-text-muted)] truncate">
+                    {orgLogoDataUrl ? "Custom logo active" : "No logo uploaded"}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <label className="cursor-pointer inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[var(--app-surface-2)] hover:bg-[var(--app-border)]/50 border border-[var(--app-border)] text-[11px] font-medium text-[var(--app-text)]">
+                    <Upload className="h-3 w-3 text-[var(--app-accent)]" />
+                    <span>{orgLogoDataUrl ? "Change" : "Upload Icon"}</span>
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                      onChange={handleOrgLogoUpload}
+                      className="hidden"
+                    />
+                  </label>
+                  {orgLogoDataUrl && (
+                    <button
+                      type="button"
+                      onClick={clearOrgLogo}
+                      title="Remove logo"
+                      className="p-1.5 rounded-xl border border-[var(--app-border)] text-rose-600 hover:bg-rose-50 cursor-pointer"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
 
         {/* Column 2: Interactive 3D Card Studio & Live Preview Stage (Desktop: col-span-5) */}
@@ -1631,10 +1746,25 @@ export const IdCardStudioPage: React.FC = () => {
                             <div className="mx-auto w-14 h-2.5 rounded-full bg-slate-900/20 border border-black/15 shrink-0" />
 
                             {/* Top White Card */}
-                            <div className="bg-white rounded-2xl p-3 shadow-xs space-y-2.5 mt-1.5">
+                            <div className="bg-white rounded-2xl p-3 shadow-xs space-y-2 mt-1.5">
+                              {/* Org Branding Bar */}
+                              <div className="flex items-center gap-1.5 border-b border-slate-100 pb-1.5">
+                                {orgLogoDataUrl ? (
+                                  <img
+                                    src={orgLogoDataUrl}
+                                    alt={orgName}
+                                    className="h-5 w-5 rounded object-contain shrink-0"
+                                  />
+                                ) : (
+                                  <HeartPulse className="h-4 w-4 text-amber-600 shrink-0" />
+                                )}
+                                <span className="text-[9.5px] font-black uppercase tracking-wider text-slate-900 truncate">
+                                  {orgName || "Family Health ID"}
+                                </span>
+                              </div>
                               <div className="flex items-start justify-between gap-2">
                                 <div className="space-y-1.5">
-                                  <div className="h-8 w-8 rounded-full border-2 border-slate-900 flex items-center justify-center text-[9px] font-black">
+                                  <div className="h-7 w-7 rounded-full border-2 border-slate-900 flex items-center justify-center text-[8.5px] font-black">
                                     {(validUntil || "2028").slice(0, 4)}
                                   </div>
                                   <span className="inline-block px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-extrabold">
@@ -1784,11 +1914,19 @@ export const IdCardStudioPage: React.FC = () => {
                       >
                         {/* Header */}
                         <div className="flex items-center justify-between border-b pb-2 border-white/10 dark:border-white/10">
-                          <div className="flex items-center gap-2">
-                            <HeartPulse className="h-5 w-5 text-blue-400" />
-                            <div>
-                              <span className="font-extrabold text-xs sm:text-sm tracking-wider uppercase block">
-                                Family Health ID
+                          <div className="flex items-center gap-2 min-w-0">
+                            {orgLogoDataUrl ? (
+                              <img
+                                src={orgLogoDataUrl}
+                                alt={orgName}
+                                className="h-6 w-6 rounded-md object-contain bg-white/95 p-0.5 shrink-0"
+                              />
+                            ) : (
+                              <HeartPulse className="h-5 w-5 text-blue-400 shrink-0" />
+                            )}
+                            <div className="min-w-0">
+                              <span className="font-extrabold text-xs sm:text-sm tracking-wider uppercase block truncate">
+                                {orgName || "Family Health ID"}
                               </span>
                               <span className="text-[9px] text-blue-300 block font-mono">
                                 ISO/IEC 7810 ID-1
@@ -2063,7 +2201,21 @@ export const IdCardStudioPage: React.FC = () => {
                     </span>
                     <div className="w-full aspect-[54/85.6] rounded-[22px] overflow-hidden shadow-md bg-amber-500 text-slate-900 p-3.5 flex flex-col justify-between border-2 border-amber-600/40">
                       <div className="mx-auto w-14 h-2.5 rounded-full bg-slate-900/20 border border-black/15 shrink-0" />
-                      <div className="bg-white rounded-2xl p-2.5 shadow-xs space-y-2 mt-1">
+                      <div className="bg-white rounded-2xl p-2.5 shadow-xs space-y-1.5 mt-1">
+                        <div className="flex items-center gap-1.5 border-b border-slate-100 pb-1">
+                          {orgLogoDataUrl ? (
+                            <img
+                              src={orgLogoDataUrl}
+                              alt={orgName}
+                              className="h-4 w-4 rounded object-contain shrink-0"
+                            />
+                          ) : (
+                            <HeartPulse className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+                          )}
+                          <span className="text-[8.5px] font-black uppercase tracking-wider text-slate-900 truncate">
+                            {orgName || "Family Health ID"}
+                          </span>
+                        </div>
                         <div className="flex items-start justify-between gap-2">
                           <div className="space-y-1">
                             <div className="h-7 w-7 rounded-full border-2 border-slate-900 flex items-center justify-center text-[8px] font-black">
@@ -2187,10 +2339,18 @@ export const IdCardStudioPage: React.FC = () => {
                       }`}
                     >
                       <div className="flex items-center justify-between pb-2 border-b border-current/10">
-                        <div className="flex items-center gap-2">
-                          <HeartPulse className="h-4 w-4 text-blue-400" />
-                          <span className="font-extrabold text-xs uppercase tracking-wider">
-                            Family Health ID
+                        <div className="flex items-center gap-2 min-w-0">
+                          {orgLogoDataUrl ? (
+                            <img
+                              src={orgLogoDataUrl}
+                              alt={orgName}
+                              className="h-5 w-5 rounded object-contain bg-white/95 p-0.5 shrink-0"
+                            />
+                          ) : (
+                            <HeartPulse className="h-4 w-4 text-blue-400 shrink-0" />
+                          )}
+                          <span className="font-extrabold text-xs uppercase tracking-wider truncate">
+                            {orgName || "Family Health ID"}
                           </span>
                         </div>
                         <Badge className="bg-rose-600 text-white font-extrabold text-[11px] px-2 py-0.5">
@@ -2602,338 +2762,423 @@ export const IdCardStudioPage: React.FC = () => {
       `}</style>
 
       <div id="print-deck-container" className="hidden print:block">
-        {/* SINGLE BLEED CARD PRINT */}
-        {printMode === "single" && selectedEmp && (
-          <div className="p-6 flex flex-col items-center justify-start">
-            <div className="text-[11px] text-slate-600 font-mono mb-4 uppercase tracking-wider">
-              CR80 Physical Bleed Print · 85.6mm × 54mm · 3mm Perimeter Crop Marks
-            </div>
-            <div className="border border-dashed border-slate-400 p-2 rounded">
+        {(() => {
+          const classicBg =
+            cardTheme === "navy"
+              ? "linear-gradient(135deg, #09152B 0%, #10284E 60%, #173B6D 100%)"
+              : cardTheme === "slate"
+                ? "linear-gradient(135deg, #0F172A 0%, #1E293B 100%)"
+                : "#FFFFFF";
+          const classicText = cardTheme === "white" ? "#0F172A" : "#FFFFFF";
+          const classicSub = cardTheme === "white" ? "#2563EB" : "#93C5FD";
+          const classicMuted = cardTheme === "white" ? "#475569" : "#CBD5E1";
+          const classicBorder =
+            cardTheme === "white" ? "1px solid #E2E8F0" : "1px solid rgba(255,255,255,0.18)";
+
+          const renderPrintCardFront = (emp: EmployeeOption) => {
+            if (cardDesign === "lanyard") {
+              return (
+                <div
+                  className="w-[54mm] h-[85.6mm] rounded-[14px] p-2.5 flex flex-col justify-between"
+                  style={{ backgroundColor: "#F59E0B", color: "#0F172A" }}
+                >
+                  <div
+                    className="mx-auto w-10 h-2 rounded-full shrink-0"
+                    style={{
+                      backgroundColor: "rgba(15,23,42,0.22)",
+                      border: "1px solid rgba(0,0,0,0.15)",
+                    }}
+                  />
+                  <div
+                    className="rounded-xl p-2 flex flex-col justify-between"
+                    style={{ backgroundColor: "#FFFFFF" }}
+                  >
+                    <div
+                      className="flex items-center gap-1.5 pb-1 mb-1.5"
+                      style={{ borderBottom: "1px solid #F1F5F9" }}
+                    >
+                      {orgLogoDataUrl ? (
+                        <img
+                          src={orgLogoDataUrl}
+                          alt={orgName}
+                          className="h-3.5 w-3.5 rounded object-contain shrink-0"
+                        />
+                      ) : (
+                        <HeartPulse className="h-3 w-3 shrink-0" style={{ color: "#D97706" }} />
+                      )}
+                      <span className="text-[7.5px] font-black uppercase tracking-wider truncate">
+                        {orgName || "Family Health ID"}
+                      </span>
+                    </div>
+                    <div className="flex items-start justify-between gap-1.5">
+                      <div className="space-y-1">
+                        <div
+                          className="h-6 w-6 rounded-full flex items-center justify-center text-[7px] font-black"
+                          style={{ border: "1.5px solid #0F172A" }}
+                        >
+                          {(validUntil || "2028").slice(0, 4)}
+                        </div>
+                        <span
+                          className="inline-block px-1.5 py-0.5 rounded-full text-[8px] font-extrabold"
+                          style={{ backgroundColor: "#E11D48", color: "#FFFFFF" }}
+                        >
+                          {emp.blood_group || "O+"}
+                        </span>
+                      </div>
+                      <div
+                        className="w-11 h-12 rounded-lg flex items-center justify-center font-bold text-[10px] shrink-0"
+                        style={{ backgroundColor: "#F1F5F9", border: "1px solid #E2E8F0", color: "#475569" }}
+                      >
+                        {emp.full_name.slice(0, 2).toUpperCase()}
+                      </div>
+                    </div>
+                    <div className="mt-1.5">
+                      <div className="text-[10px] font-black uppercase leading-tight truncate">
+                        {emp.full_name}
+                      </div>
+                      <div className="text-[7.5px] font-bold uppercase truncate" style={{ color: "#64748B" }}>
+                        {emp.designation || "Member"} · {emp.department || "General"}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-12 gap-1.5 flex-1 mt-1.5">
+                    <div
+                      className="col-span-7 rounded-xl p-1.5 flex flex-col justify-between text-[7px] leading-tight"
+                      style={{ backgroundColor: "#FFFFFF" }}
+                    >
+                      <div>
+                        <div style={{ color: "#64748B" }}>ID Number:</div>
+                        <div className="font-extrabold truncate">{emp.employee_id}</div>
+                      </div>
+                      <div>
+                        <div style={{ color: "#64748B" }}>Mobile:</div>
+                        <div className="font-bold truncate">{emp.phone || "Not listed"}</div>
+                      </div>
+                      <div>
+                        <div style={{ color: "#64748B" }}>Office / DOB:</div>
+                        <div className="font-bold truncate">
+                          {emp.office_phone || emp.date_of_birth || "Family Portal"}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="col-span-5 flex flex-col items-center justify-between">
+                      <div
+                        className="p-1 rounded-xl w-full aspect-square flex items-center justify-center"
+                        style={{ backgroundColor: "#FFFFFF" }}
+                      >
+                        <QRCodeSVG value={getEmployeeQrUrl(emp)} size={48} level="Q" fgColor="#0f172a" />
+                      </div>
+                      <div className="text-[11px] font-black leading-none" style={{ color: "#FFFFFF" }}>
+                        ↖ ↖
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            }
+
+            return (
               <div
-                className="w-[85.6mm] h-[54mm] rounded-xl p-4 flex flex-col justify-between shadow-sm"
-                style={{
-                  background: "linear-gradient(135deg, #09152B 0%, #10284E 60%, #173B6D 100%)",
-                  color: "#FFFFFF",
-                }}
+                className="w-[85.6mm] h-[54mm] rounded-lg p-3 flex flex-col justify-between"
+                style={{ background: classicBg, color: classicText, border: classicBorder }}
               >
-                <div className="flex justify-between items-center text-xs">
-                  <span className="font-bold tracking-wider">FAMILY HEALTH ID</span>
+                <div className="flex justify-between items-center text-[10px]">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    {orgLogoDataUrl && (
+                      <img
+                        src={orgLogoDataUrl}
+                        alt={orgName}
+                        className="h-4 w-4 rounded object-contain bg-white p-0.5 shrink-0"
+                      />
+                    )}
+                    <span className="font-extrabold tracking-wider uppercase truncate">
+                      {orgName || "FAMILY HEALTH ID"}
+                    </span>
+                  </div>
                   <span
-                    className="font-extrabold px-2 py-0.5 rounded text-[11px]"
+                    className="font-bold px-1.5 py-0.5 rounded text-[9px] shrink-0"
                     style={{ backgroundColor: "#E11D48", color: "#FFFFFF" }}
                   >
-                    {selectedEmp.blood_group || "O+"}
+                    {emp.blood_group || "O+"}
                   </span>
                 </div>
-                <div className="flex items-center gap-3 my-auto">
+                <div className="flex items-center gap-2.5 my-auto">
                   <div
-                    className="w-12 h-14 rounded-lg flex items-center justify-center font-bold text-sm shrink-0"
+                    className="w-10 h-12 rounded-md flex items-center justify-center font-bold text-xs shrink-0"
                     style={{
-                      backgroundColor: "rgba(255,255,255,0.12)",
-                      border: "1px solid rgba(255,255,255,0.25)",
-                      color: "#FFFFFF",
+                      backgroundColor: cardTheme === "white" ? "#F1F5F9" : "rgba(255,255,255,0.12)",
+                      border: cardTheme === "white" ? "1px solid #CBD5E1" : "1px solid rgba(255,255,255,0.25)",
+                      color: classicText,
                     }}
                   >
-                    {selectedEmp.full_name.slice(0, 2).toUpperCase()}
+                    {emp.full_name.slice(0, 2).toUpperCase()}
                   </div>
                   <div className="min-w-0">
-                    <h2 className="text-sm font-bold truncate" style={{ color: "#FFFFFF" }}>
-                      {selectedEmp.full_name}
-                    </h2>
-                    <p className="text-[11px] truncate" style={{ color: "#93C5FD" }}>
-                      {selectedEmp.designation || "Member"} · {selectedEmp.department || "General"}
-                    </p>
-                    <p className="text-[10px] font-mono mt-0.5" style={{ color: "#CBD5E1" }}>
-                      ID: {selectedEmp.employee_id}
-                    </p>
+                    <div className="text-xs font-black truncate" style={{ color: classicText }}>
+                      {emp.full_name}
+                    </div>
+                    <div className="text-[10px] truncate" style={{ color: classicSub }}>
+                      {emp.designation || "Member"} · {emp.department || "General"}
+                    </div>
+                    <div className="text-[9px] font-mono truncate" style={{ color: classicMuted }}>
+                      ID: {emp.employee_id}
+                      {emp.date_of_birth ? ` · DOB: ${emp.date_of_birth}` : ""}
+                    </div>
+                    {(emp.phone || emp.office_phone) && (
+                      <div className="text-[8px] font-mono truncate" style={{ color: classicMuted }}>
+                        {emp.phone ? `Mob: ${emp.phone}` : ""}
+                        {emp.phone && emp.office_phone ? " · " : ""}
+                        {emp.office_phone ? `Off: ${emp.office_phone}` : ""}
+                      </div>
+                    )}
                   </div>
                 </div>
                 <div
-                  className="text-[9px] font-mono flex justify-between pt-1.5"
-                  style={{ borderTop: "1px solid rgba(255,255,255,0.18)", color: "#CBD5E1" }}
+                  className="text-[8px] font-mono pt-1 flex justify-between"
+                  style={{ borderTop: classicBorder, color: classicMuted }}
                 >
-                  <span>{selectedEmp.card_number || cardNumber}</span>
+                  <span>{emp.card_number || `CR80-${emp.employee_id}`}</span>
                   <span>EXP: {validUntil}</span>
                 </div>
               </div>
-            </div>
-          </div>
-        )}
+            );
+          };
 
-        {/* FRONT + BACK SIDE-BY-SIDE ROW SHEET (1 Row = Front + Back per Member) */}
-        {printMode === "10up-both" &&
-          Array.from(
-            { length: Math.ceil(selectedEmployeesList.length / 4) },
-            (_, pageIdx) => selectedEmployeesList.slice(pageIdx * 4, (pageIdx + 1) * 4),
-          ).map((pageGroup, pageIdx, allPages) => (
-            <div key={pageIdx} className="a4-page-break mx-auto max-w-[190mm] flex flex-col">
-              <div className="text-[10px] font-mono text-slate-600 pb-2 mb-4 border-b border-slate-300 flex justify-between">
-                <span className="font-semibold">
-                  FAMILY CR80 PRODUCTION · SHEET {pageIdx + 1} OF {allPages.length}
-                </span>
-                <span>FRONT &amp; BACK (SIDE-BY-SIDE ROW)</span>
-              </div>
-
-              <div className="space-y-4">
-                {pageGroup.map((emp) => (
+          const renderPrintCardBack = (emp: EmployeeOption) => {
+            if (cardDesign === "lanyard") {
+              return (
+                <div
+                  className="w-[54mm] h-[85.6mm] rounded-[14px] p-2.5 flex flex-col justify-between"
+                  style={{ backgroundColor: "#F59E0B", color: "#0F172A" }}
+                >
                   <div
-                    key={emp.id}
-                    className="grid grid-cols-2 gap-x-5 justify-items-center items-center"
+                    className="mx-auto w-10 h-2 rounded-full shrink-0"
+                    style={{
+                      backgroundColor: "rgba(15,23,42,0.22)",
+                      border: "1px solid rgba(0,0,0,0.15)",
+                    }}
+                  />
+                  <div className="space-y-1 px-0.5">
+                    <div className="text-[12px] font-black leading-none uppercase">
+                      TERM AND
+                      <br />
+                      CONDITION
+                    </div>
+                    <div className="text-[7.5px] font-bold" style={{ color: "#1E293B" }}>
+                      Emergency &amp; Usage Guidelines
+                    </div>
+                    <ul className="space-y-1 text-[7px] font-medium leading-snug">
+                      <li>• Authorized staff health badge. Present at entry &amp; triage.</li>
+                      <li>• Scan QR for blood group, allergies &amp; SOS contacts.</li>
+                      <li>• Return to {orgName || "HR Operations"} if found. DPDP 2023.</li>
+                    </ul>
+                  </div>
+                  <div className="flex items-center justify-between px-0.5">
+                    <div
+                      className="h-6 w-6 rounded-full flex items-center justify-center text-[7px] font-black"
+                      style={{ border: "1.5px solid #0F172A" }}
+                    >
+                      {(validUntil || "2028").slice(0, 4)}
+                    </div>
+                    <div className="text-[11px] font-black leading-none" style={{ color: "#FFFFFF" }}>
+                      ↖ ↖
+                    </div>
+                  </div>
+                  <div
+                    className="rounded-xl p-1.5 grid grid-cols-2 gap-1 text-[7px] leading-tight"
+                    style={{ backgroundColor: "#FFFFFF" }}
                   >
-                    {/* Left: Front Side */}
-                    <div className="w-[85.6mm] h-[54mm] border border-dashed border-slate-400 p-1 rounded-sm">
-                      <div
-                        className="w-full h-full rounded-lg p-3 flex flex-col justify-between"
-                        style={{
-                          background:
-                            "linear-gradient(135deg, #09152B 0%, #10284E 60%, #173B6D 100%)",
-                          color: "#FFFFFF",
-                        }}
-                      >
-                        <div className="flex justify-between items-center text-[10px]">
-                          <span className="font-extrabold tracking-wider">FAMILY HEALTH ID</span>
-                          <span
-                            className="font-bold px-1.5 py-0.5 rounded text-[9px]"
-                            style={{ backgroundColor: "#E11D48", color: "#FFFFFF" }}
-                          >
-                            {emp.blood_group || "O+"}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-2.5 my-auto">
-                          <div
-                            className="w-10 h-12 rounded-md flex items-center justify-center font-bold text-xs shrink-0"
-                            style={{
-                              backgroundColor: "rgba(255,255,255,0.12)",
-                              border: "1px solid rgba(255,255,255,0.25)",
-                              color: "#FFFFFF",
-                            }}
-                          >
-                            {emp.full_name.slice(0, 2).toUpperCase()}
-                          </div>
-                          <div className="min-w-0">
-                            <div className="text-xs font-black truncate" style={{ color: "#FFFFFF" }}>
-                              {emp.full_name}
-                            </div>
-                            <div className="text-[10px] truncate" style={{ color: "#93C5FD" }}>
-                              {emp.designation || "Member"} · {emp.department || "General"}
-                            </div>
-                            <div className="text-[9px] font-mono" style={{ color: "#CBD5E1" }}>
-                              EMP: {emp.employee_id}
-                            </div>
-                          </div>
-                        </div>
-                        <div
-                          className="text-[8px] font-mono pt-1 flex justify-between"
-                          style={{
-                            borderTop: "1px solid rgba(255,255,255,0.18)",
-                            color: "#CBD5E1",
-                          }}
-                        >
-                          <span>{emp.card_number || "CR80-ACTIVE"}</span>
-                          <span>EXP: 2028-12-31</span>
-                        </div>
+                    <div className="min-w-0">
+                      <div style={{ color: "#64748B" }}>Emergency SOS:</div>
+                      <div className="font-extrabold truncate" style={{ color: "#E11D48" }}>
+                        {emp.emergency_phone || "1800-123-456"}
                       </div>
                     </div>
-
-                    {/* Right: Back Side */}
-                    <div className="w-[85.6mm] h-[54mm] border border-dashed border-slate-400 p-1 rounded-sm">
-                      <div
-                        className="w-full h-full rounded-lg p-2.5 flex flex-col justify-between"
-                        style={{
-                          background:
-                            "linear-gradient(135deg, #09152B 0%, #10284E 60%, #173B6D 100%)",
-                          color: "#FFFFFF",
-                        }}
-                      >
-                        <div
-                          className="text-[9px] font-bold uppercase tracking-wider"
-                          style={{ color: "#FDA4AF" }}
-                        >
-                          Emergency Medical Scan
-                        </div>
-                        <div className="flex items-center gap-2.5 my-auto">
-                          <div className="p-1 rounded shrink-0" style={{ backgroundColor: "#FFFFFF" }}>
-                            <QRCodeSVG value={getEmployeeQrUrl(emp)} size={50} level="Q" />
-                          </div>
-                          <div className="text-[9px] space-y-0.5 min-w-0">
-                            <div className="font-bold truncate" style={{ color: "#FFFFFF" }}>
-                              {emp.full_name}
-                            </div>
-                            <div className="text-[8px]" style={{ color: "#CBD5E1" }}>
-                              Helpline: 1800-123-456
-                            </div>
-                            <div className="text-[8px]" style={{ color: "#93C5FD" }}>
-                              DPDP Act Compliant
-                            </div>
-                          </div>
-                        </div>
-                        <div
-                          className="text-[8px] pt-0.5 flex justify-between"
-                          style={{
-                            borderTop: "1px solid rgba(255,255,255,0.18)",
-                            color: "#CBD5E1",
-                          }}
-                        >
-                          <span>Return to Family Portal</span>
-                          <span>{emp.employee_id}</span>
-                        </div>
+                    <div className="min-w-0">
+                      <div style={{ color: "#64748B" }}>Office / Return:</div>
+                      <div className="font-bold truncate">
+                        {emp.office_phone || orgName || "HR Ops"}
                       </div>
                     </div>
                   </div>
-                ))}
-              </div>
-
-              <div className="text-[9px] font-mono text-slate-500 pt-3 mt-4 border-t border-slate-300 flex justify-between">
-                <span>Family Health &amp; Emergency Identity Production</span>
-                <span>ISO/IEC 7810 CR80 Side-by-Side Row Layout</span>
-              </div>
-            </div>
-          ))}
-
-        {/* 10-UP A4 MULTI-PAGE PRINT SHEETS */}
-        {(printMode === "10up-fronts" || printMode === "10up-backs") &&
-          chunkedEmployees.map((pageGroup, pageIdx) => {
-            const displayGroup =
-              printMode === "10up-backs"
-                ? pageGroup.reduce<EmployeeOption[]>((acc, curr, idx, arr) => {
-                    if (idx % 2 === 0) {
-                      const next = arr[idx + 1];
-                      if (next) acc.push(next);
-                      acc.push(curr);
-                    }
-                    return acc;
-                  }, [])
-                : pageGroup;
+                </div>
+              );
+            }
 
             return (
-              <div key={pageIdx} className="a4-page-break mx-auto max-w-[190mm] flex flex-col">
-                {/* Printable Page Header */}
-                <div className="text-[10px] font-mono text-slate-600 pb-2 mb-4 border-b border-slate-300 flex justify-between">
-                  <span className="font-semibold">
-                    FAMILY CR80 BATCH PRODUCTION · SHEET {pageIdx + 1} OF{" "}
-                    {chunkedEmployees.length}
-                  </span>
-                  <span>
-                    {printMode === "10up-fronts"
-                      ? "FRONT SIDES (10-UP)"
-                      : "BACK SIDES (DUPLEX ALIGNED)"}
+              <div
+                className="w-[85.6mm] h-[54mm] rounded-lg p-2.5 flex flex-col justify-between"
+                style={{ background: classicBg, color: classicText, border: classicBorder }}
+              >
+                <div
+                  className="text-[9px] font-bold uppercase tracking-wider flex justify-between"
+                  style={{ color: cardTheme === "white" ? "#E11D48" : "#FDA4AF" }}
+                >
+                  <span>Emergency Medical Scan</span>
+                  <span className="font-mono" style={{ color: classicMuted }}>
+                    DPDP 2023
                   </span>
                 </div>
-
-                {/* 2-Column × 5-Row Grid Fitting A4 (85.6mm × 54mm) */}
-                <div className="grid grid-cols-2 gap-x-5 gap-y-4 justify-items-center">
-                  {displayGroup.map((emp) => (
-                    <div
-                      key={emp.id}
-                      className="w-[85.6mm] h-[54mm] border border-dashed border-slate-400 p-1 rounded-sm relative"
-                    >
-                      {printMode === "10up-fronts" ? (
-                        <div
-                          className="w-full h-full rounded-lg p-3 flex flex-col justify-between"
-                          style={{
-                            background:
-                              "linear-gradient(135deg, #09152B 0%, #10284E 60%, #173B6D 100%)",
-                            color: "#FFFFFF",
-                          }}
-                        >
-                          <div className="flex justify-between items-center text-[10px]">
-                            <span className="font-extrabold tracking-wider">FAMILY HEALTH ID</span>
-                            <span
-                              className="font-bold px-1.5 py-0.5 rounded text-[9px]"
-                              style={{ backgroundColor: "#E11D48", color: "#FFFFFF" }}
-                            >
-                              {emp.blood_group || "O+"}
-                            </span>
-                          </div>
-                          <div className="flex items-center gap-2.5 my-auto">
-                            <div
-                              className="w-10 h-12 rounded-md flex items-center justify-center font-bold text-xs shrink-0"
-                              style={{
-                                backgroundColor: "rgba(255,255,255,0.12)",
-                                border: "1px solid rgba(255,255,255,0.25)",
-                                color: "#FFFFFF",
-                              }}
-                            >
-                              {emp.full_name.slice(0, 2).toUpperCase()}
-                            </div>
-                            <div className="min-w-0">
-                              <div className="text-xs font-black truncate" style={{ color: "#FFFFFF" }}>
-                                {emp.full_name}
-                              </div>
-                              <div className="text-[10px] truncate" style={{ color: "#93C5FD" }}>
-                                {emp.designation || "Member"} · {emp.department || "General"}
-                              </div>
-                              <div className="text-[9px] font-mono" style={{ color: "#CBD5E1" }}>
-                                EMP: {emp.employee_id}
-                              </div>
-                            </div>
-                          </div>
-                          <div
-                            className="text-[8px] font-mono pt-1 flex justify-between"
-                            style={{
-                              borderTop: "1px solid rgba(255,255,255,0.18)",
-                              color: "#CBD5E1",
-                            }}
-                          >
-                            <span>{emp.card_number || "CR80-ACTIVE"}</span>
-                            <span>EXP: 2028-12-31</span>
-                          </div>
-                        </div>
-                      ) : (
-                        <div
-                          className="w-full h-full rounded-lg p-2.5 flex flex-col justify-between"
-                          style={{
-                            background:
-                              "linear-gradient(135deg, #09152B 0%, #10284E 60%, #173B6D 100%)",
-                            color: "#FFFFFF",
-                          }}
-                        >
-                          <div
-                            className="text-[9px] font-bold uppercase tracking-wider"
-                            style={{ color: "#FDA4AF" }}
-                          >
-                            Emergency Medical Scan
-                          </div>
-                          <div className="flex items-center gap-2.5 my-auto">
-                            <div className="p-1 rounded" style={{ backgroundColor: "#FFFFFF" }}>
-                              <QRCodeSVG value={getEmployeeQrUrl(emp)} size={50} level="Q" />
-                            </div>
-                            <div className="text-[9px] space-y-0.5">
-                              <div className="font-bold" style={{ color: "#FFFFFF" }}>
-                                Scan for Medical Record
-                              </div>
-                              <div className="text-[8px]" style={{ color: "#CBD5E1" }}>
-                                Helpline: 1800-123-456
-                              </div>
-                              <div className="text-[8px]" style={{ color: "#93C5FD" }}>
-                                DPDP Act Compliant
-                              </div>
-                            </div>
-                          </div>
-                          <div
-                            className="text-[8px] pt-0.5 flex justify-between"
-                            style={{
-                              borderTop: "1px solid rgba(255,255,255,0.18)",
-                              color: "#CBD5E1",
-                            }}
-                          >
-                            <span>Return to Family Portal</span>
-                            <span>{emp.employee_id}</span>
-                          </div>
-                        </div>
-                      )}
+                <div className="flex items-center gap-2.5 my-auto">
+                  <div className="p-1 rounded-lg shrink-0" style={{ backgroundColor: "#FFFFFF" }}>
+                    <QRCodeSVG value={getEmployeeQrUrl(emp)} size={50} level="Q" fgColor="#0f172a" />
+                  </div>
+                  <div className="text-[8.5px] space-y-0.5 min-w-0">
+                    <div className="font-bold truncate" style={{ color: classicText }}>
+                      {emp.full_name}
                     </div>
-                  ))}
+                    {emp.emergency_phone && (
+                      <div className="font-mono truncate" style={{ color: "#FB7185" }}>
+                        SOS: {emp.emergency_phone}
+                      </div>
+                    )}
+                    <div className="font-mono truncate" style={{ color: classicSub }}>
+                      {emp.office_phone ? `Office: ${emp.office_phone}` : "Helpline: 1800-123-456"}
+                    </div>
+                    {emp.address && (
+                      <div className="text-[7.5px] truncate" style={{ color: classicMuted }}>
+                        {emp.address}
+                      </div>
+                    )}
+                  </div>
                 </div>
-
-                {/* Printable Page Footer */}
-                <div className="text-[9px] font-mono text-slate-500 pt-3 mt-4 border-t border-slate-300 flex justify-between">
-                  <span>Family Health & Emergency Identity Production</span>
-                  <span>ISO/IEC 7810 CR80 Compliant Crop System</span>
+                <div
+                  className="text-[8px] pt-0.5 flex justify-between"
+                  style={{ borderTop: classicBorder, color: classicMuted }}
+                >
+                  <span className="truncate">Return to {orgName || "Family Portal"}</span>
+                  <span>{emp.employee_id}</span>
                 </div>
               </div>
             );
-          })}
+          };
+
+          const rowPerPage = cardDesign === "lanyard" ? 3 : 4;
+          const gridPerPage = cardDesign === "lanyard" ? 9 : 10;
+
+          return (
+            <>
+              {/* SINGLE BLEED CARD PRINT */}
+              {printMode === "single" && selectedEmp && (
+                <div className="p-6 flex flex-col items-center justify-start">
+                  <div className="text-[11px] text-slate-600 font-mono mb-4 uppercase tracking-wider">
+                    {cardDesign === "lanyard"
+                      ? "Lanyard Portrait Bleed Print · 54mm × 85.6mm"
+                      : "CR80 Physical Bleed Print · 85.6mm × 54mm"}
+                  </div>
+                  <div className="flex flex-wrap gap-4 justify-center">
+                    <div className="border border-dashed border-slate-400 p-1.5 rounded">
+                      {renderPrintCardFront(selectedEmp)}
+                    </div>
+                    <div className="border border-dashed border-slate-400 p-1.5 rounded">
+                      {renderPrintCardBack(selectedEmp)}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* FRONT + BACK SIDE-BY-SIDE ROW SHEET */}
+              {printMode === "10up-both" &&
+                Array.from(
+                  { length: Math.ceil(selectedEmployeesList.length / rowPerPage) },
+                  (_, pageIdx) =>
+                    selectedEmployeesList.slice(pageIdx * rowPerPage, (pageIdx + 1) * rowPerPage),
+                ).map((pageGroup, pageIdx, allPages) => (
+                  <div key={pageIdx} className="a4-page-break mx-auto max-w-[190mm] flex flex-col">
+                    <div className="text-[10px] font-mono text-slate-600 pb-2 mb-3 border-b border-slate-300 flex justify-between">
+                      <span className="font-semibold">
+                        {(orgName || "FAMILY CR80").toUpperCase()} PRODUCTION · SHEET {pageIdx + 1} OF{" "}
+                        {allPages.length}
+                      </span>
+                      <span>
+                        {cardDesign === "lanyard"
+                          ? "LANYARD PORTRAIT · FRONT & BACK"
+                          : "CLASSIC CR80 · FRONT & BACK"}
+                      </span>
+                    </div>
+
+                    <div className="space-y-3">
+                      {pageGroup.map((emp) => (
+                        <div
+                          key={emp.id}
+                          className="grid grid-cols-2 gap-x-5 justify-items-center items-center"
+                        >
+                          <div className="border border-dashed border-slate-400 p-1 rounded-sm">
+                            {renderPrintCardFront(emp)}
+                          </div>
+                          <div className="border border-dashed border-slate-400 p-1 rounded-sm">
+                            {renderPrintCardBack(emp)}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="text-[9px] font-mono text-slate-500 pt-2.5 mt-3 border-t border-slate-300 flex justify-between">
+                      <span>{orgName || "Family Health"} &amp; Emergency Identity Production</span>
+                      <span>ISO/IEC 7810 CR80 Side-by-Side Row Layout</span>
+                    </div>
+                  </div>
+                ))}
+
+              {/* MULTI-PAGE FRONTS / DUPLEX BACKS */}
+              {(printMode === "10up-fronts" || printMode === "10up-backs") &&
+                Array.from(
+                  { length: Math.ceil(selectedEmployeesList.length / gridPerPage) },
+                  (_, pageIdx) =>
+                    selectedEmployeesList.slice(pageIdx * gridPerPage, (pageIdx + 1) * gridPerPage),
+                ).map((pageGroup, pageIdx, allPages) => {
+                  const cols = cardDesign === "lanyard" ? 3 : 2;
+                  const displayGroup =
+                    printMode === "10up-backs" && cols === 2
+                      ? pageGroup.reduce<EmployeeOption[]>((acc, curr, idx, arr) => {
+                          if (idx % 2 === 0) {
+                            const next = arr[idx + 1];
+                            if (next) acc.push(next);
+                            acc.push(curr);
+                          }
+                          return acc;
+                        }, [])
+                      : pageGroup;
+
+                  return (
+                    <div key={pageIdx} className="a4-page-break mx-auto max-w-[190mm] flex flex-col">
+                      <div className="text-[10px] font-mono text-slate-600 pb-2 mb-3 border-b border-slate-300 flex justify-between">
+                        <span className="font-semibold">
+                          {(orgName || "FAMILY CR80").toUpperCase()} BATCH PRODUCTION · SHEET{" "}
+                          {pageIdx + 1} OF {allPages.length}
+                        </span>
+                        <span>
+                          {printMode === "10up-fronts" ? "FRONT SIDES" : "BACK SIDES"}
+                        </span>
+                      </div>
+
+                      <div
+                        className={`grid gap-x-4 gap-y-3 justify-items-center ${
+                          cardDesign === "lanyard" ? "grid-cols-3" : "grid-cols-2"
+                        }`}
+                      >
+                        {displayGroup.map((emp) => (
+                          <div
+                            key={emp.id}
+                            className="border border-dashed border-slate-400 p-1 rounded-sm relative"
+                          >
+                            {printMode === "10up-fronts"
+                              ? renderPrintCardFront(emp)
+                              : renderPrintCardBack(emp)}
+                          </div>
+                        ))}
+                      </div>
+
+                      <div className="text-[9px] font-mono text-slate-500 pt-2.5 mt-3 border-t border-slate-300 flex justify-between">
+                        <span>{orgName || "Family Health"} &amp; Emergency Identity Production</span>
+                        <span>ISO/IEC 7810 CR80 Compliant Crop System</span>
+                      </div>
+                    </div>
+                  );
+                })}
+            </>
+          );
+        })()}
       </div>
     </div>
   );
