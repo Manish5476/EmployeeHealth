@@ -786,7 +786,10 @@ export const EmployeeDetailPage: React.FC = () => {
   }
 
   const isSelf = user?.id === employee.user_id;
-  const canEditAny = isSelf || role === "admin" || role === "org_admin" || role === "super_admin";
+  const isAdmin = role === "admin" || role === "org_admin" || role === "super_admin";
+  const isViewOnlyLocked =
+    isSelf && !isAdmin && (employee as { can_self_edit?: boolean }).can_self_edit === false;
+  const canEditAny = isAdmin || (isSelf && !isViewOnlyLocked);
 
   return (
     <div className="space-y-6">
@@ -802,6 +805,15 @@ export const EmployeeDetailPage: React.FC = () => {
           ID: {employee.employee_id}
         </Badge>
       </div>
+
+      {isViewOnlyLocked && (
+        <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs sm:text-sm font-medium flex items-center gap-2">
+          <ShieldCheck className="h-4 w-4 text-amber-600 shrink-0" />
+          <span>
+            View-Only Mode: Your administrator has locked profile &amp; health record editing. You can view your records and ID card.
+          </span>
+        </div>
+      )}
 
       {feedbackMessage && (
         <div className="p-4 rounded-xl bg-teal-50 border border-teal-200 text-teal-900 text-sm font-medium flex items-center gap-2">

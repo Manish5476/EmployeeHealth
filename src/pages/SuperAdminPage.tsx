@@ -33,6 +33,7 @@ interface EmployeeAccountRow {
   designation: string;
   user_id: string | null;
   is_active: boolean;
+  can_self_edit: boolean;
   role: UserRole;
 }
 
@@ -131,6 +132,7 @@ export const SuperAdminPage: React.FC = () => {
         designation: e.designation,
         user_id: e.user_id,
         is_active: e.is_active ?? true,
+        can_self_edit: (e as { can_self_edit?: boolean }).can_self_edit ?? true,
         role: (e.user_id && roleMap.get(e.user_id)) || "employee",
       }));
 
@@ -233,6 +235,34 @@ export const SuperAdminPage: React.FC = () => {
       setTimeout(() => setStatusMessage(null), 3000);
     } catch (err: unknown) {
       console.error("Failed to toggle login access:", err);
+      setStatusMessage({ type: "error", text: (err as Error).message });
+    }
+  };
+
+  // Toggle View-Only Mode (can_self_edit)
+  const handleToggleSelfEdit = async (emp: EmployeeAccountRow) => {
+    const nextCanEdit = !emp.can_self_edit;
+    try {
+      const { error } = await supabase.rpc("admin_manage_employee_login", {
+        _employee_id: emp.id,
+        _is_active: emp.is_active,
+        _role: emp.role,
+        _can_self_edit: nextCanEdit,
+      });
+
+      if (error) throw error;
+
+      setEmployees((prev) =>
+        prev.map((e) => (e.id === emp.id ? { ...e, can_self_edit: nextCanEdit } : e)),
+      );
+
+      setStatusMessage({
+        type: "success",
+        text: `${emp.full_name} is now in ${nextCanEdit ? "EDITABLE" : "VIEW-ONLY"} mode.`,
+      });
+      setTimeout(() => setStatusMessage(null), 3000);
+    } catch (err: unknown) {
+      console.error("Failed to toggle view-only mode:", err);
       setStatusMessage({ type: "error", text: (err as Error).message });
     }
   };
@@ -668,6 +698,25 @@ export const SuperAdminPage: React.FC = () => {
                               <span>Allow</span>
                             </>
                           )}
+                        </Button>
+
+                        {/* Toggle View-Only Mode */}
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleToggleSelfEdit(emp)}
+                          className={`text-xs min-h-[32px] px-2.5 rounded-lg ${
+                            emp.can_self_edit
+                              ? "text-amber-700 hover:bg-amber-50 border-amber-200 dark:border-amber-900"
+                              : "text-teal-700 hover:bg-teal-50 border-teal-200 dark:border-teal-900"
+                          }`}
+                          title={
+                            emp.can_self_edit
+                              ? "Lock profile to View-Only (employee can login & view, cannot edit)"
+                              : "Allow employee to edit their profile"
+                          }
+                        >
+                          {emp.can_self_edit ? "View-Only" : "Unlock Edit"}
                         </Button>
 
                         {/* Set / Reset Password Button */}
